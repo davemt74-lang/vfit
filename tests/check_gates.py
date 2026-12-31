@@ -133,6 +133,10 @@ def run(app):
         uid, credentials = register(a, 'one@example.test')
         second_id, _ = register(other, 'two@example.test')
         a.api('admin-users', code=403)
+        a.motion('create',403)
+        a.api('cloud-examples',{'account':uid},403)
+        db.execute('UPDATE fit_users SET admin=1 WHERE id=?',(uid,))
+        db.commit()
         expected = base64.b64decode((app / 'studio.php').read_bytes().split(b'__halt_compiler();\n', 1)[1], validate=True)
         for m in ('training', 'workout', 'coach'):
             r, b = a.request('studio.php?mode=' + m, extra={'Sec-Fetch-Dest': 'document'}, code=303)
@@ -143,7 +147,7 @@ def run(app):
             assert b == expected and b'window.fitnessBuild=' in b
             assert 'no-store' in r.getheader('Cache-Control') and 'private' in r.getheader('Cache-Control')
             assert r.getheader('X-Frame-Options') == 'SAMEORIGIN' and "frame-ancestors 'self'" in r.getheader('Content-Security-Policy')
-        print('PASS all 3 member modes streamed byte-for-byte with private cache and frame restrictions')
+        print('PASS all 3 administrator modes streamed byte-for-byte with private cache and frame restrictions')
         inv = a.api('phone-new', {'offer': 'pose17'})
         key = {k: inv[k] for k in ['id', 'invite']}
         info = guest.api('phone-offer', key)

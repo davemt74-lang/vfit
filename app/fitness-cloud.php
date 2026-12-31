@@ -309,6 +309,9 @@ function fitness_cloud(string $action, array $data): never {
     if ($account !== $user['id'] && !($action === 'cloud-list' && $account === null)) {
         fit_fail(409, 'The signed-in account changed. Reload Fitness.');
     }
+    if (str_starts_with($action,'cloud-example') && !in_array('training',$user['allowedModes'],true)) {
+        fit_fail(403, 'Training access required.');
+    }
     $vault = new FitnessRecordingVault($user['id']);
     $id = $data['id'] ?? null;
     match ($action) {

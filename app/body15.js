@@ -157,11 +157,11 @@ window.fitnessBody=(()=>{
    <path stroke="#79dacc" d="M70 10H80M75 10V169M70 169H80M121 52H179M130 96H170" stroke-dasharray="4 2"/></g>
    <text fill="#bbd7c9" font-family="monospace" font-size="10" text-anchor="end" x="68" y="90" id=b15Scale></text></svg>
    <h3>Calibrate your 3D model</h3><p>Save measurements first. Rotate the standing twin and refine its proportions with a camera sample.</p>
-   <button class=outline data-launch="training:twin">Open 3D calibration</button>
+   <button class=outline data-launch="workout:twin">Open 3D calibration</button>
    <div class=b15Import><div class="mono b15Tag">Movement calibration</div>
     <p>${p.calibration?'Last saved '+esc(dayTitle(localDay(new Date(p.calibration.time))))+' · '+Math.round(p.calibration.quality*100)+'% visibility':'Set your usual standing position, walking pace and comfortable movement range.'}</p>
-    <button class=outline data-launch="training:calibrate">${p.calibration?'Review calibration':'Calibrate movement'}</button></div>
-    <button class=inline data-launch="training:changes">Compare past check-ins →</button></section>
+    <button class=outline data-launch="workout:calibrate">${p.calibration?'Review calibration':'Calibrate movement'}</button></div>
+    <button class=inline data-launch="workout:changes">Compare past check-ins →</button></section>
    <section class=b15Card><h3>Photo array</h3><p>Capture up to eight views. Use a prior image for positioning, then review the set before saving.</p>
    <button class=primary id=b15StartCapture>Start guided capture</button><button class=inline data-route=diary>View diary · ${s.entries.length} saved →</button></section>
    <details class=b15Card><summary>Storage & privacy</summary><p>Your encrypted profile and photos sync to your Fitness account. Captures stay in memory until you save. Room and camera settings stay on each device.</p>

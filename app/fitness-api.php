@@ -35,6 +35,10 @@ try {
         $data=json_decode($body,true,48);
         if (!is_array($data) || !str_starts_with(ltrim($body),'{')) fit_fail(400,'Expected a JSON object.');
     }
+    if (str_starts_with($action,'shop-')) {
+        require_once __DIR__.'/fitness-shop.php';
+        fitness_shop($action,$data);
+    }
     if (str_starts_with($action,'phone-')) {
         // Phone guests can respond to an invitation, but cannot host.
         if (in_array($action,['phone-new','phone-accept','phone-receive','phone-close','phone-poll'],true)) fit_user();

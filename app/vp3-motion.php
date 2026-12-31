@@ -1,6 +1,6 @@
 <?php
 // VP3 Fitness R9 • same-origin, latest-packet-only relay.
-// A signed-in member hosts a room. The invited device receives only the short-lived guest credential.
+// A coach or administrator hosts a room. The invited device receives only the short-lived guest credential.
 declare(strict_types=1);
 ini_set('display_errors','0');
 header('Content-Type: application/json; charset=utf-8');
@@ -44,6 +44,7 @@ if(in_array($op,['create','read','close'],true)){
     require_once __DIR__.'/fitness-auth.php';
     fit_boot();
     $member=fit_user();
+    if (!in_array('coach',$member['allowedModes'],true)) failRequest(403);
     $hostSession=hash_hmac('sha256','coach-host:'.$member['id'].':'.session_id(),fit_key());
     session_write_close();
 }

@@ -44,6 +44,9 @@ def check(app):
         except Exception:
             print(errors)
             raise
+        host.motion('create',403)
+        db.execute("UPDATE fit_users SET admin=1 WHERE name='Member'")
+        db.commit()
         room = host.motion('create')
         guest.goto(site + 'coach.html#vp3=' + '.'.join([room['id'], room['guest'], secrets.token_hex(32)]))
         try:

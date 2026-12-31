@@ -191,15 +191,63 @@ function fit_boot(bool $installer=false): void
     $_SESSION['seen']=$now;
     if (!$installer && isset($_SESSION['uid']) && !fit_current()) fit_rotate();
 }
+// Existing admin flags remain authoritative. Only delegated roles need a row.
+function fit_role_definitions(): array
+{
+    return ['fit_member_roles' => "
+        user_id CHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL PRIMARY KEY,
+        member_role VARCHAR(12) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+        FOREIGN KEY (user_id) REFERENCES fit_users (id) ON DELETE CASCADE"];
+}
+function fit_role(array $row): string
+{
+    if (!empty($row['admin'])) return 'admin';
+    $role=$row['member_role']??null;
+    return in_array($role,['coach','trainer'],true)?$role:'customer';
+}
+function fit_role_modes(string $role): array
+{
+    return match ($role) {
+        'admin'=>['training','workout','coach'],
+        'coach'=>['workout','coach'],
+        'trainer'=>['training','workout'],
+        default=>['workout'],
+    };
+}
 function fit_current(): ?array
 {
     if (!isset($_SESSION['uid'])) return null;
-    return fit_row('SELECT * FROM fit_users WHERE id=? AND disabled=0 AND version=?',[$_SESSION['uid'],$_SESSION['version']]);
+    $sql='SELECT u.*,r.member_role FROM fit_users u LEFT JOIN fit_member_roles r ON r.user_id=u.id
+          WHERE u.id=? AND u.disabled=0 AND u.version=?';
+    $args=[$_SESSION['uid'],$_SESSION['version']];
+    try {
+        return fit_row($sql,$args);
+    } catch (PDOException $error) {
+        // Upgrade existing sites only if the role table is missing. Avoid DDL
+        // on routine camera polling, or inside a caller's transaction.
+        $db=fit_db();
+        if ($db->inTransaction() || !str_contains($error->getMessage(),'fit_member_roles')) throw $error;
+        if (fit_mysql() && $error->getCode()==='42S02') {
+            $columns=fit_role_definitions()['fit_member_roles'];
+            $db->exec("CREATE TABLE IF NOT EXISTS fit_member_roles ($columns)
+                ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+        } elseif (!fit_mysql() && str_contains($error->getMessage(),'no such table')) {
+            $db->exec('CREATE TABLE IF NOT EXISTS fit_member_roles (
+                user_id TEXT PRIMARY KEY REFERENCES fit_users(id) ON DELETE CASCADE,
+                member_role TEXT NOT NULL)');
+        } else {
+            throw $error;
+        }
+        return fit_row($sql,$args);
+    }
 }
 function fit_public(array $row): array
 {
+    $role=fit_role($row);
+    $modes=fit_role_modes($role);
     return [
-        'id'=>$row['id'],'name'=>$row['name'],'email'=>$row['email'],'mode'=>$row['mode'],
+        'id'=>$row['id'],'name'=>$row['name'],'email'=>$row['email'],
+        'role'=>$role,'allowedModes'=>$modes,'mode'=>in_array($row['mode'],$modes,true)?$row['mode']:'workout',
         'admin'=>(bool)$row['admin'],'vp3'=>$row['vp3_id']!==null,'hasPassword'=>$row['password_hash']!==null
     ];
 }
@@ -275,7 +323,9 @@ function fit_register(array $data): never
     $name=fit_name($data['name']??null);
     $email=fit_email($data['email']??null);
     $hash=fit_password($data['password']??null);
-    $mode=fit_mode($data['mode']??'training');
+    // A saved mode preference never grants membership permissions.
+    $mode=fit_mode($data['mode']??'workout');
+    if (!in_array($mode,fit_role_modes('customer'),true)) $mode='workout';
     try {
         $stmt=fit_db()->prepare('INSERT INTO fit_users(id,name,email,password_hash,admin,mode,created,last_login)
             VALUES(?,?,?,?,0,?,?,?)');
@@ -308,6 +358,7 @@ function fit_account_action(string $action,array $data): never
     if ($action==='preference') {
         $name=fit_name($data['name']??$user['name']);
         $mode=fit_mode($data['mode']??$user['mode']);
+        if (!in_array($mode,$user['allowedModes'],true)) $mode='workout';
         fit_db()->prepare('UPDATE fit_users SET name=?,mode=? WHERE id=?')->execute([$name,$mode,$user['id']]);
         fit_session();
     }

@@ -44,7 +44,8 @@ def roles(src):
         print('PASS switching back restores owner-specific workout data and non-admin access')
         p.goto(url + '/index.html#training')
         settled(p)
-        assert p.locator('[data-launch="training:"]').count() > 0
+        assert not p.locator('[data-launch="training:"]').count()
+        assert p.locator('#recentWorkout24').count()==1
         blocked = '**/fitness-api.php?action=session'
         p.route(blocked, lambda r: r.abort())
         p.reload()

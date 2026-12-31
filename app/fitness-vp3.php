@@ -153,9 +153,9 @@ function fit_vp3_complete(string $intent, ?array $user, array $me): string
     if ($intent!=='login' || $user) return 'conflict';
     $row=fit_row('SELECT * FROM fit_users WHERE vp3_id=?',[$me['id']]);
     if (!$row) {
-        $q=fit_db()->prepare('INSERT INTO fit_users(id,vp3_id,email,name,created,last_login) VALUES (?,?,?,?,?,?)');
+        $q=fit_db()->prepare('INSERT INTO fit_users(id,vp3_id,email,name,mode,created,last_login) VALUES (?,?,?,?,?,?,?)');
         try {
-            $q->execute([bin2hex(random_bytes(16)),$me['id'],$me['email'],$me['name'],time(),time()]);
+            $q->execute([bin2hex(random_bytes(16)),$me['id'],$me['email'],$me['name'],'workout',time(),time()]);
         } catch (PDOException $e) {
             if (!fit_duplicate($e)) throw $e;
         }

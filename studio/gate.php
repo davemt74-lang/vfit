@@ -31,10 +31,24 @@ try {
         }
         exit;
     }
-    if (($_SERVER['HTTP_SEC_FETCH_DEST']??'')==='document') {
-        $mode=$_GET['mode']??'training';
-        if (!in_array($mode,['training','workout','coach'],true)) $mode='training';
-        header('Location: ./#'.$mode,true,303);
+    // Resolve exactly one mode consistently with the browser's URLSearchParams.
+    // A missing or ambiguous mode must never select the studio's original default.
+    $modes=[];
+    foreach (explode('&',$_SERVER['QUERY_STRING']??'') as $part) {
+        [$name,$value]=array_pad(explode('=',$part,2),2,'');
+        if (urldecode($name)==='mode') $modes[]=urldecode($value);
+    }
+    $mode=($modes===[]&&!isset($_GET['mode']))?'workout':($modes[0]??null);
+    $allowed=count($modes)<=1 && $mode===($_GET['mode']??'workout') &&
+        in_array($mode,fit_role_modes(fit_role($member)),true);
+    $dest=$_SERVER['HTTP_SEC_FETCH_DEST']??'';
+    if ($dest==='document') {
+        header('Location: ./#'.($allowed?$mode:'home'),true,303);
+        exit;
+    }
+    if (!$allowed || (!$modes && ($_SERVER['REQUEST_METHOD']??'')!=='HEAD')) {
+        http_response_code(403);
+        echo '<!doctype html><meta charset=utf-8><title>Access unavailable</title><a href="./" target="_top">Return to Fitness</a>';
         exit;
     }
     if ($_SERVER['REQUEST_METHOD']==='HEAD')exit;
