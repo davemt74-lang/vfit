@@ -1,0 +1,46 @@
+name: Deliver verified R25 installer
+on:
+  push:
+    branches: [r25-download]
+    paths: ['.github/workflows/r25-download.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'davemt74-lang/vfit' && github.ref == 'refs/heads/r25-download'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      PACKAGE: VP3-Fitness-R25-Full-Install.zip
+      DIGEST: c98bba2cbeab75f28a326c0d148b18eb5dd6511f15963b1f437949f76560fdd8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Retrieve the installer verified in the Fitness PR
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: '53002723087'
+          name: VP3-Fitness-R25
+          path: ${{ runner.temp }}/r25
+      - name: Check the exact installer and publish only its ZIP
+        run: |
+          set -euo pipefail
+          cp "$RUNNER_TEMP/r25/$PACKAGE" .
+          echo "$DIGEST  $PACKAGE" | sha256sum -c -
+          unzip -tq "$PACKAGE"
+          test "$(unzip -Z1 "$PACKAGE" | wc -l)" -eq 65
+          if unzip -Z1 "$PACKAGE" | grep -Ei '\.zip$'; then exit 1; fi
+          for name in index.php .htaccess index.html studio.php install.php home/landing.js home/landing.css; do
+            unzip -Z1 "$PACKAGE" | grep -Fx "$name"
+          done
+          git add --force -- "$PACKAGE"
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Publish the single verified R25 deployment ZIP"
+          git push origin HEAD:refs/heads/r25-download
+      - name: Verify public download without credentials
+        run: |
+          set -euo pipefail
+          curl -q -fLsS --max-time 45 --retry 4 --retry-all-errors --retry-delay 3 "https://raw.githubusercontent.com/davemt74-lang/vfit/refs/heads/r25-download/$PACKAGE" -o "$RUNNER_TEMP/public.zip"
+          echo "$DIGEST  $RUNNER_TEMP/public.zip" | sha256sum -c -
+          cmp "$PACKAGE" "$RUNNER_TEMP/public.zip"
+          unzip -tq "$RUNNER_TEMP/public.zip"
