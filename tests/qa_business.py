@@ -48,6 +48,7 @@ def check(src):
         uid=p.evaluate('fitnessAccount.user.id')
         assert p.evaluate('fitnessAccount.user.role')=='customer'
         click(p,'.services26 [data-route=appointment]')
+        click(p,'#fitnessStore [data-route=consultation]')
         submit(p,'appointment',False)
         click(p,'#fitnessStore nav [data-route=requests]')
         expect(p.locator('.store-record')).to_have_count(1)

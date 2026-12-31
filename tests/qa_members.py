@@ -39,7 +39,7 @@ def require_member(p):
 
 def settled(p):
     p.locator('#loader').wait_for(state='hidden', timeout=25000)
-    p.locator('#shell:visible, #publicHome:visible').first.wait_for()
+    p.locator('#shell:visible, #publicHome:visible, #fitnessStore:visible').first.wait_for()
 
 
 def click(p, selector):

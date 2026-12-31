@@ -10,7 +10,9 @@ function fit_mysql_feature_definitions(): array
     $hash = 'CHAR(64) CHARACTER SET ascii COLLATE ascii_bin';
     $sealed = 'MEDIUMTEXT CHARACTER SET ascii COLLATE ascii_bin';
     require_once __DIR__.'/fitness-shop.php';
-    return fit_role_definitions() + fit_shop_definitions() + [
+    require_once __DIR__.'/fitness-schedule.php';
+    require_once __DIR__.'/fitness-clients.php';
+    return fit_role_definitions() + fit_shop_definitions() + fit_schedule_definitions() + fit_clients_definitions() + [
         'fitness_journal' => "
             owner $member NOT NULL, collection VARCHAR(60) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
             version BIGINT UNSIGNED NOT NULL, content $sealed NOT NULL, modified BIGINT UNSIGNED NOT NULL,

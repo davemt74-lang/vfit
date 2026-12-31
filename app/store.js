@@ -201,7 +201,7 @@ window.fitnessStore = (() => {
    <span>${data.page+1} / ${Math.ceil(data.total/20)}</span>
    <button class="store-text" data-page="${data.page+1}" ${(data.page+1)*20>=data.total?'disabled':''}>Next</button>
   </div>`:'';
-  content(`<div class="store-history">${heading('My requests')}<div>${rows||'<p>No requests yet.</p>'}</div>
+  content(`<div class="store-history">${heading('My requests')}${link('appointments','My coach appointments','store-btn store-outline')}<div>${rows||'<p>No requests yet.</p>'}</div>
    ${pager}${link('shop','Browse equipment','store-text')}</div>`);
  }
  async function getHistory(page,index){
@@ -287,7 +287,10 @@ window.fitnessStore = (() => {
     if(current(page))catalog(page);
    }else if(route==='requests'){
     await getHistory(page,0);
-   }else form(page,route==='appointment'?'appointment':'inquiry');
+   }else if(route==='appointment'){
+    content('<div id="book27"></div>');
+    await window.fitnessBooking.book($('#book27'),page);
+   }else form(page,route==='consultation'?'appointment':'inquiry');
   }catch(e){
    if(current(page))content(`<p role="alert">${escape(e.message)}</p><button class="store-btn store-outline" data-retry>Try again</button>`);
   }
@@ -301,6 +304,7 @@ window.fitnessStore = (() => {
   owner=undefined;cart={};
  }
  root.addEventListener('click',event=>{
+  if(event.target.closest('#book27'))return;
   const page=state,button=event.target.closest('button');
   if(!button||!page||page.pending)return;
   const d=button.dataset;
@@ -324,7 +328,7 @@ window.fitnessStore = (() => {
  });
  root.addEventListener('submit',event=>{
   event.preventDefault();
-  if(state)submit(state,event.target);
+  if(state&&!event.target.closest('#book27'))submit(state,event.target);
  });
  return {show,hide};
 })();

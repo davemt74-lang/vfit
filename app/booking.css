@@ -1,0 +1,189 @@
+/* Appointment picker, booking receipt and availability editor. */
+.bk27 {
+ --bk-lime:#c3fb51; --bk-soft:#bcc4bf; --bk-line:#353c39;
+ --bk-panel:#121514; --bk-ink:#0c100f; --bk-light:#f5f7f4;
+ min-width:0; color:var(--bk-light); color-scheme:dark; overflow-wrap:anywhere;
+ font:400 1rem/1.45 DM,Arial,sans-serif; container:booking / inline-size;
+}
+.bk27 :where(div,label,select,input,form,span,textarea,button) {min-width:0}
+.bk27 :where(p,h2,h3) {margin:0}
+#fitnessStore .bk27 h2,.bk27 h2 {color:var(--bk-light);font:700 1.42rem/1.2 DM,Arial,sans-serif;letter-spacing:-.035em}
+.bk27 .bk27-btn,.bk27 .bk27-link {font:700 .92rem/1.24 DM,Arial,sans-serif;touch-action:manipulation}
+:is(#fitnessStore,body) .bk27 .bk27-btn {
+ display:inline-flex;align-items:center;justify-content:center;gap:.4rem;min-height:44px;padding:.55rem 1rem;color:var(--bk-light);
+ background:var(--bk-ink);border:1px solid var(--bk-line);border-radius:8px;font-size:.92rem;flex-shrink:0
+}
+:is(#fitnessStore,body) .bk27 .bk27-btn:where(:hover:enabled,a:hover),
+:is(#fitnessStore,body) .bk27 .bk27-btn[aria-pressed=true] {border-color:var(--bk-lime);color:var(--bk-lime)}
+:is(#fitnessStore,body) .bk27 .bk27-btn[aria-pressed=true] {background:#c3fb510e}
+:is(#fitnessStore,body) .bk27 .bk27-main,:is(#fitnessStore,body) .bk27 .bk27-time[aria-pressed=true],
+:is(#fitnessStore,body) .bk27 .bk27-day[aria-pressed=true] {
+ background:var(--bk-lime);border-color:var(--bk-lime);color:#101605
+}
+:is(#fitnessStore,body) .bk27 .bk27-main:is(:enabled,a):hover {background:#d2ff7f;color:#101605}
+:is(#fitnessStore,body) .bk27 .bk27-link {
+ min-height:36px;justify-self:start;padding:0;color:var(--bk-lime);background:none;border:0;font-size:.9rem
+}
+.bk27 .bk27-link:hover {text-decoration:underline;text-underline-offset:4px}
+.bk27 .bk27-line {display:flex;align-items:center;gap:.65rem;flex-wrap:wrap}
+.bk27 :where(.bk27-box,.bk27-summary,.bk27-idle) {
+ background:var(--bk-panel);border:1px solid #ffffff24;border-radius:14px;padding:clamp(1.1rem,2.45vw,2rem)
+}
+.bk27 .bk27-label {font:400 .78rem/1.35 Code,monospace;text-transform:uppercase;letter-spacing:.07em;color:var(--bk-soft)}
+.bk27 .bk27-loading {display:flex;align-items:center;gap:.6rem;color:var(--bk-soft);padding:1.5rem 0}
+.bk27 .bk27-loading::before {content:"";width:.58rem;height:.58rem;background:var(--bk-lime);border-radius:50%}
+:is(#fitnessStore,body) .bk27 .bk27-error {color:#ffb79b;margin:.5rem 0;font-size:.95rem}
+.bk27 .bk27-warning:empty,.bk27 .bk27-feedback:empty {display:none}
+.bk27 .bk27-top {display:flex;align-items:end;justify-content:space-between;gap:.5rem;flex-wrap:wrap;margin-bottom:clamp(1.5rem,2.8vw,2.25rem)}
+.bk27 .bk27-split {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.95fr);gap:clamp(1.4rem,3.6vw,3.2rem);align-items:start}
+.bk27 .bk27-list {display:grid;grid-template-columns:minmax(0,1fr);gap:.7rem;margin-top:1.25rem;max-height:min(68vh,680px);overflow:auto;padding:5px;margin-inline:-5px}
+#fitnessStore .bk27 .bk27-coach {
+ display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:.9rem;border-radius:12px;
+ text-align:left;width:100%;padding:1rem;background:var(--bk-panel)
+}
+#fitnessStore .bk27 .bk27-coach[aria-pressed=true] {background:#1b2313;border-color:var(--bk-lime)}
+.bk27 .bk27-avatar {
+ width:52px;height:52px;border-radius:50%;object-fit:cover;display:grid;place-items:center;font-size:1rem;font-weight:700;
+ background:linear-gradient(135deg,#39443f,#252b29);color:var(--bk-light);flex:none
+}
+.bk27 [aria-pressed=true] .bk27-avatar {background:#3b4f20;color:var(--bk-lime)}
+#fitnessStore .bk27 .bk27-avatar svg {height:30px;width:30px}
+.bk27 .bk27-person {display:grid;gap:.28rem}
+.bk27 .bk27-person b {font-size:1.02rem;font-weight:700;letter-spacing:-.01em}
+.bk27 .bk27-person span {font-size:.88rem;line-height:1.3;color:var(--bk-soft);font-weight:400}
+.bk27 .bk27-mark {width:20px;height:20px;display:grid;place-items:center;border:1px solid #ffffff40;border-radius:50%;color:transparent}
+.bk27 [aria-pressed=true] .bk27-mark {color:var(--bk-ink);background:var(--bk-lime);border-color:var(--bk-lime)}
+#fitnessStore .bk27 .bk27-mark svg {height:15px;width:15px;stroke-width:2.75}
+.bk27 .bk27-bio {padding:.55rem .3rem 0;font-size:.9rem}
+.bk27 .bk27-bio summary {color:var(--bk-soft);cursor:pointer}
+.bk27 .bk27-bio summary:hover {color:var(--bk-lime)}
+.bk27 .bk27-bio b,#fitnessStore .bk27 .bk27-bio p {display:block;margin-top:.5rem;font-size:.92rem;white-space:pre-line}
+.bk27 .bk27-admin {font-size:.94rem}
+#fitnessStore .bk27 .bk27-admin a {display:block;width:fit-content;margin-top:.25rem;line-height:1.5}
+.bk27 .bk27-options {display:flex;align-items:flex-start;gap:1.35rem 2.5rem;flex-wrap:wrap;border-bottom:1px solid var(--bk-line);padding-bottom:1.5rem}
+.bk27 .bk27-options .bk27-line {margin-top:.7rem;gap:.42rem;align-items:stretch}
+#fitnessStore .bk27 .bk27-options button {padding-inline:.85rem;flex-direction:column;gap:.16rem}
+.bk27 .bk27-options small {font-weight:400}
+.bk27 .bk27-nav,.bk27 .bk27-by,.bk27 .bk27-foot .bk27-line {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.65rem}
+.bk27 .bk27-nav {margin:1.4rem 0 .9rem}
+.bk27 .bk27-nav b {font-size:1.1rem;letter-spacing:-.025em}
+:is(#fitnessStore,body) .bk27 .bk27-arrow {padding:0;width:40px;min-height:40px}
+:is(#fitnessStore,body) .bk27 .bk27-nav input {width:auto;min-width:8.75rem;font-size:.95rem;height:40px}
+.bk27 .bk27-week {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:.5rem;margin-bottom:1.5rem}
+:is(#fitnessStore,body) .bk27 .bk27-day {padding:.75rem .2rem;flex-direction:column;gap:.28rem}
+.bk27 .bk27-day span {font-weight:500;font-size:.85rem}
+.bk27 .bk27-day b {font-size:1.25rem;line-height:1.1}
+.bk27 .bk27-open {max-height:max(38vh,260px);overflow:auto;padding:6px;margin:.45rem -6px -.35rem;overscroll-behavior:auto}
+.bk27 .bk27-times + .bk27-times {margin-top:1.3rem}
+.bk27 .bk27-by {gap:.25rem .75rem;position:sticky;top:-6px;background:var(--bk-panel);padding:.24rem 0;z-index:1}
+.bk27 .bk27-by span {font-size:.95rem;font-weight:600;color:var(--bk-lime)}
+#fitnessStore .bk27 .bk27-times p {font-size:.9rem}
+.bk27 .bk27-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,126px),1fr));gap:.55rem;margin-top:.7rem}
+:is(#fitnessStore,body) .bk27 .bk27-time {padding:.6rem .45rem;font-size:.88rem;font-variant-numeric:tabular-nums}
+.bk27 .bk27-empty {text-align:center;padding:.6rem 0}
+.bk27 .bk27-empty p {margin:.25rem auto .8rem}
+.bk27 .bk27-zone {margin-top:1.3rem}
+:is(#fitnessStore,body) .bk27 .bk27-zone label {display:flex;gap:.7rem;align-items:center;flex-wrap:wrap;font-size:.9rem;color:var(--bk-soft);font-weight:400}
+:is(#fitnessStore,body) .bk27 .bk27-zone select {width:auto;max-width:100%;height:40px;font-size:.9rem;padding-block:.3rem}
+.bk27 .bk27-foot {margin-top:1.25rem;padding-top:1.25rem;border-top:1px solid var(--bk-line)}
+.bk27 .bk27-foot span {font-size:.96rem;color:var(--bk-soft)}
+.bk27 .bk27-foot .bk27-main {min-width:140px}
+.bk27 .bk27-summary {display:grid;gap:.55rem}
+.bk27 .bk27-summary .bk27-label {color:var(--bk-lime)}
+.bk27 .bk27-back {margin-top:1rem}
+.bk27 .bk27-idle {display:grid;gap:.8rem;justify-items:start;max-width:690px;margin-top:1.8rem}
+.bk27 [data-bk-success] {max-width:820px;margin:auto;display:grid;gap:1.25rem}
+.bk27 [data-bk-success] h1 {margin-top:-1.2rem}
+.bk27 [data-bk-success] .bk27-summary {margin-top:.7rem}
+.bk27 .bk27-reference {display:grid;gap:.36rem;margin-bottom:.7rem}
+.bk27 .bk27-reference code {user-select:all}
+.bk27-change .bk27-summary {padding:1rem 0;border:0;border-radius:0;border-bottom:1px solid var(--bk-line);background:transparent;gap:.3rem}
+.bk27-change .bk27-summary h2 {font-size:1.14rem}
+.bk27-change .bk27-summary strong {font-size:.96rem;font-weight:500}
+
+/* Profile, session types and availability */
+.bk27 :is(input,select,textarea) {
+ width:100%;min-width:0;max-width:100%;background:var(--bk-ink);color:var(--bk-light);
+ border:1px solid var(--bk-line);border-radius:7px;font:400 .94rem/1.3 DM,Arial,sans-serif;padding:.6rem .75rem;height:44px
+}
+.bk27 textarea {resize:vertical;height:auto;min-height:85px}
+.bk27 input[type=checkbox] {width:1.18rem;height:1.18rem;margin:0;flex:none;accent-color:var(--bk-lime)}
+.bk27 .bk27-toggle {display:flex;align-items:center;gap:.55rem;cursor:pointer;font-size:.94rem}
+.bk27 .bk27-columns,.bk27 .bk27-pair {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1.25rem}
+.bk27 .bk27-pair {gap:.85rem}
+.bk27 .bk27-stack,.bk27-editor .bk27-box,.bk27 [data-bk-services],.bk27 [data-bk-exceptions] {display:grid;grid-template-columns:minmax(0,1fr);gap:1.12rem;align-content:start}
+.bk27-editor .bk27-box {padding:clamp(1.1rem,2.1vw,1.6rem);gap:1rem}
+.bk27-editor .bk27-box h2 {margin-bottom:.25rem}
+.bk27-editor .bk27-box .bk27-line {gap:.75rem 1.25rem}
+.bk27 .bk27-photo {display:flex;align-items:center;gap:1rem}
+.bk27 .bk27-photo .bk27-avatar {width:72px;height:72px;font-size:1.25rem}
+.bk27 .bk27-photo input {padding:.45rem;font-size:.85rem}
+.bk27 .bk27-photo input::file-selector-button {padding:.25rem .5rem;border:0;border-radius:4px;margin-right:.55rem;background:#2f3733;color:var(--bk-light)}
+.bk27 [data-bk-services] {gap:.55rem}
+.bk27 [data-bk-service],.bk27 .bk27-prices {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 40px;gap:.7rem;align-items:center}
+.bk27 .bk27-prices {font-size:.87rem;font-weight:600;color:var(--bk-soft);margin-bottom:.5rem}
+.bk27 [data-bk-weekday] {display:grid;grid-template-columns:minmax(105px,1fr) minmax(250px,2.3fr);gap:.6rem;border-top:1px solid var(--bk-line);align-items:start;padding:.8rem 0}
+.bk27 [data-bk-weekday] .bk27-toggle {min-height:44px}
+.bk27 [data-bk-weekday]:has([data-bk-day]:not(:checked))::after {content:"Off";color:#a0a9a4;text-align:right;align-self:center;font-size:.92rem}
+.bk27 [data-bk-window] {display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) 40px;align-items:center;gap:.48rem}
+.bk27 [data-bk-window] + [data-bk-window] {margin-top:.7rem}
+.bk27 [data-bk-window] select {padding-inline:.5rem;font-variant-numeric:tabular-nums}
+.bk27 [data-bk-window] span {font-size:.85rem;color:var(--bk-soft)}
+.bk27 [data-bk-exceptions]:empty {display:none}
+.bk27 [data-bk-exception] {display:grid;gap:.7rem;padding-top:1rem;border-top:1px solid var(--bk-line)}
+.bk27 [data-bk-exception] .bk27-line {justify-content:space-between}
+.bk27 [data-bk-exception] input {max-width:calc(100% - 66px)}
+.bk27 [data-bk-exception] .bk27-windows:empty::before {content:"Day off";color:var(--bk-soft);font-size:.94rem}
+.bk27 .bk27-save {position:sticky;bottom:8px;padding:1rem 1.25rem;background:#1b221dfc;border:1px solid #485448;box-shadow:0 -4px 28px #05080759;border-radius:12px;z-index:2}
+.bk27 .bk27-save .bk27-line {justify-content:space-between}
+.bk27 .bk27-feedback {font-size:.9rem;color:var(--bk-lime);margin-bottom:.7rem}
+.bk27-editor :is(input,button,textarea,select) {scroll-margin-bottom:140px}
+
+@container booking (max-width:950px) {
+ .bk27 .bk27-columns {grid-template-columns:minmax(0,1fr)}
+ .bk27 .bk27-split {grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:1.2rem}
+ #fitnessStore .bk27 .bk27-coach {gap:.65rem;padding:.75rem}
+ .bk27 .bk27-coach .bk27-avatar {width:44px;height:44px}
+ .bk27 .bk27-options {gap:1rem 1.5rem}
+}
+@container booking (max-width:770px) {
+ .bk27 .bk27-split {grid-template-columns:minmax(0,1fr)}
+ .bk27 .bk27-list {max-height:280px;margin-top:.7rem}
+ .bk27 .bk27-top {align-items:start;flex-direction:column;gap:0;margin-bottom:1.1rem}
+ .bk27 .bk27-directory {display:contents}
+ .bk27 .bk27-directory h2 {margin-bottom:-.9rem}
+ .bk27 .bk27-photo {gap:.55rem}
+}
+@container booking (max-width:530px) {
+ .bk27 .bk27-week {gap:.25rem}
+ .bk27 .bk27-nav .bk27-line {width:100%;justify-content:space-between}
+ :is(#fitnessStore,body) .bk27 .bk27-nav input {width:100%}
+ :is(#fitnessStore,body) .bk27 .bk27-day {gap:.2rem;padding:.6rem 0}
+ .bk27 .bk27-day span {font-size:.73rem}
+ .bk27 .bk27-day b {font-size:1.05rem}
+ .bk27 .bk27-zone label {flex-direction:column}
+ :is(#fitnessStore,body) .bk27 .bk27-zone select {width:100%}
+ :is(#fitnessStore,body) .bk27 .bk27-zone label {align-items:flex-start}
+ .bk27 .bk27-box {padding:.95rem}
+ .bk27 .bk27-grid {gap:.4rem;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .bk27 .bk27-foot .bk27-line {justify-content:center}
+ .bk27 .bk27-foot .bk27-main,.bk27 .bk27-save .bk27-main {width:100%}
+ .bk27 .bk27-save {padding:.8rem}
+ .bk27 [data-bk-weekday] {grid-template-columns:minmax(0,1fr) auto;padding:.35rem 0;gap:0}
+ .bk27 [data-bk-weekday] .bk27-rule {grid-column:1/-1}
+ .bk27 .bk27-photo .bk27-avatar {width:48px;height:48px;font-size:1rem}
+ .bk27 .bk27-pair {grid-template-columns:minmax(0,1fr)}
+ .bk27 :is(input,select,textarea) {font-size:1rem}
+ .bk27 [data-bk-service] :is(input,select),.bk27 [data-bk-window] select {padding-inline:.3rem}
+ .bk27 [data-bk-service],.bk27 .bk27-prices,.bk27 [data-bk-window] {gap:.4rem}
+ #fitnessStore .bk27 .bk27-options button {padding-inline:.75rem}
+ .bk27 .bk27-options {padding-bottom:1rem}
+}
+@container booking (max-width:360px) {
+ :is(#fitnessStore,body) .bk27 .bk27-time {font-size:.805rem;padding-inline:.3rem}
+ #fitnessStore .bk27 h1 {font-size:3.1rem}
+ .bk27 .bk27-day span {font-size:.665rem}
+ .bk27 .bk27-grid {gap:.3rem}
+ .bk27 .bk27-nav b {font-size:.92rem}
+ .bk27 .bk27-nav .bk27-line {gap:.15rem}
+}

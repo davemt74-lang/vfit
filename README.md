@@ -1,4 +1,4 @@
-# VP3 Fitness · R26
+# VP3 Fitness · R27
 
 VP3 Fitness uses a camera or an invited phone to animate a 3D character, follow workouts and review movement. Training, Workout and Coach require a signed-in Fitness member. The dashboard shows recent workouts over 7 or 30 days. Muscle activity, effort and calorie values are estimates.
 
@@ -22,19 +22,33 @@ Use **Admin → Members** to assign a role. Public and VP3 account registration 
 Invited phone and coach guests can join with their dedicated link. Automated guidance, personal calibration and account history remain available to customers. Assigning a coach or trainer role does not grant access to another member’s body data, recordings or journal.
 
 - **Admin → Shop** sets the two products’ availability and USD prices. A blank price means quote only. Customers can select quantities and submit a cart for follow-up. Pricing is captured when the order is submitted. Payments, taxes, shipping and fulfillment are manual.
-- **Appointments** accepts requests for 30-minute meetings with an administrator. All administrators share one calendar. Confirming a request checks for overlap. No external calendar is connected.
+- **Appointments → Admin consultation** accepts requests for 30-minute meetings with an administrator. All administrators share one calendar. Confirming a request checks for overlap. No external calendar is connected.
 - **Admin → Inquiries** collects quotes, orders, appointment requests and messages. Filter or search, update the status, save private notes, set a follow-up date or open a reply in an email app. Email and reminders are not sent automatically.
 - **My requests** shows status for submissions made while signed in. Guest messages stay in the inbox. Matching email alone never exposes them to an account.
+
+## Coach scheduling and clients
+
+1. Assign the Coach role under **Admin → Members**. The coach signs in again, then opens **Availability**. Admins can publish their own schedules too. Calendars start private.
+2. Set a public name, specialties, optional photo, time zone and session formats. Choose durations from 15 to 180 minutes in 15-minute increments. Set a price for each length or leave the amount blank for a quote. Use only a general public area in the location field.
+3. Set weekly windows and breaks, then add exceptions for special hours or days off. Choose start intervals, rest buffers, minimum notice, booking horizon and automatic or manual confirmation. Publish and save. Existing reservations stay in place when availability changes.
+4. In **Appointments**, choose a coach or any available coach, then select a format, duration, date and open time. Times appear in the viewer’s selected zone. Pending requests reserve time. Conflicting requests are checked again when saved. Download an ICS event with a 15-minute reminder. Re-import after changes or remove cancelled events from your own calendar.
+5. Signed-in members can manage future appointments under **My appointments**. Guests should keep the reference and contact the team for changes. Replies are visible to the signed-in member. Use the email link to reach guests directly. The app does not send automatic emails, create video meeting links, charge for sessions or sync external calendars.
+6. Use **Coach calendar** to confirm, decline, reschedule, cancel, reply, mark a no-show or complete a visit. **Admin → Coach calendar** covers all coaches. The separate 30-minute admin consultation queue stays in **Inquiries**. Those requests are independent of individual coach availability.
+7. Open a confirmed or completed appointment and select **Add to clients / Open client**. Each member has one record per coach. A guest belongs to that single booking. The app never uses matching email alone to link records.
+8. From **Clients**, log a workout manually or use **Start live session**. Return from the studio to review the start time, elapsed minutes and any measured comparison time. Saving is explicit. You can link a workout to one started appointment. Edit the workout and choose Standalone before cancelling or moving that visit. Mark it complete in the calendar when appropriate.
+9. Record exercises, sets, reps per set, total load in pounds per rep, active seconds and effort from 1 to 10. Volume is sets × reps × load, summed over the workout history. Session edits update cumulative totals. Archive inactive clients to preserve history and restore to resume editing.
+
+Members see their own coached workouts and session summaries in **My appointments**. Private coach notes and the client roster are restricted to the assigned coach. Admin calendar access alone does not include another coach’s private records. The coach log does not copy camera footage, a member’s independent workouts, or their body journal.
 
 ## Build the installer
 
 Use Python 3.10 or newer in the repository root.
 
 ```sh
-python3 scripts/build.py --verify-r26
+python3 scripts/build.py --verify-r27
 ```
 
-The script writes the 70 deployment files to `dist/site/` and one installer to `dist/VP3-Fitness-R26-Full-Install.zip`. Verification compares every file against the tested release in `tests/r26.sha256`. ZIP compression may differ between systems. Run the build without the verification flag to inspect a modified version. Retain the older manifests as references when preparing a new release.
+The script writes the 76 deployment files to `dist/site/` and one installer to `dist/VP3-Fitness-R27-Full-Install.zip`. Verification compares every file against the tested release in `tests/r27.sha256`. ZIP compression may differ between systems. Run the build without the verification flag to inspect a modified version. Retain the older manifests as references when preparing a new release.
 
 ## Test locally
 
@@ -52,7 +66,7 @@ Set `PHP_BINARY` or `CHROMIUM_PATH` to select an existing executable. Tests star
 
 1. Back up the current site and its private data.
 2. Extract the installer ZIP directly into the HTTPS document root for `fitness.vp3.me`. Overwrite the application files, including `.htaccess`, `index.html` and `studio.html`. Check that `index.php`, `studio.php` and the entire `home/` folder are at the document root. Apache uses `DirectoryIndex index.php`. The small `index.html` redirect keeps old bookmarks working. Keep the source checkout and tests outside the web root.
-3. On first install, open `install.php` and follow its PHP, MySQL or MariaDB and private directory checks. On an existing R25 installation keep the database, private directory and keys. The app adds three tables on first use for roles, the catalog and requests. The database user needs permission to create them. No manual SQL or reinstallation is needed.
+3. On first install, open `install.php` and follow its PHP, MySQL or MariaDB and private directory checks. On an existing R25 or R26 installation keep the database, private directory and keys. The app creates missing tables on first use. R27 adds five tables for schedules, bookings, appointment changes, clients and sessions. The database user needs permission to create them. No manual SQL or reinstallation is needed.
 4. As an admin open Members, Shop and Inquiries to initialize and verify the new tables. Assign staff roles and set pricing as needed.
 5. Confirm the root opens the guest page when signed out and direct studio links lead to sign-in. Test a member workout, logout and browser Back.
 

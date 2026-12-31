@@ -3,7 +3,9 @@
  if(location.hash.startsWith('#setup/'))history.replaceState({},'',location.pathname)
  const personal=window.fitnessBody,account=window.fitnessAccount,$=id=>document.getElementById(id)
  const guestPage=window.fitnessLanding,store=window.fitnessStore
- const shopRoutes={shop:'Equipment shop',appointment:'Request an appointment',contact:'Contact Fitness',requests:'My requests'}
+ const shopRoutes={shop:'Equipment shop',appointment:'Book a coach',consultation:'Admin consultation',contact:'Contact Fitness',requests:'My requests'}
+ const calendarRoutes={appointments:'My appointments',schedule:'Coach calendar',clients:'Clients',availability:'Availability','admin-calendar':'All appointments'}
+ const coachLinks=()=>'<nav class="coachLinks27" aria-label="Coaching"><button data-route="schedule">Coach calendar</button><button data-route="clients">My clients</button><button data-route="availability">Availability</button></nav>'
  const roles={customer:'Customer',coach:'Coach',trainer:'System trainer',admin:'Admin'}
  const allowed=mode=>!!account.user?.allowedModes?.includes(mode)
  const studioList=()=>Object.entries(modes).filter(([key])=>allowed(key))
@@ -261,15 +263,18 @@
     <h1>Welcome, ${esc(u.name.trim().split(/\s+/)[0])}</h1></div>
     <button class="primary" data-launch="workout:">${icon('workout')} Open workout</button></div>
     ${recentWorkout24()}
+    <div id="calendarNotice27" hidden></div>
     <div class="sections modes24 studios26" data-count="${studioList().length}" aria-label="Studios">${studioList().map(([key,m])=>`<button data-mode="${key}" class="choice" data-route="${key}">
      <span class="photo"><i></i></span>
      <span class="choiceTop"><span class="emblem">${icon(key)}</span>${u.mode===key?'<span class="mono">Preferred</span>':''}</span>
      <span class="choiceBody"><span class="modeTitle">${m.title}<span class="arrow">${icon('up')}</span></span><span class="copy">${({training:'Teach moves and fine-tune tracking.',workout:'Choose a routine or train freely.',coach:'Practice with a partner or guide.'})[key]}</span></span>
     </button>`).join('')}</div>
+    ${allowed("coach")?coachLinks():""}
     ${personal.shortcuts()}
     <div class="services26">
     <button data-route="shop">${icon('grid')} Equipment shop</button>
-    <button data-route="appointment">${icon('time')} Request an appointment</button>
+    <button data-route="appointment">${icon('time')} Book a coach</button>
+    <button data-route="appointments">${icon('time')} My appointments</button>
     <button data-route="requests">${icon('book')} My requests</button>
     <button data-route="contact">${icon('right')} Contact</button></div>
     ${allowed('training')?`<div class="lower resources24">${libraryBox()}
@@ -283,7 +288,7 @@
   const extra=mode==='training'?`<div class="lower">${libraryBox()}<section class="panel"><div class="spread"><h3>Cloud recordings</h3><button class="inline" ${user()?'data-launch="training:cloud"':'data-route="login"'}>${user()?'Open':'Sign in'} ${icon('right')}</button></div><p id="cloudInfo">${user()?'Checking saved recordings…':'Sign in to back up a routine and its optional video.'}</p></section></div>`:
    mode==='workout'?`<div class="lower">${activity()}<section class="panel"><div class="spread"><h3>AI review</h3>${icon('ai')}</div><p>Review your weekly activity and movement coverage.</p><button class="inline" data-route="ai">Review data ${icon('right')}</button></section></div>`:
    `<div class="strip">${icon('lock')}<div><b>Remote coach</b><p>The guest shares live joint motion. Their camera footage stays with them.</p></div></div>`
-  return `${crumb(m.title)}<section class="hero"><div class="heroPhoto photo"><i></i></div><div class="heroText"><div class="mono kicker">${icon(mode)} ${m.n} &nbsp; / &nbsp; ${m.tag}</div>
+  return `${crumb(m.title)}${mode==="coach"?coachLinks():""}<section class="hero"><div class="heroPhoto photo"><i></i></div><div class="heroText"><div class="mono kicker">${icon(mode)} ${m.n} &nbsp; / &nbsp; ${m.tag}</div>
    <h1>${m.title}</h1><p>${m.copy}</p><button class="primary big" data-launch="${mode}:">${m.action} ${icon('right')}</button></div></section>
    <h2 class="sectionH">${m.hero}</h2><div class="tasks ${mode}">${m.items.filter(t=>t[0]!=='changes'||user()).map(t=>task(mode,t)).join('')}</div>${extra}`
  }
@@ -553,7 +558,7 @@
     <section class="panel"><div class="spread"><h2>Cloud storage</h2>${icon('cloud')}</div><b id="syncState">${esc(syncText())}</b><p id="syncHint">${esc(account.warning)||'Workout summaries, plans and manual sets sync across devices. Camera setup stays on this device.'}</p>
     <div id="conflictList"></div><button class="outline" data-action="sync">Sync workout data</button>
     ${allowed('training')?`<p id="cloudInfo">Checking saved recordings…</p><button class="inline" data-launch="training:cloud">Back up or restore ${icon('right')}</button>`:''}</section>
-    <section class="panel"><h3>Orders and appointments</h3><button class="inline" data-route="requests">My requests ${icon('right')}</button></section>
+    <section class="panel"><h3>Orders and appointments</h3><button class="inline" data-route="appointments">My coach appointments ${icon("right")}</button><button class="inline" data-route="requests">My requests ${icon('right')}</button></section>
     ${allowed('training')?`<section class="panel"><h3>Bring your R11 routines</h3><p>On the original site, open Training → Record routine → Training data → Export motion. Import the JSON here and save each reviewed routine. Video files need to be added separately.</p><button class="inline" data-launch="training:data">Import routines ${icon('right')}</button></section>`:''}
     </div></div>`
  }
@@ -582,7 +587,7 @@
    <section class="panel"><h3>Redirect address</h3><code>${esc(s.vp3Callback)}</code><p>Use My account → Connections → Connect with VP3 to verify the live connection.</p><details><summary>Troubleshooting</summary><p>Both domains need HTTPS. Shared hosting requires both sites to read the same private folder. If the folder paths differ, set FITNESS_DATA_DIR on both sites. A VP3_FITNESS_CLIENT_SECRET environment variable takes priority on VP3. If approval succeeds but sign-in fails, check that VP3 forwards the Authorization header to <code>api/connected-site-me.php</code>.</p></details></section></div>
    </div>`
   return `${crumb('Administration')}<h1 class="pageTitle">Administration</h1><div class="tabs">
-   ${[['admin','AI providers'],['admin-users','Members'],['admin-crm','Inquiries'],['admin-shop','Shop'],['admin-vp3','Connections']].map(([r,n])=>`<button data-route="${r}" aria-pressed="${r===part}">${n}</button>`).join('')}</div>${content}`
+   ${[['admin','AI providers'],['admin-users','Members'],['admin-crm','Inquiries'],['admin-calendar','Coach calendar'],['admin-shop','Shop'],['admin-vp3','Connections']].map(([r,n])=>`<button data-route="${r}" aria-pressed="${r===part}">${n}</button>`).join('')}</div>${content}`
  }
  async function members(page=0){
   const list=$('members')
@@ -631,6 +636,7 @@
   }
  }
  function render(name){
+  if(name!=='clients')window.fitnessCalendar.clear()
   closePreview23()
   personal.dispose()
   if(name==='connect-vp3')name=user()?'account':location.hash==='#connect-vp3/register'?'register':'login'
@@ -643,7 +649,7 @@
    $('mastRight').replaceChildren()
    document.title='VP3 Fitness · '+shopRoutes[name]
    $('fitnessStore').hidden=false
-   store.show(name,{user:user(),api:account.api,request})
+   store.show(name,{user:user(),api:account.api,request,toast})
    window.scrollTo(0,0)
    return
   }
@@ -663,26 +669,33 @@
    name='login'
    history.replaceState({},'',location.pathname+'#login')
   }
-  if((!user()?.admin&&name.startsWith('admin'))||(user()&&Object.hasOwn(modes,name)&&!allowed(name))){
+  if((!user()?.admin&&name.startsWith('admin'))||(['schedule','clients','availability'].includes(name)&&!allowed('coach'))||(user()&&Object.hasOwn(modes,name)&&!allowed(name))){
    history.replaceState({},'',location.pathname)
    name='home'
    toast('Your role does not have access to this section.')
   }
   if(user()&&['setup','login','register'].includes(name))name='home'
   if(name==='setup')name='login'
-  if(!personal.routes.includes(name)&&!Object.hasOwn(modes,name)&&!['home','login','setup','register','account','ai','admin','admin-users','admin-vp3','admin-crm','admin-shop'].includes(name))name='home'
+  if(!Object.hasOwn(calendarRoutes,name)&&!personal.routes.includes(name)&&!Object.hasOwn(modes,name)&&!['home','login','setup','register','account','ai','admin','admin-users','admin-vp3','admin-crm','admin-shop'].includes(name))name='home'
   route=name
   view.dataset.mode=Object.hasOwn(modes,name)?name:''
   view.className=!user()?'accessView24':name==='home'?'dashboard24':['account','ai','admin','admin-users','admin-vp3','admin-crm','admin-shop'].includes(name)?'compact':''
   mast()
-  view.innerHTML=!user()?sign(name==='register'?'register':'login'):personal.routes.includes(name)?crumb(personal.title(name))+'<div id=personal15></div>':name==='home'?home():Object.hasOwn(modes,name)?landing(name):name.startsWith('admin')?admin(name):
+  view.innerHTML=!user()?sign(name==='register'?'register':'login'):Object.hasOwn(calendarRoutes,name)?crumb(calendarRoutes[name])+'<div id="calendar27"></div>':personal.routes.includes(name)?crumb(personal.title(name))+'<div id=personal15></div>':name==='home'?home():Object.hasOwn(modes,name)?landing(name):name.startsWith('admin')?admin(name):
    name==='account'?profile():name==='ai'?crumb('AI review')+'<div id="assist"></div>':sign(name)
   document.title='VP3 Fitness · '+(view.querySelector('h1')?.textContent||'Dashboard')
   if(personal.routes.includes(name))personal.mount($('personal15'),name,{request,toast})
-  if(name==='home'&&user())personal.welcome()
+  if(name==='home'&&user()){
+   personal.welcome()
+   window.fitnessCalendar.reminders($('calendarNotice27'),account.api)
+  }
   if(name==='ai')window.fitnessAI.assist($('assist'),{sessions:sessions(),moves:metrics().stats})
   if(name==='admin')window.fitnessAI.admin($('providers'))
   if(['admin-crm','admin-shop'].includes(name))window.fitnessBusiness.mount($('business26'),name,account.api,toast)
+  if($('calendar27')){
+   document.title='VP3 Fitness · '+calendarRoutes[name]
+   window.fitnessCalendar.mount($('calendar27'),name,{user:user(),api:account.api,request,toast,loadStudio})
+  }
   if(name==='admin-users')members().catch(e=>toast(e.message))
   if(user()){showConflicts().catch(e=>toast(e.message));storageInfo()}
   if(name==='account')refreshConnection()
@@ -712,9 +725,9 @@
   return true
  }
  function studioReady(win){
-  return win?.fitnessBuild===260&&!!win.studioBridge&&!!win.mainCamera173
+  return win?.fitnessBuild===270&&!!win.studioBridge&&!!win.mainCamera173
  }
- const updateError='The studio did not finish loading R26. Reopen Fitness and check that all update files were extracted.'
+ const updateError='The studio did not finish loading R27. Reopen Fitness and check that all update files were extracted.'
  async function loadStudio(mode,action){
   if(!user())return request('login',true)
   if(!personal.canExit()||frame||!Object.hasOwn(modes,mode)||!allowed(mode))return
@@ -730,7 +743,7 @@
   personal.dispose()
   try{await personal.refresh()}catch{personal.offline()}
   if(token!==revision||!frame||!user()||member!==account.session)return
-  frame.src='studio.php?mode='+mode+'&build=260'
+  frame.src='studio.php?mode='+mode+'&build=270'
   room.append(frame)
   history.pushState({},'',location.pathname+'#'+mode+'/studio')
   document.title='VP3 Fitness · '+modes[mode].title
@@ -777,7 +790,12 @@
    history.replaceState({},'',location.pathname+'#'+name+'/studio')
    document.title='VP3 Fitness · '+modes[name].title
   },
-  back(win,name){if(frame?.contentWindow===win)request(name,true)}
+  coachInterval(win,seconds){
+   if(frame?.contentWindow===win&&allowed('coach'))window.fitnessCalendar.measured(user(),seconds)
+  },
+  back(win,name){
+   if(frame?.contentWindow===win)request(window.fitnessCalendar.pending(user())?'clients':name,true)
+  }
  }
  $('loadCancel').onclick=()=>{leave(true);request('home',true)}
  window.addEventListener('popstate',async()=>{

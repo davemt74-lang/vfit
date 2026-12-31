@@ -32,13 +32,13 @@ jobs:
           fi
           python -m pip install playwright==1.57.0
           python -m playwright install --with-deps chromium
-      - name: Build and verify R26
+      - name: Build and verify R27
         run: bash scripts/test.sh
       - name: Keep the verified installer
         uses: actions/upload-artifact@v4
         with:
-          name: VP3-Fitness-R26
-          path: dist/VP3-Fitness-R26-Full-Install.zip
+          name: VP3-Fitness-R27
+          path: dist/VP3-Fitness-R27-Full-Install.zip
           compression-level: 0
           if-no-files-found: error
           retention-days: 14

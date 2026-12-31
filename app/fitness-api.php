@@ -19,6 +19,7 @@ try {
     $contentType=strtolower(trim(explode(';',$_SERVER['CONTENT_TYPE']??'')[0]));
     $chunk=$action==='cloud-chunk';
     $max=match(true) {
+        $action==='schedule-save' => 358400,
         $chunk => 524288,
         $action==='body-add' => 2228224,
         str_starts_with($action,'journal-') => 2097152,
@@ -34,6 +35,15 @@ try {
         if ($body===false || strlen($body)>$max) fit_fail(413,'Request exceeds the size limit.');
         $data=json_decode($body,true,48);
         if (!is_array($data) || !str_starts_with(ltrim($body),'{')) fit_fail(400,'Expected a JSON object.');
+    }
+    if (str_starts_with($action,'schedule-') || str_starts_with($action,'clients-')) {
+        require_once __DIR__.'/fitness-schedule.php';
+        if (str_starts_with($action,'clients-')) {
+            require_once __DIR__.'/fitness-clients.php';
+            fitness_clients($action,$data);
+        } else {
+            fitness_schedule($action,$data);
+        }
     }
     if (str_starts_with($action,'shop-')) {
         require_once __DIR__.'/fitness-shop.php';
