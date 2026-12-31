@@ -68,10 +68,11 @@ html.sampleOpen25 {overflow:hidden}
 #publicHome #modes,#publicHome .sessions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(.85rem,1.6vw,1.85rem)}
 #publicHome #modes{margin-top:2.5rem}
 #publicHome .mode,#publicHome .session{position:relative;overflow:hidden;isolation:isolate;background:#141918;color:white;border-radius:var(--radius);display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;text-align:left;padding:var(--pad);transition:transform .25s}
-#publicHome .mode{min-height:clamp(224px,19vw,315px);container-type:size}
+#publicHome .mode{min-height:clamp(224px,19vw,315px)}
 #publicHome .picture,#publicHome .mode:before,#publicHome .portrait,#publicHome .session:after{position:absolute;content:'';inset:0;z-index:-1;pointer-events:none}
-#publicHome .picture{background:url(../vp3-splash-r12.png) var(--crop) / max(212%,calc(476cqh + 9.52 * var(--pad))) auto no-repeat;transition:transform .5s;z-index:-2}
-#publicHome .m0{--crop:right top;--tone:#c3fb51}#publicHome .m1{--crop:left bottom;--tone:#ffd08a}#publicHome .m2{--crop:18% top;--tone:#94ece5}
+#publicHome .picture{transition:transform .5s;z-index:-2}
+#publicHome .picture svg{display:block;width:100%;height:100%;overflow:hidden;stroke:none}
+#publicHome .m0{--tone:#c3fb51}#publicHome .m1{--tone:#ffd08a}#publicHome .m2{--tone:#94ece5}
 #publicHome .mode:before{background:linear-gradient(180deg,#0008,transparent 45%,#000d),linear-gradient(90deg,#01030380,transparent)}
 #publicHome .mode-title{font-size:clamp(1.45rem,2.35vw,2.5rem);letter-spacing:-.045em;font-weight:700;gap:.5em;line-height:1}
 #publicHome .mode-title svg{color:var(--tone);width:1.06em;height:1.06em}
@@ -270,7 +271,6 @@ html.sampleOpen25 {overflow:hidden}
 #publicHome .filters,#publicHome .options{gap:.38rem}
 #publicHome .filters button,#publicHome .options button{padding:.55rem .74rem;font-size:.875rem}
 #publicHome .mode{min-height:186px}
-#publicHome .m2{--crop:17% top}
 #publicHome .session{aspect-ratio:.94}
 #publicHome .portrait{background-position-y:3%}
 #publicHome .home-copy p,#publicHome .desc p{font-size:1rem}

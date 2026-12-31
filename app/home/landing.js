@@ -24,7 +24,12 @@ const plans=[
 const length = (p)=>p.moves.length*p.interval*p.rounds/60;
 const modal=$('dialog'), box=$('.box'), area=$('#player');
 let activeFilter='All', timer, restoreVideo=false;
-$('#modes').innerHTML=modes.map(([name,ico,tag],i)=>`<button data-about="${i}" class="mode m${i}"><span class="picture"></span><span class="mode-title">${icon(ico)}${name}</span><span class="mode-foot"><span>${tag}</span><span class="plus">${icon('plus')}</span></span></button>`).join('');
+// Crop each photo in the original splash artwork without the center wordmark.
+function modePhoto(i){
+ const crop=['845 0 760 400','0 553 818 388','160 0 665 400'][i];
+ return `<span class="picture"><svg aria-hidden="true" viewBox="${crop}" preserveAspectRatio="xMidYMid slice"><image width="1672" height="941" href="vp3-splash-r12.png"/></svg></span>`;
+}
+$('#modes').innerHTML=modes.map(([name,ico,tag],i)=>`<button data-about="${i}" class="mode m${i}">${modePhoto(i)}<span class="mode-title">${icon(ico)}${name}</span><span class="mode-foot"><span>${tag}</span><span class="plus">${icon('plus')}</span></span></button>`).join('');
 const filterNames=['All',...plans.map(p=>p.type)];
 $('.filters').innerHTML=filterNames.map(name=>`<button data-filter="${name}">${name==='All'?'All<span class=longname>&nbsp;routines</span>':name}</button>`).join('');
 function renderPlans(){
@@ -91,7 +96,7 @@ function showDemo(index,current=0,rate=1){
 }
 function showMode(i) {
  const [name,ico,,desc,detail]=modes[i];
- show(`<div class="mode m${i}"><span class="picture"></span><span class="mode-title" id="dialogTitle">${icon(ico)}${name}</span></div>
+ show(`<div class="mode m${i}">${modePhoto(i)}<span class="mode-title" id="dialogTitle">${icon(ico)}${name}</span></div>
  <div class="home-copy"><p>${desc}</p><p>${detail}</p><div class="row">${join}<button data-demo="${[2,0,1][i]}" class="under">Watch demo</button></div></div>`,'more');
 }
 function showPlan(i) {
