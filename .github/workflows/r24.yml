@@ -1,0 +1,44 @@
+name: Fitness checks and installer
+on:
+  pull_request:
+    branches: [main, development]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install local test dependencies
+        run: |
+          if ! php -r 'exit(extension_loaded("pdo_sqlite") && extension_loaded("openssl") ? 0 : 1);'; then
+            sudo apt-get update
+            sudo apt-get install -y php8.3-cli php8.3-sqlite3
+            echo "PHP_BINARY=/usr/bin/php8.3" >> "$GITHUB_ENV"
+          fi
+          python -m pip install playwright==1.57.0
+          python -m playwright install --with-deps chromium
+      - name: Build and verify R24
+        run: bash scripts/test.sh
+      - name: Keep the verified installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: VP3-Fitness-R24
+          path: dist/VP3-Fitness-R24-Full-Install.zip
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 14

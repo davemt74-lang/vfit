@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>VP3 Fitness</title>
+<script>
+const requestedMode=new URLSearchParams(location.search).get('mode')
+const destination=['training','workout','coach'].includes(requestedMode)?'#'+requestedMode:''
+if(window===parent)location.replace('./'+destination)
+else if(parent.location.origin===location.origin)parent.location.replace('./'+destination)
+</script></head><body><a href="./" target="_top">Open VP3 Fitness</a></body></html>

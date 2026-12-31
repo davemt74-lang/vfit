@@ -1,0 +1,10 @@
+# Keep original asset and source bytes intact on checkout.
+* -text
+*.webm binary
+*.png binary
+*.wasm binary
+*.task binary
+vendor/** linguist-vendored
+assets/body.json linguist-generated
+assets/guide/pose.json linguist-generated
+app/vp3-bridge.php linguist-generated
