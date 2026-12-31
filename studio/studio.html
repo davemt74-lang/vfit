@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>VP3 Fitness R24 · Movement studio</title>
+<title>VP3 Fitness R25 · Movement studio</title>
 <meta name=referrer content=no-referrer><meta name=theme-color content="#090a09">
 <link rel=preload as=image href="vp3-splash-r12.png">
 <style>
@@ -2090,7 +2090,7 @@ const intro=(()=>{
 @media(max-width:650px){#kit{gap:6px}#kit .row{margin:0}#kit small{font-size:10px}#kit button,#kit select{font-size:12px;padding:9px 7px}#kit label{margin-left:auto}#kit .row{width:100%;justify-content:space-between}}
 </style>
 <div id=kit hidden aria-label="Studio menu">
-<div class=between><small>Studio &nbsp; / &nbsp; R24</small><button id=kitClose aria-label="Close menu">×</button></div>
+<div class=between><small>Studio &nbsp; / &nbsp; R25</small><button id=kitClose aria-label="Close menu">×</button></div>
 <button id=toDashboard>← &nbsp; Dashboard</button><button id=toAccount>My account</button>
 <div id=kitEquipment><label for=equipment>Preview model</label>
 <select id=equipment aria-label="Preview model"><option>Frame + ball</option><option>Incline chair</option></select></div>
@@ -24828,7 +24828,7 @@ window.workoutRecordings=(()=>{
  const phone=window.fitnessPhone17, PHONE=phone.id, MOTION='vp3-phone-pose-17', WINDOW='vp3-hdmi-window'
  const devices=navigator.mediaDevices, panel=document.createElement('section')
  panel.id='mainSources'
- panel.innerHTML=`<div class=mainHeading><label for=primaryCamera>Main camera<span class=buildTag aria-hidden=true>R24</span></label><button id=mainToggle type=button>Preview</button><span id=mainOn hidden>Live</span></div>
+ panel.innerHTML=`<div class=mainHeading><label for=primaryCamera>Main camera<span class=buildTag aria-hidden=true>R25</span></label><button id=mainToggle type=button>Preview</button><span id=mainOn hidden>Live</span></div>
   <div id=mainSelect></div>
   <p id=mainScan role=status hidden></p>
   <p id=mainHint role=status hidden></p>
@@ -25279,7 +25279,7 @@ window.workoutRecordings=(()=>{
   get locked(){return lockedSession()},allowLink:()=>canSwitch()&&!pending, refresh:()=>rescan(),get id(){return chosen}}
  render();discover()
 })()
-window.fitnessBuild=240
+window.fitnessBuild=250
 intro.finish()
 
 </script></body></html>

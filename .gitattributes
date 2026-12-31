@@ -1,6 +1,10 @@
 # Keep original asset and source bytes intact on checkout.
 * -text
 *.webm binary
+*.mp4 binary
+*.jpg binary
+*.webp binary
+*.ttf binary
 *.png binary
 *.wasm binary
 *.task binary

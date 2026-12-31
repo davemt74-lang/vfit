@@ -34,11 +34,12 @@ def require_member(p):
     p.locator('[data-route=account]:visible').first.wait_for()
     p.locator('form[data-form=register],form[data-form=login]').first.wait_for(state='hidden')
     assert p.evaluate('window.fitnessAccount.user.name') == 'MemberQA'
+    assert p.locator('#publicHome').is_hidden()
 
 
 def settled(p):
     p.locator('#loader').wait_for(state='hidden', timeout=25000)
-    p.locator('#shell').wait_for(state='visible')
+    p.locator('#shell:visible, #publicHome:visible').first.wait_for()
 
 
 def click(p, selector):
@@ -141,7 +142,12 @@ def main(src):
         p.goto(url + '/#home')
         settled(p)
         require_public(p)
+        assert p.locator('#publicHome:visible #cover').count() == 1
+        assert not p.locator('form[data-form=login]:visible').count()
+        click(p, '[data-route=login]')
         assert p.locator('form[data-form=login]:visible').count() == 1
+        click(p, '[data-route=home]')
+        assert p.locator('#publicHome:visible').count() == 1
         check_widths(p, 'landing')
         check_api(p, True)
         for route in ['training', 'workout', 'coach', 'workout/studio', 'coach/studio', 'training/studio', 'account', 'admin', 'admin-vp3', 'ai', 'home']:
