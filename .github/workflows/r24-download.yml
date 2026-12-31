@@ -1,0 +1,43 @@
+name: Deliver verified R24 installer
+on:
+  push:
+    branches: [r24-download]
+    paths: ['.github/workflows/r24-download.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'davemt74-lang/vfit' && github.ref == 'refs/heads/r24-download'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      PACKAGE: VP3-Fitness-R24-Full-Install.zip
+      DIGEST: 906f261e017e7e1f837f06b665aff9cf96a1bb80c66f0e1a3116acba40eab729
+    steps:
+      - uses: actions/checkout@v4
+      - name: Retrieve the installer tested on main
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: '52911783892'
+          name: VP3-Fitness-R24
+          path: ${{ runner.temp }}/r24
+      - name: Check the exact installer and publish only its ZIP
+        run: |
+          set -euo pipefail
+          cp "$RUNNER_TEMP/r24/$PACKAGE" .
+          echo "$DIGEST  $PACKAGE" | sha256sum -c -
+          unzip -tq "$PACKAGE"
+          test "$(unzip -Z1 "$PACKAGE" | wc -l)" -eq 39
+          if unzip -Z1 "$PACKAGE" | grep -Ei '/|\.zip$'; then exit 1; fi
+          git add --force -- "$PACKAGE"
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Publish the single verified R24 deployment ZIP"
+          git push origin HEAD:refs/heads/r24-download
+      - name: Verify public download without credentials
+        run: |
+          set -euo pipefail
+          curl -q -fLsS --max-time 45 --retry 4 --retry-all-errors --retry-delay 3 "https://raw.githubusercontent.com/davemt74-lang/vfit/refs/heads/r24-download/$PACKAGE" -o "$RUNNER_TEMP/public.zip"
+          echo "$DIGEST  $RUNNER_TEMP/public.zip" | sha256sum -c -
+          cmp "$PACKAGE" "$RUNNER_TEMP/public.zip"
+          unzip -tq "$RUNNER_TEMP/public.zip"
