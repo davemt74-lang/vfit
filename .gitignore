@@ -1,0 +1,26 @@
+# Deployment output and local application data
+/dist/
+/private/
+/.vp3-fitness/
+.env
+.env.*
+*.sqlite
+*.sqlite-*
+*.box
+*.key
+vp3-client-secret
+*.zip
+
+# Personal training captures, clips and test output
+*.mp4
+*.mov
+*.webm
+*.m4v
+*.avi
+*.log
+*.har
+/test-results/
+__pycache__/
+*.py[cod]
+.venv/
+.DS_Store
