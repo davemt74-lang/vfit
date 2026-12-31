@@ -1,0 +1,46 @@
+name: Deliver verified R26 installer
+on:
+  push:
+    branches: [r26-download]
+    paths: ['.github/workflows/r26-download.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'davemt74-lang/vfit' && github.ref == 'refs/heads/r26-download'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      PACKAGE: VP3-Fitness-R26-Full-Install.zip
+      DIGEST: bae6a92b802bb22d1dad1ea9e92ce67645036dab28970fc66aab052821327383
+    steps:
+      - uses: actions/checkout@v4
+      - name: Retrieve the installer verified in the Fitness PR
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: '53006436665'
+          name: VP3-Fitness-R26
+          path: ${{ runner.temp }}/r26
+      - name: Check the exact installer and publish only its ZIP
+        run: |
+          set -euo pipefail
+          cp "$RUNNER_TEMP/r26/$PACKAGE" .
+          echo "$DIGEST  $PACKAGE" | sha256sum -c -
+          unzip -tq "$PACKAGE"
+          test "$(unzip -Z1 "$PACKAGE" | wc -l)" -eq 70
+          if unzip -Z1 "$PACKAGE" | grep -Ei '\.zip$'; then exit 1; fi
+          for name in index.php .htaccess index.html studio.php install.php home/landing.js home/landing.css store.js store.css business.js business.css fitness-shop.php; do
+            unzip -Z1 "$PACKAGE" | grep -Fx "$name"
+          done
+          git add --force -- "$PACKAGE"
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Publish the single verified R26 deployment ZIP"
+          git push origin HEAD:refs/heads/r26-download
+      - name: Verify public download without credentials
+        run: |
+          set -euo pipefail
+          curl -q -fLsS --max-time 45 --retry 4 --retry-all-errors --retry-delay 3 "https://raw.githubusercontent.com/davemt74-lang/vfit/refs/heads/r26-download/$PACKAGE" -o "$RUNNER_TEMP/public.zip"
+          echo "$DIGEST  $RUNNER_TEMP/public.zip" | sha256sum -c -
+          cmp "$PACKAGE" "$RUNNER_TEMP/public.zip"
+          unzip -tq "$RUNNER_TEMP/public.zip"
