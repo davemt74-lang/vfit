@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang=en><head><meta charset=utf-8>
+<meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name=referrer content=no-referrer><meta name=theme-color content="#0c0f0d">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval'; connect-src 'self' blob: data:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; style-src 'unsafe-inline'; media-src 'self' blob:; frame-src 'none'">
+<title>VP3 Fitness · Phone camera</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--lime:#bdfa5d;--line:#323932}
+body{background:#0c0f0d;color:#f3f7f4;font:16px/1.45 system-ui;margin:0}
+main{min-height:100vh;min-height:100svh;display:flex;flex-direction:column;gap:16px;max-width:540px;margin:auto;padding:max(14px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+header,.row,.status{display:flex;align-items:center;justify-content:space-between;gap:8px}
+header{padding-bottom:13px;border-bottom:1px solid var(--line)}
+header strong{font-style:italic;font-weight:950;letter-spacing:-.6px;font-size:20px}
+em,small{color:var(--lime)}
+small,#remaining,footer span{font:650 11px/1.35 ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase}
+header small{padding:6px 10px;background:#1c2718;border-radius:50px}
+#remaining{color:#bec9bf;font-variant-numeric:tabular-nums}
+h1,p{margin:0}
+h1{font-size:clamp(26px,7.5vw,35px);line-height:1.12;letter-spacing:-.04em;margin:6px 0}
+#note{color:#c7cec9;font-size:15px;line-height:1.4;max-width:52ch}
+#panel{display:grid;gap:8px}
+button{padding:13px 10px;border-radius:11px;color:#f4f8f6;background:#1a211c;border:1px solid var(--line);font:660 16px system-ui;min-height:49px;cursor:pointer;touch-action:manipulation}
+button:not(:disabled):active{filter:brightness(.82)}
+button:disabled{opacity:.58}
+#join,#preview,#retry{background:var(--lime);color:#101506;border-color:transparent}
+#join{flex:1.6}
+#flip{flex:1;font-size:14px}
+#stop{color:#ffc4ad}
+#code{display:block;text-align:center;color:var(--lime);letter-spacing:.13em;font:700 clamp(32px,9vw,45px) ui-monospace,monospace;background:#192216;border-radius:10px;padding:8px 0}
+#surface{position:relative;min-height:104px;flex:1 1 30svh;background:radial-gradient(ellipse at 50% 45%,#19251b,#111612 75%);border:1px solid var(--line);border-radius:16px;overflow:hidden;display:grid;place-items:center}
+#surface svg{position:absolute;height:min(60%,118px);color:#a4bf9c}
+video{position:absolute;inset:0;object-fit:contain;width:100%;height:100%;background:#030503}
+#signal{position:absolute;left:10px;right:10px;bottom:10px;background:#0b100de8;border-radius:8px;padding:8px 11px;font:600 13px ui-monospace,monospace;color:#bdf1dc}
+footer{color:#a3afa5;font-size:12px}
+footer span{display:block;margin-top:6px;font-size:10px}
+[hidden]{display:none!important}
+@media(max-height:670px){main{gap:10px}header{padding-bottom:9px}h1{font-size:25px}#note{font-size:14px}button{min-height:45px;padding:10px 7px}#surface{flex-basis:22svh}}
+@media(orientation:landscape) and (max-height:520px){
+ main{display:grid;max-width:none;grid-template-columns:1fr 1.15fr;grid-template-rows:auto auto auto 1fr auto;gap:9px 17px;padding-block:10px}
+ header{grid-column:1/-1;padding-bottom:7px}#surface{grid-column:1;grid-row:2/6}#intro,#panel,#stop,footer{grid-column:2}
+ #stop{align-self:start}h1{font-size:22px}#note{font-size:13px}button{min-height:40px;padding:8px 5px;font-size:14px}#code{font-size:24px}footer{font-size:11px}
+}
+</style></head>
+<body><main>
+<header><strong><em>VP3</em> FITNESS</strong><small id=tag>Camera off</small></header>
+<section id=intro>
+<div class=status><small id=step>Phone camera</small><span id=remaining hidden></span></div>
+<h1 id=title>Checking your link</h1><p id=note role=status>Keep the QR code open on your desktop.</p>
+</section>
+<div id=panel>
+<button id=preview disabled>Preview camera</button>
+<div class=row id=actions hidden><button id=join hidden>Share video</button><button id=flip hidden>Flip camera</button></div>
+<output id=code hidden aria-label="Pairing code"></output>
+<button id=retry hidden>Retry connection</button>
+</div>
+<div id=surface><svg viewBox="0 0 100 100" fill=none stroke=currentColor stroke-width=1.7 aria-hidden=true><path d="M12 32V14h19m38 0h19v18M12 68v18h19m38 0h19V68"/><circle cx="50" cy="30" r="8"/><path d="M29 53l15-9h12l15 9M43 46l2 14-10 14m22-28-2 14 10 14M44 60h12"/></svg>
+<video id=local muted playsinline hidden></video><span hidden id=signal></span></div>
+<button id=stop hidden>Disconnect</button>
+<footer><p id=privacy>Video only. Recording is controlled on your desktop. Keep this screen open while sharing.</p><span>Phone companion &nbsp; / &nbsp; R24</span></footer>
+</main><script src="peer17.js?v=240"></script><script src="phone-motion.js?v=240"></script><script src="phone17.js?v=240"></script></body></html>

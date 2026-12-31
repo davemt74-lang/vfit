@@ -24,3 +24,6 @@ __pycache__/
 *.py[cod]
 .venv/
 .DS_Store
+
+# The approved R24 guide is the only published recording.
+!assets/guide/demo.webm

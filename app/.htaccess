@@ -1,0 +1,22 @@
+DirectoryIndex index.html
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set Referrer-Policy "no-referrer"
+  Header always set Permissions-Policy "camera=(self), microphone=(self), geolocation=()"
+  Header always set X-Frame-Options "SAMEORIGIN"
+  Header always set Content-Security-Policy "frame-ancestors 'self'; object-src 'none'; base-uri 'none'; form-action 'self'"
+  <FilesMatch "\.(css|js)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+  <FilesMatch "\.html$">
+    Header set Cache-Control "no-store, max-age=0"
+  </FilesMatch>
+</IfModule>
+<IfModule mod_authz_core.c>
+  <FilesMatch "(?i)^VP3-Fitness-.*\.zip$">
+    Require all denied
+  </FilesMatch>
+  <FilesMatch "^(fitness-(auth|schema|storage|installer|body|cloud|phone|journal|admin|ai|reports)|vp3-bridge)\.php$">
+    Require all denied
+  </FilesMatch>
+</IfModule>

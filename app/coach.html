@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101210">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<title>VP3 Fitness · Remote coach</title>
+<script>
+if(!/^#vp3=[a-f0-9]{32}\.[a-f0-9]{48}\.[a-f0-9]{64}$/.test(location.hash))location.replace('./#coach')
+</script>
+<style>
+:root{color-scheme:dark;--bg:#101210;--ink:#f4f6ee;--lime:#c2fa43;--line:#363b33;--dim:#afb5a9;--pad:clamp(16px,4vw,60px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+header,.bar,.row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header{padding:0 var(--pad);height:68px;border-bottom:1px solid var(--line)}
+.brand{font:italic 900 22px/1 Arial,sans-serif;letter-spacing:-1px;transform:skewX(-6deg)}
+.brand b{color:var(--lime);font-weight:900}
+small,.bar,output,.tag{font-size:11px;font-weight:700;letter-spacing:1.35px;text-transform:uppercase}
+header small{color:var(--dim)}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(290px,340px);gap:clamp(25px,4.6vw,68px);align-items:center;width:min(100%,1290px);margin:auto;padding:clamp(32px,7vh,90px) var(--pad) max(32px,env(safe-area-inset-bottom))}
+h1,p{margin:0}
+h1{font-size:clamp(30px,3vw,40px);letter-spacing:-1.4px;line-height:1.07}
+p{color:var(--dim);font-size:14px}
+#view{position:relative;isolation:isolate;display:grid;place-items:center;aspect-ratio:1.42;max-height:70vh;background:radial-gradient(ellipse at 50% 44%,#2a3124,#171a17 68%);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+#view::before{content:"";position:absolute;inset:0;background-image:linear-gradient(90deg,#68745020 1px,transparent 1px),linear-gradient(#68745020 1px,transparent 1px);background-size:42px 42px;mask-image:linear-gradient(0deg,transparent,#000 30%,#000 70%,transparent)}
+#figure{position:absolute;height:72%;width:90%;max-width:440px}
+#preview{position:absolute;inset:0;width:100%;height:100%;background:#090a09;object-fit:contain}
+.bar{position:absolute;top:16px;left:16px;right:16px}
+.bar span,.bar output{display:flex;align-items:center;gap:9px;border-radius:7px;padding:6px 10px;background:#101210df}
+#signal::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--dim)}
+#signal[data-mode=live]::before{background:var(--lime);box-shadow:0 0 8px #c2fa4377}
+#signal[data-mode=wait]::before{background:#ffc45f}
+output{font-variant-numeric:tabular-nums}
+#countdown{position:absolute;inset:0;display:grid;place-content:center;text-align:center;background:#10121078;color:var(--lime);font:bold italic clamp(64px,10vw,110px)/1 Arial,sans-serif}
+#countdown small{font:700 12px/1.5 sans-serif;letter-spacing:2px;color:#fff}
+#hint{position:absolute;bottom:16px;padding:5px 14px;background:#101210df;border-radius:7px;color:var(--ink);text-align:center;max-width:95%;font-size:13px}
+aside{min-width:0;display:grid;gap:19px}
+.title{display:grid;gap:9px}
+.tag{color:var(--lime)}
+button,select,input{font:inherit;color:inherit;accent-color:var(--lime)}
+button,select{border-radius:11px;width:100%;border:1px solid var(--line);cursor:pointer}
+select{margin-top:7px;background:#1c201a;font-size:16px;padding:11px 12px;min-width:0}
+.pick{display:block;min-width:0;font-size:13px;font-weight:600}
+.pick small{color:var(--dim);font-size:10px;letter-spacing:1px}
+#agree{display:flex;align-items:flex-start;gap:11px;font-size:14px;cursor:pointer;line-height:1.4}
+input{flex:none;width:19px;height:19px;margin:1px 0}
+.actions{display:grid;gap:10px}
+button{font-weight:750;min-height:50px;padding:12px 16px;background:var(--lime);color:#141810}
+button:disabled{opacity:.45;cursor:default}
+button:enabled:hover{filter:brightness(1.1)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#stop{background:#472824;border-color:#854b41;color:#ffd9d2}
+#status{font-size:14px;color:var(--ink);min-height:1.5em}
+#status.warn{color:#ffca81}
+.note{display:flex;gap:10px;border-top:1px solid var(--line);padding-top:15px;font-size:13px;line-height:1.5}
+.note svg{flex:none;margin-top:2px;color:var(--lime)}
+[hidden]{display:none!important}
+@media(max-width:790px){
+ header{height:54px}.brand{font-size:19px}header small{font-size:10px}
+ main{grid-template-columns:100%;max-width:580px;padding-top:18px;gap:20px}
+ #view{aspect-ratio:1.48;max-height:39svh;width:100%}
+ .bar{inset:10px 10px auto}.bar span,.bar output{font-size:10px;padding:5px 8px}
+ aside{gap:15px}.title{gap:7px}.tag{display:none}
+ #hint{bottom:10px;font-size:12px}.note{padding-top:12px}
+ body.active #view{aspect-ratio:1;max-height:49svh}
+}
+@media(max-height:530px) and (orientation:landscape){
+ header{height:45px}main{grid-template-columns:minmax(0,1fr) minmax(245px,38%);gap:18px;max-width:none;padding:14px var(--pad)}
+ .tag{display:none}aside{gap:12px}h1{font-size:25px}#view,body.active #view{max-height:none;aspect-ratio:1.3;width:100%}
+}
+</style>
+</head>
+<body>
+<header><span class="brand"><b>VP3</b> FITNESS</span><small>Remote coach</small></header>
+<main>
+<section id="view" aria-label="Coach camera preview">
+ <svg id="figure" viewBox="0 0 340 310" fill="none" aria-hidden="true">
+  <path stroke="#92a975" stroke-width="2" d="M78 46V24h23m138 0h23v22m0 219v22h-23m-138 0H78v-22"/>
+  <ellipse cx="170" cy="271" rx="69" ry="9" fill="#c2fa4312" stroke="#c2fa4340"/>
+  <g stroke="#c2fa43" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+   <circle cx="170" cy="54" r="15"/><path d="M170 70v17m-33 0h66l-11 79h-44zM137 87l-28 30-14-42m108 12 28 30 14-42M148 166l-8 52-13 48-13 3m78-103 8 52 13 48 13 3"/>
+   <path stroke-width="1.5" opacity=".6" d="M170 87v79m-33-79 55 79m11-79-55 79"/>
+   <g fill="#21291d" stroke-width="2"><circle cx="170" cy="87" r="5"/><circle cx="137" cy="87" r="5"/><circle cx="203" cy="87" r="5"/><circle cx="109" cy="117" r="5"/><circle cx="231" cy="117" r="5"/><circle cx="95" cy="75" r="4"/><circle cx="245" cy="75" r="4"/><circle cx="148" cy="166" r="5"/><circle cx="192" cy="166" r="5"/><circle cx="140" cy="218" r="5"/><circle cx="200" cy="218" r="5"/><circle cx="127" cy="266" r="4"/><circle cx="213" cy="266" r="4"/></g>
+  </g>
+ </svg>
+ <canvas id="preview" hidden aria-label="Your camera with live joint overlay"></canvas>
+ <div id="countdown" hidden><span id="seconds"></span><small>Get ready</small></div>
+ <div class="bar"><span id="signal">Camera off</span><output id="time" hidden>00:00</output></div>
+ <p id="hint">Keep your full body in view.</p>
+</section>
+<aside>
+ <div class="title"><span class="tag">Motion sharing</span><h1 id="title">Join the workout</h1>
+ <p id="description">Your movement will animate the coach on the host’s screen. You’ll have five seconds to get into position.</p></div>
+ <label id="pick" class="pick"><span class="row">Camera <small>Video only</small></span><select id="device"><option value="">Default camera</option></select></label>
+ <label id="agree"><input type="checkbox" id="consent" disabled><span>I agree to share my joint positions with the person who invited me. They may save this motion.</span></label>
+ <div class="actions">
+  <button id="start" disabled>Start sharing</button>
+  <button id="stop" hidden>Disconnect</button>
+  <p id="status" role="status" aria-live="polite">Checking the invitation…</p>
+ </div>
+ <p class="note"><svg width="16" height="18" viewBox="0 0 16 18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 7h12v9H2zM4 7V5a4 4 0 0 1 8 0v2m-4 3v3"/></svg><span>Video stays on this device. The microphone is off. VP3 encrypts joint data before sending it. Switching tabs disconnects you.</span></p>
+</aside>
+</main>
+<script src="vp3-vision-r14.js"></script>
+<script>// Each invite carries its own browser-generated key in the URL fragment.
+// The host and coach use different credentials. Only compact pose data is sent.
+const motionLink=(()=>{
+ const bytes=n=>crypto.getRandomValues(new Uint8Array(n))
+ const hex=b=>Array.from(b,n=>n.toString(16).padStart(2,'0')).join('')
+ const binary=s=>Uint8Array.from(s.match(/../g),x=>parseInt(x,16))
+ const keyOf=s=>crypto.subtle.importKey('raw',binary(s),'AES-GCM',false,['encrypt','decrypt'])
+ const b64=b=>btoa(String.fromCharCode(...b))
+ const from64=x=>Uint8Array.from(atob(x),c=>c.charCodeAt(0))
+ function supported(){
+  if(!/^https?:$/.test(location.protocol)||!window.isSecureContext||!crypto.subtle)
+   throw Error('Remote coaching needs the hosted HTTPS version and PHP.')
+ }
+ async function call(op,body,keepalive=false){
+  const abort=new AbortController(),timeout=setTimeout(()=>abort.abort(),6000)
+  let r
+  try{
+   r=await fetch('vp3-motion.php',{method:'POST',credentials:'same-origin',cache:'no-store',mode:'same-origin',redirect:'error',keepalive,
+    headers:{'Content-Type':'application/json','X-VP3-Fitness':'9'},signal:abort.signal,body:JSON.stringify({op,...body})})
+   if(!r.ok){
+    let e=new Error(({403:'Access denied. Check your invitation and folder access.',409:'This invitation is already paired. Request a new one.',410:'Session ended or expired. Create a new invitation.',429:'Relay busy. Try again shortly.'})[r.status]||'Remote relay unavailable. Check the hosted PHP file.')
+    e.permanent=[403,409,410].includes(r.status)
+    throw e
+   }
+   if(!r.headers.get('content-type')?.includes('application/json'))throw Error('The host must run vp3-motion.php.')
+   return await r.json()
+  }catch(e){
+   if(e.name==='AbortError'||e.name==='TypeError')throw Error('Unable to reach the coach relay. Check your connection.')
+   throw e
+  }finally{clearTimeout(timeout)}
+ }
+ // 33 image and body-relative landmarks. No image pixels, device labels,
+ // timestamps from the camera, sound or identifying account fields.
+ function pack(v){
+  if(!v)return new Float32Array([0])
+  const out=new Float32Array(1+33*7)
+  out[0]=v.aspect
+  for(let i=0;i<33;i++){
+   const a=v.landmarks[i],w=v.world[i]
+   out.set([a.x,a.y,a.z,a.visibility??1,w.x,w.y,w.z],1+i*7)
+  }
+  return out
+ }
+ function unpack(b){
+  const a=new Float32Array(b)
+  if(a.length===1&&a[0]===0)return null
+  if(a.length!==232||!a.every(n=>Number.isFinite(n)&&Math.abs(n)<30)||a[0]<.12||a[0]>8)throw Error('Invalid remote pose.')
+  const landmarks=[],world=[]
+  for(let i=1;i<a.length;i+=7){
+   const visibility=a[i+3]
+   if(visibility<0||visibility>1)throw Error('Invalid remote pose.')
+   landmarks.push({x:a[i],y:a[i+1],z:a[i+2],visibility})
+   world.push({x:a[i+4],y:a[i+5],z:a[i+6],visibility})
+  }
+  return {state:'person',landmarks,world,aspect:a[0],t:performance.now()/1000}
+ }
+ async function seal(key,v){
+  const iv=bytes(12)
+  const data=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,pack(v))
+  return b64(new Uint8Array([...iv,...new Uint8Array(data)]))
+ }
+ async function open(key,s){
+  const b=from64(s)
+  return unpack(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},key,b.slice(12)))
+ }
+ async function host(onPose,onState){
+  supported()
+  const secret=hex(bytes(32)),key=await keyOf(secret)
+  const {id,owner,guest}=await call('create',{})
+  if(!id||!owner||!guest)throw Error('Incomplete relay response.')
+  const auth={id,key:owner},url=new URL('coach.html',location.href)
+  url.hash='vp3='+[id,guest,secret].join('.')
+  let gone=false,timer,after=-1,last=0
+  async function poll(){
+   const now=performance.now()
+   let interval=170
+   try{
+    const res=await call('read',{...auth,after})
+    if(gone)return
+    if(res.state==='active'){
+     if(res.frame){
+      const v=await open(key,res.frame)
+      if(gone)return
+      after=res.seq;last=performance.now();onPose(v)
+      onState(v?'Remote coach in view':'Coach connected · Waiting for a pose')
+     }else if(now-last>1050)onPose(null)
+    }else{
+     onPose(null)
+     onState(res.state==='open'?'Waiting for your coach to join':'Coach connected · Waiting for movement')
+     interval=res.state==='open'?850:350
+    }
+   }catch(e){
+    if(gone)return
+    onPose(null);onState(e.permanent?e.message:'Connection interrupted · Retrying',!!e.permanent)
+    if(e.permanent){gone=true;return}
+    interval=1500
+   }
+   if(!gone)timer=setTimeout(poll,Math.max(15,interval-(performance.now()-now)))
+  }
+  function stop(){
+   if(gone)return
+   gone=true;clearTimeout(timer)
+   return call('close',auth,true).catch(()=>{})
+  }
+  poll()
+  return {url:url.href,stop}
+ }
+ function invitation(hash){
+  const match=/^#vp3=([a-f0-9]{32})\.([a-f0-9]{48})\.([a-f0-9]{64})$/.exec(hash)
+  if(!match)return null
+  const [,id,key,secret]=match
+  let client=hex(bytes(24))
+  try{
+   const name='vp3.coach.'+id
+   client=sessionStorage.getItem(name)||client
+   sessionStorage.setItem(name,client)
+  }catch{}
+  return {auth:{id,key,client},secret}
+ }
+ async function guest(inv,onState){
+  supported()
+  if(!inv)throw Error('Open a valid invitation from the workout screen.')
+  const {auth,secret}=inv,key=await keyOf(secret)
+  await call('join',auth)
+  let gone=false,busy=false,last=-Infinity,failures=0
+  async function send(v){
+   const now=performance.now()
+   if(gone||busy||now-last<145)return
+   last=now;busy=true
+   try{
+    const frame=await seal(key,v)
+    if(gone)return
+    await call('post',{...auth,frame})
+    if(!gone)onState(v?'Sharing joint motion':'Connected · Step into view')
+    failures=0
+   }catch(e){
+    if(gone)return
+    if(e.permanent||++failures>8){stop();onState(e.message,true)}
+    else onState('Connection interrupted · Retrying')
+   }finally{busy=false}
+  }
+  function stop(){
+   if(gone)return
+   gone=true
+   return call('leave',auth,true).catch(()=>{})
+  }
+  return {send,stop}
+ }
+ return {host,invitation,guest}
+})()
+</script>
+<script>
+(()=>{
+ 'use strict'
+ const $=id=>document.getElementById(id)
+ const device=$('device'),start=$('start'),consent=$('consent'),status=$('status'),signal=$('signal')
+ let inv,tracker,session,active=false,pending=false,serial=0,timer,until,shareAt,poseState,network
+ const say=(text,warn=false)=>{if(status.textContent!==text)status.textContent=text;status.classList.toggle('warn',warn)}
+ function badge(text,mode=''){
+  if(signal.textContent!==text)signal.textContent=text
+  signal.dataset.mode=mode
+ }
+ function controls(){
+  document.body.classList.toggle('active',active)
+  for(const id of ['start','agree','pick'])$(id).hidden=active||!inv
+  $('stop').hidden=!active
+  start.disabled=active||pending||!consent.checked||!inv
+  consent.disabled=active||pending||!inv
+  $('title').textContent=active?'Coach camera':inv?'Join the workout':'Invitation required'
+  $('description').textContent=active?'Demonstrate the movement on your own. Keep this tab open and visible.':inv?
+    'Your movement will animate the coach on the host’s screen. You’ll have five seconds to get into position.':
+    'Ask the workout host to send you a new coach link.'
+ }
+ async function list(){
+  try{
+   const items=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput'&&d.deviceId)
+   const before=device.value
+   device.replaceChildren(new Option('Default camera',''),...items.map((d,i)=>new Option(d.label||'Camera '+(i+1),d.deviceId)))
+   if(items.some(d=>d.deviceId===before))device.value=before
+  }catch{}
+ }
+ function finish(message,warn=false,expired=false){
+  active=false;serial++;clearInterval(timer)
+  if(expired)inv=null
+  if(tracker?.running)tracker.stop()
+  const old=session;session=null
+  if(old){
+   pending=true
+   Promise.resolve(old.stop()).finally(()=>{pending=false;controls()})
+  }
+  consent.checked=false
+  for(const id of ['preview','countdown','time'])$(id).hidden=true
+  $('hint').hidden=false
+  badge('Camera off');controls();say(message.replace(' Create a new invitation.',''),warn)
+ }
+ function clock(){
+  if(!active||!until)return
+  const now=performance.now(),remaining=Math.ceil((until-now)/1000)
+  $('countdown').hidden=remaining<=0
+  if(remaining>0){if($('seconds').textContent!==String(remaining))$('seconds').textContent=remaining;return}
+  if(!shareAt){
+   shareAt=now
+   $('time').hidden=false
+   badge('Connected','wait')
+   say('Step into view to share your motion.')
+  }
+  const elapsed=Math.floor((now-shareAt)/1000)
+  const stamp=[Math.floor(elapsed/60),elapsed%60].map(n=>String(n).padStart(2,'0')).join(':')
+  if($('time').textContent!==stamp)$('time').textContent=stamp
+ }
+ function view(v){
+  if(!active||!session)return
+  if(!until){
+   until=performance.now()+5000;$('preview').hidden=false;$('hint').hidden=true
+   badge('Get ready','wait');say('Sharing starts after the countdown.')
+   clock();timer=setInterval(clock,125)
+  }
+  clock()
+  if(shareAt)session.send(v)
+ }
+ function show(){
+  if(!active||!shareAt)return
+  if(network){badge('Reconnecting','wait');say(network,true)}
+  else if(poseState==='uncertain'){badge('Paused','wait');say('Only one person should be in view.',true)}
+  else if(poseState!=='active'){badge('Waiting','wait');say('Stand far enough back to show your full body.')}
+  else{badge('Sharing','live');say('Sharing your movement with the host.')}
+ }
+ function camera(text,key){
+  if(!active)return
+  if(key==='error'||key==='stopped'){finish(text,key==='error');return}
+  poseState=key
+  if(!until)say(key==='loading'?'Starting your camera…':text)
+  else show()
+ }
+ function link(text,fatal){
+  if(fatal){finish(text,true,/ended|expired|denied|already paired/i.test(text));return}
+  network=/interrupted/i.test(text)?text:''
+  show()
+ }
+ async function connect(){
+  if(!inv||!consent.checked||active||pending||document.hidden)return
+  const run=++serial
+  let joinedHere=false
+  active=pending=true;until=shareAt=0;poseState='';network=''
+  controls();badge('Connecting','wait');say('Checking your invitation…')
+  try{
+   const joined=await motionLink.guest(inv,(text,fatal)=>{if(serial===run)link(text,fatal)})
+   if(serial!==run||document.hidden){await joined.stop();return}
+   session=joined;joinedHere=true;pending=false
+   if(await tracker.start())list()
+  }catch(e){
+   if(serial===run)finish(e.message||'Could not join this workout.',true,!!e.permanent)
+  }finally{
+   if(!joinedHere){pending=false;controls()}
+  }
+ }
+ consent.onchange=controls
+ start.onclick=connect
+ $('stop').onclick=()=>finish('Disconnected. Your camera is off.')
+ const leave=()=>{if(active)finish('Disconnected when this page was hidden. Check the box to reconnect.')}
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)leave()})
+ window.addEventListener('pagehide',leave)
+ window.addEventListener('hashchange',()=>{leave();location.reload()})
+ try{
+  inv=motionLink.invitation(location.hash)
+  if(!inv){finish('This link is incomplete or invalid.',true,true);return}
+  if(!window.isSecureContext||!crypto.subtle||!navigator.mediaDevices?.getUserMedia){
+   finish('Open the invitation in a browser with camera support over HTTPS.',true,true);return
+  }
+  tracker=createSoloPoseTracker({canvas:$('preview'),device:()=>device.value,onView:view,onStatus:camera})
+  controls();say('Choose a camera and confirm to join.');list()
+  navigator.mediaDevices.addEventListener?.('devicechange',list)
+ }catch{finish('The camera tools could not load. Refresh the page.',true,true)}
+})()
+</script>
+</body>
+</html>
