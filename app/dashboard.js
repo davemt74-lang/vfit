@@ -2,6 +2,7 @@
 ;(()=>{
  if(location.hash.startsWith('#setup/'))history.replaceState({},'',location.pathname)
  const personal=window.fitnessBody,account=window.fitnessAccount,$=id=>document.getElementById(id)
+ const guestPage=window.fitnessLanding
  const view=$('view'),shell=$('shell'),room=$('room'),loader=$('loader')
  const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
  const paths={
@@ -85,7 +86,7 @@
   },{once:true})
   const block={mode,opened,ready:false,progress:0}
   loading=block
-  shell.inert=room.inert=true;loader.hidden=false;loader.classList.remove('finished')
+  shell.inert=room.inert=$('publicHome').inert=true;loader.hidden=false;loader.classList.remove('finished')
   loader.dataset.mode=mode||'';loader.style.setProperty('--done','0%')
   $('mainArt').hidden=$('poster').hidden=!!mode
   $('loadingMode').hidden=!mode;$('loadCancel').hidden=true
@@ -107,7 +108,7 @@
     loader.classList.add('finished')
     setTimeout(()=>{
      if(loading!==block)return
-     loader.hidden=true;loading=null;shell.inert=room.inert=false
+     loader.hidden=true;loading=null;shell.inert=room.inert=$('publicHome').inert=false
      if(mode)frame?.contentWindow?.focus()
     },220)
    }else requestAnimationFrame(tick)
@@ -613,6 +614,17 @@
   closePreview23()
   personal.dispose()
   if(name==='connect-vp3')name=user()?'account':location.hash==='#connect-vp3/register'?'register':'login'
+  // A public section is never an authenticated studio entry point.
+  if(!user() && guestPage.hasPage(name) && !account.session.error){
+   route=name
+   shell.hidden=true
+   view.replaceChildren()
+   $('mastRight').replaceChildren()
+   document.title='VP3 Fitness · See how you move'
+   guestPage.show(name)
+   return
+  }
+  guestPage.hide()
   if(!user()&&!['home','login','register'].includes(name)){
    name='login'
    history.replaceState({},'',location.pathname+'#login')
@@ -657,13 +669,13 @@
   try{studiowin?.studioBridge?.stop()}catch{}
   frame.remove();frame=studiowin=null
   document.body.classList.remove('inRoom');room.hidden=loader.hidden=true
-  loading=null;shell.inert=room.inert=false;account.flush()
+  loading=null;shell.inert=room.inert=$('publicHome').inert=false;account.flush()
   return true
  }
  function studioReady(win){
-  return win?.fitnessBuild===240&&!!win.studioBridge&&!!win.mainCamera173
+  return win?.fitnessBuild===250&&!!win.studioBridge&&!!win.mainCamera173
  }
- const updateError='The studio did not finish loading R24. Reopen Fitness and check that all update files were extracted.'
+ const updateError='The studio did not finish loading R25. Reopen Fitness and check that all update files were extracted.'
  async function loadStudio(mode,action){
   if(!user())return request('login',true)
   if(!personal.canExit()||frame||!Object.hasOwn(modes,mode))return
@@ -679,7 +691,7 @@
   personal.dispose()
   try{await personal.refresh()}catch{personal.offline()}
   if(token!==revision||!frame||!user()||member!==account.session)return
-  frame.src='studio.php?mode='+mode+'&build=240'
+  frame.src='studio.php?mode='+mode+'&build=250'
   room.append(frame)
   history.pushState({},'',location.pathname+'#'+mode+'/studio')
   document.title='VP3 Fitness · '+modes[mode].title
@@ -782,7 +794,13 @@
   const el=e.target.closest('[data-launch],[data-route],[data-action]')
   if(!el||el.closest('.fai-root')||busy||loading||expired24)return
   const {route:name,launch,action}=el.dataset
-  if(name)return request(name)
+  if(name){
+   if(el.matches('a[href]')){
+    if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.button!==0)return
+    e.preventDefault()
+   }
+   return request(name)
+  }
   if(!user()&&!['reload','vp3-login'].includes(action))return request('login',true)
   if(launch)return loadStudio(...launch.split(':'))
   busy=el.disabled=true
@@ -825,7 +843,7 @@
  })
  Promise.all([art,sessionReady,document.fonts.ready]).then(async()=>{
   if(expired24||account.session.installer)return
-  const target=params.get('vp3')==='signed-in'?'home':params.has('vp3')?'connect-vp3':hashRoute()
+  const target=params.get('vp3')==='signed-in'?'home':params.has('vp3')?'connect-vp3':params.get('session')==='changed'&&!user()?'login':hashRoute()
   if(location.search||target==='setup')history.replaceState({},'',location.pathname+(target==='home'?'':'#'+(target==='setup'?'login':target)))
   render(target);booted=true;block.ready=true
   const response=params.get('vp3')

@@ -1,4 +1,4 @@
-"""Assemble the member-gated studio, local pose runtime and flat R24 installer."""
+"""Assemble the member-gated studio, local pose runtime and R25 installer."""
 import base64
 import hashlib
 import io
@@ -10,15 +10,22 @@ from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
 SITE = DIST / "site"
-ARCHIVE = DIST / "VP3-Fitness-R24-Full-Install.zip"
+ARCHIVE = DIST / "VP3-Fitness-R25-Full-Install.zip"
 # Keep release file order and time stable. Compression can differ between zlib versions.
-STAMP = (2026, 12, 30, 21, 50, 42)
-FILES = """index.html studio.html dashboard.css dashboard.js fitness-account.js ai-panel.css ai-panel.js
+STAMP = (2026, 12, 31, 16, 40, 0)
+FILES = """index.php index.html studio.html dashboard.css dashboard.js fitness-account.js ai-panel.css ai-panel.js
 fitness-api.php fitness-auth.php fitness-vp3.php fitness-cloud.php fitness-journal.php fitness-admin.php
 fitness-ai.php fitness-reports.php vp3-bridge.php .htaccess coach.html vp3-splash-r12.png vp3-motion.php
 vp3-vision-r14.js fitness-body.php body15.css body15.js progress15.js capture15.js capture15.css fitness-phone.php
 phone.html peer17.js phone17.js phone-motion.js fitness-storage.php fitness-installer.php fitness-schema.php
-install.php install.css install.js studio.php""".split()
+install.php install.css install.js studio.php home/landing.js home/landing.css home/media/motion.webp home/media/workouts.webp""".split()
+for clip in ("bicycle", "chair", "free"):
+    FILES.extend(f"home/media/{clip}{suffix}" for suffix in (".jpg", ".mp4", "-mobile.mp4", ".webm"))
+FILES.extend("home/type/" + name for name in (
+    "DMMono_400Regular.ttf", "DMSans_400Regular.ttf", "DMSans_700Bold.ttf",
+    "Archivo.ttf", "Impact.ttf", "dm-mono-OFL.txt", "dm-sans-OFL.txt",
+    "archivo-OFL.txt", "barlow-condensed-OFL.txt"))
+
 
 
 def read(name):
@@ -78,17 +85,18 @@ def verify_companions(bridge):
 
 def build():
     SITE.mkdir(parents=True, exist_ok=True)
-    if set(p.name for p in SITE.iterdir()) - set(FILES):
+    if {p.relative_to(SITE).as_posix() for p in SITE.rglob("*") if p.is_file()} - set(FILES):
         raise ValueError("Unrecognized files in dist/site. Build into an empty directory.")
     generated = {"studio.php": studio, "vp3-vision-r14.js": vision}
     expected = {}
-    for line in read("tests/r24.sha256").decode().splitlines():
+    for line in read("tests/r25.sha256").decode().splitlines():
         digest, name = line.split()
         expected[name] = digest
-    if set(expected) != set(FILES) or len(FILES) != 39:
-        raise ValueError("Invalid R24 deployment manifest")
+    if set(expected) != set(FILES) or len(set(FILES)) != len(FILES):
+        raise ValueError("Invalid R25 deployment manifest")
     for name in FILES:
         data = generated[name]() if name in generated else read("app/" + name)
+        (SITE / name).parent.mkdir(parents=True, exist_ok=True)
         (SITE / name).write_bytes(data)
     verify_companions((SITE / "vp3-bridge.php").read_bytes())
     with ZipFile(ARCHIVE, "w") as z:
@@ -101,9 +109,9 @@ def build():
         if z.testzip() or z.namelist() != FILES:
             raise ValueError("Invalid deployment archive")
         different = [name for name in FILES if hashlib.sha256(z.read(name)).hexdigest() != expected[name]]
-        if different and "--verify-r24" in sys.argv:
-            raise ValueError("Changes from the tested R24 release: " + ", ".join(different))
-    print(f"Built {ARCHIVE.name} with {len(FILES)} files. Differences from R24: {len(different)}")
+        if different and "--verify-r25" in sys.argv:
+            raise ValueError("Changes from the tested R25 release: " + ", ".join(different))
+    print(f"Built {ARCHIVE.name} with {len(FILES)} files. Differences from R25: {len(different)}")
     print(hashlib.sha256(ARCHIVE.read_bytes()).hexdigest(), ARCHIVE.name)
 
 

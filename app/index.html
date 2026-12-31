@@ -1,46 +1,8 @@
 <!doctype html>
-<html lang="en">
-<head>
+<html lang="en"><head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#090b09">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<title>VP3 Fitness · Dashboard</title>
-<link rel="preload" as="image" href="vp3-splash-r12.png">
-<link rel="stylesheet" href="dashboard.css?v=240">
-<link rel="stylesheet" href="ai-panel.css?v=240">
-<link rel="stylesheet" href="body15.css?v=240">
-<link rel="stylesheet" href="capture15.css?v=240">
-</head>
-<body>
-<section id="loader" role="status" aria-live="polite">
- <div id="poster"><i></i><i></i><i></i><i></i></div>
- <div id="mainArt"><div class="laser"></div><div id="startupTrack"><i></i></div></div>
- <div id="loadingMode" hidden><div class="scan"><span></span></div><div class="modeIntro">
-  <div class="logo"><strong>VP3</strong> FITNESS</div><div class="mono" id="loadStep"></div><h1 id="loadMode"></h1>
-  <div class="modeTrack"><i></i></div>
- </div></div>
- <div id="loadRead"><span id="loadLabel">Opening VP3 Fitness</span><b id="loadPercent"></b></div>
- <button hidden id="loadCancel">Return to dashboard</button>
-</section>
-<div id="shell" hidden>
- <header class="mast">
-  <div class="mastInner">
-   <button class="logo" data-route="home" aria-label="VP3 Fitness dashboard"><strong>VP3</strong> FITNESS</button>
-   <div class="mastRight" id="mastRight"></div>
-  </div>
- </header>
- <main id="view"></main>
- <footer><span class="mono">VP3 Fitness &nbsp; / &nbsp; R24</span><button data-route="account" id="syncSummary">Device storage</button></footer>
-</div>
-<div id="room" hidden></div>
-<div id="notice" hidden role="status"></div>
-<noscript>VP3 Fitness needs JavaScript to run the studio.</noscript>
-<script src="fitness-account.js?v=240"></script>
-<script src="ai-panel.js?v=240"></script>
-<script src="capture15.js?v=240"></script>
-<script src="progress15.js?v=240"></script>
-<script src="body15.js?v=240"></script>
-<script src="dashboard.js?v=240"></script>
-</body>
-</html>
+<title>VP3 Fitness</title>
+<script>location.replace('index.php' + location.search + location.hash)</script>
+</head><body><a href="index.php">Open VP3 Fitness</a></body></html>

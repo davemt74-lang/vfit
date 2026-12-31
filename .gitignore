@@ -25,5 +25,14 @@ __pycache__/
 .venv/
 .DS_Store
 
-# The approved R24 guide is the only published recording.
+# Only the approved guide and rendered public demo loops are tracked.
 !assets/guide/demo.webm
+!app/home/media/bicycle.mp4
+!app/home/media/bicycle-mobile.mp4
+!app/home/media/chair.mp4
+!app/home/media/chair-mobile.mp4
+!app/home/media/free.mp4
+!app/home/media/free-mobile.mp4
+!app/home/media/bicycle.webm
+!app/home/media/chair.webm
+!app/home/media/free.webm
