@@ -48,7 +48,20 @@ function fitness_journal(string $action, array $data): never {
     $rule = static function($g,bool $sequence) use($fields,$seconds,$name,$station) {
         if (!is_array($g) || !$seconds($g['seconds']??null)) return false;
         if (($g['kind']??null)==='move') {
-            return $fields($g,['kind','move','seconds','station']) && $name($g['move']??null) && $station($g);
+            if (!$name($g['move']??null)||!$station($g)) return false;
+            if (!$sequence) return $fields($g,['kind','move','seconds','station']);
+            if (!$fields($g,['kind','move','seconds','station','targets28'])) return false;
+            if (!array_key_exists('targets28',$g)) return true;
+            // These are member-approved guide targets, never observed reps or loads.
+            $t=$g['targets28'];
+            if (!$fields($t,['reps','left','right','rest'])||count($t)!==4||
+                !is_int($t['reps']??null)||$t['reps']<0||$t['reps']>999||
+                !is_int($t['rest']??null)||$t['rest']<0||$t['rest']>3600)return false;
+            foreach (['left','right'] as $hand) {
+                $v=$t[$hand];
+                if($v!==null&&(!(is_float($v)||is_int($v))||!is_finite((float)$v)||$v<0||$v>500))return false;
+            }
+            return true;
         }
         return !$sequence && $fields($g,['kind','key','side','seconds']) && ($g['kind']??null)==='muscle' &&
             is_int($g['key']??null) && $g['key']>=0 && $g['key']<12 && in_array($g['side']??null,[0,1,2],true);
@@ -62,7 +75,8 @@ function fitness_journal(string $action, array $data): never {
         }
         switch ($parts[2]) {
           case 'sessions':
-            $ok=$fields($r,['id','workspace','start','kind','total','plan','goals','active','sustained','longest','moves','snapshot','energy','effort','auto18','strength19']) &&
+            $ok=$fields($r,['id','workspace','start','kind','total','plan','goals','active','sustained','longest','moves','snapshot','energy','effort','auto18','strength19','station28','guide28','excluded28']) &&
+                (!array_key_exists('excluded28',$r)||$r['excluded28']===true) &&
                 ($r['workspace']??null)==='workout' && (!array_key_exists('snapshot',$r)||$r['snapshot']===false) &&
                 $date($r['start']??null) && $number($r['total']??null) && in_array($r['kind']??null,[1,2],true) &&
                 (($r['plan']??null)==='' || $name($r['plan']??null)) && $list($r['goals']??null) && $list($r['moves']??null);
@@ -100,6 +114,30 @@ function fitness_journal(string $action, array $data): never {
                     }
                 }
                 if (!$ok) break;
+            }
+            // Only bounded guide outcomes sync. Local restart data, poses, traces
+            // and video remain outside the server journal and report projection.
+            if (array_key_exists('station28',$r)) {
+                $stations=$r['station28'];
+                if (!$list($stations)||count($stations)!==count($r['auto18']??[])) {$ok=false;break;}
+                foreach($stations as $s)if(!in_array($s,['free','frame','chair','unknown'],true)){$ok=false;break;}
+                if(!$ok)break;
+            }
+            if (array_key_exists('guide28',$r)) {
+                $guide=$r['guide28'];
+                if(!$fields($guide,['version','steps'])||($guide['version']??null)!==1||
+                    !$list($guide['steps']??null)){$ok=false;break;}
+                foreach($guide['steps'] as $step){
+                    if(!$fields($step,['move','station','seconds','target','state','reason','targets28'])||
+                       !$name($step['move']??null)||!$number($step['seconds']??null)||
+                       $step['seconds']>$r['total']+.002||!$seconds($step['target']??null)||
+                       !in_array($step['state']??null,['partial','skipped','complete','changed'],true)||
+                       !in_array($step['reason']??null,['fixed','adaptive','routine','random'],true)||
+                       !in_array($step['station']??null,['free','frame','chair'],true)||
+                       (array_key_exists('targets28',$step)&&!$rule(['kind'=>'move','move'=>$step['move'],
+                       'seconds'=>$step['target'],'targets28'=>$step['targets28']],true))) {$ok=false;break;}
+                }
+                if(!$ok)break;
             }
             // R19 optional summary. Explicitly reject traces, media and profile names.
             if (array_key_exists('strength19',$r)) {
@@ -155,7 +193,7 @@ function fitness_journal(string $action, array $data): never {
                         if (!$number($pounds)||$pounds>500||
                             ($speed!==null&&(!$number($speed)||$speed>350))||
                             ($score!==null&&(!is_int($score)||$score<0||$score>100||$origin!==2))||
-                            !in_array($origin,[0,1,2],true)||(($origin===0)!==($pounds==0))) {$ok=false;break;}
+                            !in_array($origin,[0,1,2,3],true)||(in_array($origin,[0,3],true)!==($pounds==0))) {$ok=false;break;}
                     }
                     if (!$ok||abs($pair[0]+$pair[1]-$r['auto18'][$index][3])>.051) {$ok=false;break;}
                 }

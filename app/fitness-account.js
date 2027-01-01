@@ -86,6 +86,73 @@ window.fitnessAccount=(()=>{
  function rows(field){
   return keys.filter(k=>k.endsWith('.'+field)).flatMap(k=>read(k,[]))
  }
+ // Keep storage lossless. Analytics, planning and sharing consume the same
+ // member-scoped view across the two journals. A legacy row without a
+ // workspace cannot establish that it was a Workout rather than Training.
+ function selectWorkouts(records,now=Date.now(),includeExcluded=false){
+  const byId=new Map()
+  for(const r of records){
+   if(r?.kind!==1||r.workspace!=='workout'||r.snapshot||!r.id||
+      !Number.isFinite(r.start)||r.start<0||r.start>now||
+      !Number.isFinite(r.total)||r.total<=0)continue
+   const key=r.start+'|'+r.id
+   // If one duplicate has not finished syncing, an exclusion wins.
+   if(!byId.has(key)||r.excluded28===true)byId.set(key,r)
+  }
+  return [...byId.values()].filter(r=>includeExcluded||r.excluded28!==true).sort((a,b)=>b.start-a.start)
+ }
+ function completedWorkouts(now=Date.now()){
+  return session.user?selectWorkouts(rows('sessions'),now):[]
+ }
+ async function setExcluded(owner,id,start,excluded){
+  if(!session.user||owner!==scope||typeof excluded!=='boolean')throw Error('Reopen My progress.')
+  return serial(async(current,active)=>{
+   if(!active()||current!==owner)return
+   const updates=[]
+   for(const key of keys.filter(k=>k.endsWith('.sessions'))){
+    if(readMeta(key).conflict)throw Error('Resolve your workout changes in My account first.')
+    const rows=parse(storage.getItem(key))
+    let found=false
+    for(const r of rows){
+     if(r?.id!==id||r.start!==start||r.kind!==1||localOnly(key,r))continue
+     if(excluded)r.excluded28=true
+     else delete r.excluded28
+     found=true
+    }
+    if(found)updates.push([key,JSON.stringify(rows)])
+   }
+   if(!updates.length)throw Error('This workout is no longer available. Refresh My progress.')
+   for(const [key,data] of updates)storage.setItem(key,data)
+   await write(current,active)
+   return active()&&state==='synced'
+  })
+ }
+ // Use complete local calendar days so a daylight-saving change does not
+ // move a workout between the dashboard and the provider preview.
+ function workoutWindow(records,now=Date.now()){
+  const end=new Date(now)
+  const boundary=n=>+new Date(end.getFullYear(),end.getMonth(),end.getDate()-n)
+  const since=boundary(6),prior=boundary(13),current=[],previous=[]
+  for(const row of selectWorkouts(records,+end)){
+   if(row.start>=since)current.push(row)
+   else if(row.start>=prior)previous.push(row)
+  }
+  return {current,previous,since,prior,through:+end}
+ }
+ function energyCoverage(r){
+  const used=new Set()
+  let kcal=0,covered=0
+  for(const item of Array.isArray(r.energy)?r.energy:[]){
+   if(!Array.isArray(item))continue
+   const [i,value,type]=item,move=r.moves?.[i]
+   if(!Number.isInteger(i)||used.has(i)||!move||move[0]==='Unclassified'||
+     !Number.isFinite(move[1])||move[1]<=0||!Number.isFinite(value)||value<0||
+     !['ball','light','moderate','stretch','yoga'].includes(type))continue
+   used.add(i)
+   covered+=move[1];kcal+=value
+  }
+  return {kcal,covered}
+ }
  function mark(s,reason=''){state=s;warning=reason;signal()}
  function queue(){
   clearTimeout(timer);mark('pending');timer=setTimeout(()=>flush(),900)
@@ -275,7 +342,7 @@ window.fitnessAccount=(()=>{
  setInterval(()=>{if(session.user&&!document.hidden)verify()},60000)
  addEventListener('online',async()=>{if(await verify())flush()})
 
- return {api,boot,auth,verify,pull,flush,conflicts,rows,read,endpoint,
+ return {api,boot,auth,verify,pull,flush,conflicts,rows,read,endpoint,selectWorkouts,completedWorkouts,setExcluded,workoutWindow,energyCoverage,
    get storage(){return storage},get database(){return storage},
    get user(){return session.user},get csrf(){return session.csrf},get session(){return session},
    get sync(){return state},get warning(){return warning}}

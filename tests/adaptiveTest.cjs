@@ -31,11 +31,16 @@ const now=Date.now(),day=864e5
 function fixture(age,range=100,duration=2,name='Bicycle',weights=[0,0],reps=3){
  const start=now-age*day
  const auto18=Array.from({length:reps},(_,i)=>[(i+1)*duration,name,'both',weights[0]+weights[1],duration,range,65,null,'none'])
- return {kind:1,id:String(start),workspace:'workout',start,total:60,moves:[[name,20]],active:Array(24).fill(0),auto18,
- strength19:{reps:auto18.map(()=>[...weights,null,null,null,null,0,0,0]),sets21:auto18.map((v,i)=>[+(i===0),duration*1000,range,range])}}
+ return {kind:1,id:String(start),workspace:'workout',start,total:60,moves:[[name,20]],active:Array(24).fill(0),auto18,station28:auto18.map(()=>name==='Seated curl'?'chair':'frame'),
+ strength19:{reps:auto18.map(()=>[...weights,null,null,null,null,0,...weights.map(lb=>lb>0?1:3)]),sets21:auto18.map((v,i)=>[+(i===0),duration*1000,range,range])}}
 }
 const prior=fixture(3),latest=fixture(1,79),a=[prior,latest]
 const h=r.history(a,now),empty=r.history([],now)
+for(const changed of [undefined,['unknown','unknown','unknown'],['free','free','free']])
+ assert.equal(r.history([prior,{...latest,station28:changed}],now).signal.size,0)
+const uncertain=fixture(1,65)
+uncertain.strength19.reps[1][7]=0
+assert.equal(r.history([prior,uncertain],now).signal.size,0)
 assert.equal(h.signal.get('Bicycle'),'range was smaller')
 assert.equal(r.history([prior,fixture(2,100,3)],now).signal.get('Bicycle'),'reps were slower')
 for(const bad of [{snapshot:true},{workspace:'training'},{kind:2},{total:0},{start:now},{start:now-31*day}]){
@@ -80,7 +85,13 @@ assert.equal(w.current.seconds,25)
 advance(25)
 assert.equal(w.current.seconds,20)
 assert.match($('goalReason23').textContent,/slower/)
-w.pause(true);advance(34);w.pause(false);advance(35)
+w.pause(true);advance(34)
+const held=w.current.move
+change('chair')
+assert.equal(w.current.move,held)
+assert.equal(w.current.station,'frame')
+change('frame')
+w.pause(false);advance(35)
 assert.equal(w.current.elapsed,1)
 $('skip23').onclick()
 assert.equal(w.current.number,3)

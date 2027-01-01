@@ -84,6 +84,28 @@ $r=['id'=>'wk1','workspace'=>'workout','kind'=>1,'start'=>($now-90)*1000,'total'
  'active'=>array_replace($zeros,[18=>22,19=>21]),'sustained'=>$zeros,'longest'=>$zeros,
  'auto18'=>[[2,'Dumbbell curl','both',25,2,100,55,null,'manual'],[4,'Dumbbell curl','both',25,2,102,57,null,'manual']],
  'strength19'=>['reps'=>array_fill(0,2,[10,15,28,32,null,null,0,1,1]),'sets21'=>[[1,2000,99,101],[0,2000,101,103]]]];
+// A new journal may carry private step and measurement provenance. Both
+// receiver versions must see only the projection covered by the approval.
+$r28=$r;
+$r28['station28']=['free','free'];
+$r28['guide28']=['version'=>1,'steps'=>[['move'=>'private-28','station'=>'free','target'=>30,'seconds'=>10,'state'=>'skipped','reason'=>'adaptive']]];
+check23(fit_report_payload($r28,'qa',true)===fit_report_payload($r,'qa',true),'no guide or station leakage');
+$r28['excluded28']=true;
+try{fit_report_payload($r28,'qa',true);throw new RuntimeException('excluded report');}catch(InvalidArgumentException){}
+unset($r28['excluded28']);
+$r28['strength19']['sets21'][1][1]=0;
+check23(fit_strength_report23($r28)['sets'][0][2]===null,'low coverage');
+$r28['strength19']['sets21'][1][1]=2000;
+foreach([0,1] as $i){
+    $r28['auto18'][$i][3]=0;
+    $r28['strength19']['reps'][$i]=[0,0,null,null,null,null,0,3,3];
+}
+check23(fit_strength_report23($r28)['sets'][0][2]===0,'explicit unweighted');
+$r28['strength19']['reps'][0][7]=0;
+check23(fit_strength_report23($r28)['sets'][0][2]===null,'unknown is never assumed zero');
+$r28['station28'][1]='chair';
+check23(count(fit_strength_report23($r28)['sets'])===2,'split at station change');
+echo "PASS R28 known, unknown, station, exclusion, coverage and private guide projection\n";
 $sel=['id'=>$r['id'],'start'=>$r['start']];$detail=['detail'=>true];
 $save=fn($v,$rows)=>api23('journal-save',['key'=>'vp3.fitness.r4.sessions','version'=>$v,'rows'=>$rows]);
 $save(0,[$r]);

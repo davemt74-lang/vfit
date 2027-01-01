@@ -14,6 +14,9 @@ const data = source.slice(start, end)
 const helper=source.match(/^ const (?:fmtTime|esc|user)=.*/gm).join('\n')
 const account={user:{id:'test1'},rows:field=>{assert.equal(field,'sessions');return rows}}
 const ctx=vm.createContext({account,document:{addEventListener(){}},window:{addEventListener(){}},icon:k=>k})
+const scoped=fs.readFileSync(path.join(site,'fitness-account.js'),'utf8')
+const helpers=scoped.slice(scoped.indexOf(' function selectWorkouts('),scoped.indexOf(' function mark('))
+vm.runInContext(helpers+'\nObject.assign(account,{selectWorkouts,energyCoverage})',ctx)
 vm.runInContext(helper+'\n'+data,ctx)
 const day=(t,n)=>{const d=new Date(t);d.setDate(d.getDate()+n);d.setHours(0,0,0,0);return +d}
 const now=Date.now()

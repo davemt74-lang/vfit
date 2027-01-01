@@ -26,7 +26,7 @@ Function('window','nodeOf','$','plans','workouts',[
  const document={body:nodeOf('body')},makeAction=(text,onclick)=>({text,onclick,setAttribute(){}})
  function Option(label,value){this.value=value}
  const workoutSequence={choices:s=>(s==='chair'?['Seated curl','Knee lift']:['Bicycle','Side shift']).map(name=>({name}))}
- const workoutRows=()=>workouts,seconds=t=>String(t),readLocal=(key,fallback)=>fallback,writeLocal=()=>true
+ const planningRows28=()=>workouts,workoutRows=planningRows28,seconds=t=>String(t),readLocal=(key,fallback)=>fallback,writeLocal=()=>true
  const refreshPlans=()=>{},makeId=()=>'new',safeName=()=>true,editPlan=()=>{},workoutDesk={refresh(){}},live=false,editing=false,chair=false
  `,
  span(';(()=>{\n const planner=window.fitnessPlanner'," const stats=dialog('r14Effort"),'})()',

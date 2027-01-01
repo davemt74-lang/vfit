@@ -20,6 +20,10 @@ function fit_rep_points23(array $r,?array $hand):float {
     return $r[4]*($r[6]/100)*(1+log1p($lb/12)*.6)*(.55+.45*min(1.6,$r[5]/90))*$pace;
 }
 function fit_set_tuple23(array $s):array {
+    // Unqualified sets still contribute to observed totals. Null loads
+    // keep them out of matched-set claims on either Cloud version.
+    if ($s['uncertain']||$s['pattern']>4||$s['observed']<.8*$s['seconds']||
+        $s['observed']>$s['seconds']+.002*$s['n']||$s['arc']<12*$s['n'])$s['lb']=[null,null];
     return [$s['name'],$s['pattern'],$s['lb'][0],$s['lb'][1],$s['n'],round($s['seconds'],2),
         round($s['arc']/$s['n'],1),round($s['effort'],1),
         $s['counts'][0]?round($s['side'][0]/$s['counts'][0],1):null,
@@ -36,17 +40,25 @@ function fit_strength_report23(array $r):array {
         $hand=$r['strength19']['reps'][$i]??null;
         $d=$r['strength19']['sets21'][$i]??null;
         $arm=(bool)preg_match('/curl|press|raise/i',$name);
-        $first=!$s||!empty($d[0])||$name!==$s['name']||$end-$duration-$s['end']>=15||$end<$s['end']-.65;
+        $station=$r['station28'][$i]??null;
+        $first=!$s||$station!==$s['station']||!empty($d[0])||$name!==$s['name']||$end-$duration-$s['end']>=15||$end<$s['end']-.65;
         $lb=[];
         foreach (['left','right'] as $k=>$which){
-            $lb[$k]=($arm&&$side!=='both'&&$side!==$which)?null:($hand[$k]??($load==0?0:null));
+            // Missing, lost or ambiguous is different from a deliberate
+            // unweighted selection (origin 3). Never publish an invented zero.
+            $working=!$arm||$side==='both'||$side===$which;
+            $lb[$k]=$working&&($hand[7+$k]??0)>0?$hand[$k]:null;
             if ($s&&$lb[$k]!==null&&$s['lb'][$k]!==null&&abs($lb[$k]-$s['lb'][$k])>.051)$first=true;
         }
         if($first){
             if($s)$sets[]=fit_set_tuple23($s);
-            $s=['name'=>$name,'lb'=>[null,null],'pattern'=>0,'n'=>0,'arc'=>0,'seconds'=>0,'effort'=>0,
+            $s=['name'=>$name,'station'=>$station,'uncertain'=>false,'observed'=>0,'lb'=>[null,null],'pattern'=>0,'n'=>0,'arc'=>0,'seconds'=>0,'effort'=>0,
                 'side'=>[0,0],'counts'=>[0,0],'end'=>$end-$duration];
         }
+        foreach (['left','right'] as $k=>$which)
+            if((!$arm||$side==='both'||$side===$which)&&$lb[$k]===null)$s['uncertain']=true;
+        if($station==='unknown'||!$d)$s['uncertain']=true;
+        $s['observed']+=($d[1]??0)/1000;
         $points=fit_rep_points23($rep,$hand);
         $s['pattern']|=match($side){'both'=>4,'left'=>1,'right'=>2};
         $s['seconds']+=max(0,$end-max($s['end'],$end-$duration));
@@ -66,7 +78,7 @@ function fit_strength_report23(array $r):array {
             'totalVolume'=>round($volume,1),'effort'=>round($effort,1),'muscles'=>$muscles];
 }
 function fit_report_payload(array $r,string $owner,bool $detail=false):array {
-    if (($r['kind']??0)!==1||($r['workspace']??'')!=='workout'||!empty($r['snapshot'])||
+    if (($r['kind']??0)!==1||($r['workspace']??'')!=='workout'||!empty($r['snapshot'])||!empty($r['excluded28'])||
         ($r['total']??0)<1||$r['total']>86400||empty($r['moves']))throw new InvalidArgumentException();
     $names=fit_report_moves23($detail);
     $values=array_column($r['energy']??[],1,0);
@@ -133,26 +145,33 @@ function fitness_reports(string $action,array $data):never {
     }
     $q=$db->prepare("SELECT content FROM fitness_journal WHERE owner=? AND collection IN ('vp3.fitness.r4.sessions','vp3.fitness.chair.r5.sessions')");
     $q->execute([$owner]);
+    $selected=null;
     foreach ($q->fetchAll(PDO::FETCH_COLUMN) as $encoded) {
         foreach(json_decode(fit_open($encoded),true,64,JSON_THROW_ON_ERROR) as $r){
             if ($r['id']!==($data['id']??null)||$r['start']!==($data['start']??null))continue;
-            if ($action==='reports-auto'&&($r['start']<$pref['started']*1000||!fit_row('SELECT 1 FROM fit_report_optin WHERE owner=? AND binding=? AND approval=? AND started=?',[$owner,$binding,$pref['approval'],$pref['started']])))fit_ok(['state'=>'paused','automatic'=>false]);
-            try{$summary=fit_report_payload($r,$owner,$detail);}
-            catch(InvalidArgumentException){fit_fail(422,'Select a completed camera workout of at least one second.');}
-            if($action!=='reports-auto'){
-                $preview=hash_hmac('sha256',json_encode(['fitness-preview-23',$binding,$key,$summary],JSON_THROW_ON_ERROR),$secret);
-                if($action==='reports-preview'){
-                    unset($summary['ref']);
-                    fit_ok(['state'=>'preview','summary'=>$summary,'preview'=>$preview]+$status);
-                }
-                if(!is_string($data['preview']??null)||!hash_equals($preview,$data['preview']))
-                    fit_fail(409,'The workout or permission changed. Preview it again before sending.');
-            }
-            try{$sent=fit_report_remote($secret,$id,'send',['summary'=>$summary,'approval'=>$key]);}
-            catch(Throwable){fit_fail(502,'Delivery unconfirmed. Retry the workout in My account.');}
-            if (($sent['state']??'')!=='sent')fit_fail(409,'Check your Fitness Specialist access and consent.');
-            fit_ok(['state'=>'sent']+$status);
+            if(!empty($r['excluded28']))fit_fail(409,'Excluded workouts cannot be shared.');
+            if($selected!==null && $selected!=$r)fit_fail(409,'Resolve the conflicting workout copies before sharing.');
+            $selected=$r;
         }
+    }
+    if($selected!==null){
+        $r=$selected;
+        if ($action==='reports-auto'&&($r['start']<$pref['started']*1000||!fit_row('SELECT 1 FROM fit_report_optin WHERE owner=? AND binding=? AND approval=? AND started=?',[$owner,$binding,$pref['approval'],$pref['started']])))fit_ok(['state'=>'paused','automatic'=>false]);
+        try{$summary=fit_report_payload($r,$owner,$detail);}
+        catch(InvalidArgumentException){fit_fail(422,'Select a completed camera workout of at least one second.');}
+        if($action!=='reports-auto'){
+            $preview=hash_hmac('sha256',json_encode(['fitness-preview-23',$binding,$key,$summary],JSON_THROW_ON_ERROR),$secret);
+            if($action==='reports-preview'){
+                unset($summary['ref']);
+                fit_ok(['state'=>'preview','summary'=>$summary,'preview'=>$preview]+$status);
+            }
+            if(!is_string($data['preview']??null)||!hash_equals($preview,$data['preview']))
+                fit_fail(409,'The workout or permission changed. Preview it again before sending.');
+        }
+        try{$sent=fit_report_remote($secret,$id,'send',['summary'=>$summary,'approval'=>$key]);}
+        catch(Throwable){fit_fail(502,'Delivery unconfirmed. Retry the workout in My account.');}
+        if (($sent['state']??'')!=='sent')fit_fail(409,'Check your Fitness Specialist access and consent.');
+        fit_ok(['state'=>'sent']+$status);
     }
     fit_fail(409,'Sync this completed workout first, then retry.');
 }

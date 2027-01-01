@@ -23,15 +23,15 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'HEAD') exit;
 <title>VP3 Fitness · See how you move</title>
 <meta name="description" content="Explore 3D workout tracking with your phone or webcam. Preview VP3 exercises and sample routines, then sign in to track your workouts.">
 <link rel="preload" as="image" href="vp3-splash-r12.png">
-<link rel="stylesheet" href="dashboard.css?v=270">
-<link rel="stylesheet" href="ai-panel.css?v=270">
-<link rel="stylesheet" href="body15.css?v=270">
-<link rel="stylesheet" href="capture15.css?v=270">
-<link rel="stylesheet" href="home/landing.css?v=270">
-<link rel="stylesheet" href="store.css?v=270">
-<link rel="stylesheet" href="business.css?v=270">
-<link rel="stylesheet" href="calendar.css?v=270">
-<link rel="stylesheet" href="booking.css?v=270">
+<link rel="stylesheet" href="dashboard.css?v=280">
+<link rel="stylesheet" href="ai-panel.css?v=280">
+<link rel="stylesheet" href="body15.css?v=280">
+<link rel="stylesheet" href="capture15.css?v=280">
+<link rel="stylesheet" href="home/landing.css?v=280">
+<link rel="stylesheet" href="store.css?v=280">
+<link rel="stylesheet" href="business.css?v=280">
+<link rel="stylesheet" href="calendar.css?v=280">
+<link rel="stylesheet" href="booking.css?v=280">
 </head>
 <body>
 <section id="loader" role="status" aria-live="polite">
@@ -149,21 +149,21 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'HEAD') exit;
   </div>
  </header>
  <main id="view"></main>
- <footer><span class="mono">VP3 Fitness &nbsp; / &nbsp; R27</span><button data-route="account" id="syncSummary">Device storage</button></footer>
+ <footer><span class="mono">VP3 Fitness &nbsp; / &nbsp; R28</span><button data-route="account" id="syncSummary">Device storage</button></footer>
 </div>
 <div id="room" hidden></div>
 <div id="notice" hidden role="status"></div>
 <noscript>VP3 Fitness needs JavaScript to run the studio.</noscript>
-<script src="fitness-account.js?v=270"></script>
-<script src="ai-panel.js?v=270"></script>
-<script src="capture15.js?v=270"></script>
-<script src="progress15.js?v=270"></script>
-<script src="body15.js?v=270"></script>
-<script src="home/landing.js?v=270"></script>
-<script src="store.js?v=270"></script>
-<script src="business.js?v=270"></script>
-<script src="booking.js?v=270"></script>
-<script src="calendar.js?v=270"></script>
-<script src="dashboard.js?v=270"></script>
+<script src="fitness-account.js?v=280"></script>
+<script src="ai-panel.js?v=280"></script>
+<script src="capture15.js?v=280"></script>
+<script src="progress15.js?v=280"></script>
+<script src="body15.js?v=280"></script>
+<script src="home/landing.js?v=280"></script>
+<script src="store.js?v=280"></script>
+<script src="business.js?v=280"></script>
+<script src="booking.js?v=280"></script>
+<script src="calendar.js?v=280"></script>
+<script src="dashboard.js?v=280"></script>
 </body>
 </html>
