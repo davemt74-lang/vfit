@@ -47,7 +47,7 @@ function create({panel,begin,end,confirmSides}){
  const dialog=document.createElement('dialog')
  dialog.id='motionLab31'
  dialog.innerHTML=`<div class="row"><h2>Motion Lab</h2><button id="exitLab31">Close and clear</button></div>
- <div id="setupLab31"><p>Five-minute partner test · One camera is enough. Choose the main camera before opening the Lab. No workout, appointment or personal example is created.</p>
+ <div id="setupLab31"><p>Five-minute partner test · One camera is enough. Choose the main camera before opening the Lab. Both phone video links close after the test. No workout, appointment or personal example is created.</p>
  <label><input type="checkbox" id="agreeA31"> A agrees to local tracking</label>
  <label><input type="checkbox" id="agreeB31"> B agrees to local tracking</label>
  <label><input type="checkbox" id="keepLab31"> Both agree to temporary wireframe replay</label>
@@ -72,7 +72,7 @@ function create({panel,begin,end,confirmSides}){
  const $=id=>document.getElementById(id),say=t=>$('labState31').textContent=t
  $('action31').replaceChildren(...[...panel.querySelector('#pattern30').options].map(o=>new Option(o.text,o.value)),new Option('Crossing'),new Option('Re-entry'))
  const host=$('labHost31'),camera=$('labFeed31')
- let before,controller,startAt=null,closed=false,record,frames=[],latest,trackedAt,last,previous,nextCue,interval,kept,storage,priorMode
+ let primaryPhone, before,controller,startAt=null,closed=false,record,frames=[],latest,trackedAt,last,previous,nextCue,interval,kept,storage,priorMode
  const at=()=>Math.min(300,(performance.now()-startAt)/1000)
  function history(){
   try{return JSON.parse(storage.getItem(key)||'[]').slice(-20)}catch{return []}
@@ -89,7 +89,7 @@ function create({panel,begin,end,confirmSides}){
  function open(){
   if(dialog.open||root.pair30?.running||root.mainCamera173?.locked)return
   storage=root.fitnessAccount.storage;renderHistory()
-  previous=before=null;closed=false;frames=[];startAt=null;latest=null
+  primaryPhone=null;previous=before=null;closed=false;frames=[];startAt=null;latest=null
   record={version:31,checks:[],prompts:[],gaps:[],labels:[],samples:[],events:[],tracked:0,matched:0}
   for(const id of ['agreeA31','agreeB31','keepLab31','exportA31','exportB31'])$(id).checked=false
   for(const id of ['accuracy31','notes31','cue31'])$(id).textContent=''
@@ -97,10 +97,18 @@ function create({panel,begin,end,confirmSides}){
   $('startLab31').disabled=$('finishLab31').disabled=$('saveTrial31').disabled=false
   say('');dialog.showModal()
  }
+ function stopLab(){
+  const phone=root.fitnessPhone17
+  const id=primaryPhone
+  primaryPhone=null
+  controller?.stop()
+  // Direct video uses a clone. End the actual peer, not just its Lab track.
+  if(id&&phone?.camera===id)phone.reset()
+ }
  function close(){
   if(closed||!dialog.open)return
   closed=true;clearInterval(interval);cancelSpeech()
-  controller?.stop();controller=null
+  stopLab();controller=null
   if(before){end();before.replaceWith(panel);panel.hidden=false;before=null;$('pattern30').value=priorMode}
   frames=[];latest=record=null;camera.width=1;$('skeleton31').width=640
   dialog.close()
@@ -115,10 +123,11 @@ function create({panel,begin,end,confirmSides}){
   if(!$('agreeA31').checked||!$('agreeB31').checked)return say('Both people need to agree first.')
   if(root.fitnessPhone17?.poseSelected()||root.mainCamera173?.id==='vp3-hdmi-window')return say('Choose a physical camera or direct phone video first.')
   if(!root.mainCamera173?.canStart())return say('Finish connecting the main camera first.')
+  if(root.fitnessPhone17?.selected())primaryPhone=root.fitnessPhone17.camera
   kept=$('keepLab31').checked;priorMode=$('pattern30').value
   before=document.createComment('partner controls');panel.before(before)
   controller=root.createPairTracker({canvas:camera,onStatus:(msg,k)=>{
-   if(!closed&&k==='error'){finish(msg);say(msg+' Close the Lab and reconnect.')}
+   if(!closed&&k==='error'){finish(msg);if(startAt===null){stopLab();end();panel.hidden=true}say(msg+' Close the Lab and reconnect.')}
   }})
   begin('lab',controller,{keep:kept,ready:()=>startAt!==null&&!record.duration})
   $('setupLab31').hidden=true;$('runLab31').hidden=false
@@ -188,7 +197,7 @@ function create({panel,begin,end,confirmSides}){
   record.complete=record.duration>=300&&!record.lost&&!reason
   record.events=latest.drills.events.map(e=>({id:e.id.split('-').at(-1),start:round(e.start-record.origin),end:round(e.end-record.origin),kind:e.item?'Equipment':e.kind,
    drill:e.drill,person:e.person,side:e.side,status:e.status,source:e.source?.map(x=>x.split('-').at(-1))}))
-  controller.stop();end();panel.hidden=true
+  stopLab();end();panel.hidden=true
   $('runLab31').hidden=true;$('review31').hidden=false
   $('seek31').max=record.duration;$('seek31').value=0;seek()
   say((record.complete?'Complete':'Incomplete trial')+' · '+record.tracked+' of '+record.duration+' s tracked · '+record.gaps.length+' interruptions · '+record.lost+' events dropped. Review before sharing.')

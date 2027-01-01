@@ -176,8 +176,7 @@ def check(src):
             assert js("fitnessPhone17.online&&fitnessPhone17.camera") == main
             f.locator('#exitLab31').click()
             wait("()=>!pair30.running&&!mainCamera173.locked&&!labCamera31.running")
-            if js("fitnessPhone17.online"):
-                js("fitnessPhone17.reset()")
+            assert not js("fitnessPhone17.online||partnerPhone31.online")
             phone1.wait_for_function("()=>!document.querySelector('#local').srcObject")
             assert not errors, errors
             print('PASS side camera disconnect, fresh pairing, framing change and independent teardown', flush=True)
