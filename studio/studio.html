@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>VP3 Fitness R30 · Movement studio</title>
+<title>VP3 Fitness R31 · Movement studio</title>
 <meta name=referrer content=no-referrer><meta name=theme-color content="#090a09">
 <link rel=preload as=image href="vp3-splash-r12.png">
 <style>
@@ -1514,18 +1514,18 @@ body.randomActive #wdCoachBar #wdNext{font-size:13px;padding:7px 10px}
  #cal16Video{height:42svh}
 }
 
-#pair17{width:min(775px,96vw);color-scheme:dark}
+:is(#pair17,#pairAux31){width:min(775px,96vw);color-scheme:dark}
 .p17Layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}
 .p17Picture{display:grid;place-items:center;aspect-ratio:1;background:#131e20;border:1px solid #384541;border-radius:15px;overflow:hidden;min-width:0}
 .p17Picture canvas,.p17Picture video{display:block;width:100%;height:100%;object-fit:contain;min-width:0;min-height:0}
 .p17Picture canvas{image-rendering:pixelated}
-#p17Code{font:bold clamp(27px,5vw,45px) ui-monospace,monospace;color:var(--lime16);letter-spacing:.1em}
-.p17Side{display:grid;align-content:center;gap:11px}.p17Side small,#p17Time{color:var(--lime16)}
-#pair17 .p17Side h3{font-size:24px}#pair17 .p17Side p{font-size:15px}
-#p17Time{font:13px ui-monospace,monospace;min-height:16px}
-#p17Spinner{width:37px;height:37px;border:3px solid #364037;border-top-color:var(--lime16);border-radius:50%;animation:p17spin .9s linear infinite}
+:is(#p17Code,#p31Code){font:bold clamp(27px,5vw,45px) ui-monospace,monospace;color:var(--lime16);letter-spacing:.1em}
+.p17Side{display:grid;align-content:center;gap:11px}.p17Side small,:is(#p17Time,#p31Time){color:var(--lime16)}
+:is(#pair17,#pairAux31) .p17Side h3{font-size:24px}:is(#pair17,#pairAux31) .p17Side p{font-size:15px}
+:is(#p17Time,#p31Time){font:13px ui-monospace,monospace;min-height:16px}
+:is(#p17Spinner,#p31Spinner){width:37px;height:37px;border:3px solid #364037;border-top-color:var(--lime16);border-radius:50%;animation:p17spin .9s linear infinite}
 @keyframes p17spin{to{transform:rotate(360deg)}}
-#pair17 .p17Foot{border-top:1px solid #293835;margin-top:17px;padding-top:15px;color:#96ada8}
+:is(#pair17,#pairAux31) .p17Foot{border-top:1px solid #293835;margin-top:17px;padding-top:15px;color:#96ada8}
 #p17Chip{color:#bdfa60;border-color:#586d43}
 #p17Chip{padding:7px 10px;font-size:12px;line-height:1.15}
 #trackBar:has(#p17Chip:not([hidden])){flex-wrap:wrap}
@@ -1997,16 +1997,16 @@ body #clipHistory{width:min(560px,calc(100% - 24px));padding:0;max-height:88svh;
 #p17Dock :is(h3,p){margin:0;line-height:1.38}
 #p17Dock h3{font-size:17px}
 #p17Dock #p17Note{display:block;font-size:14px;color:#dee6d7}
-#p17Dock #p17Code{font-size:28px}
+#p17Dock :is(#p17Code,#p31Code){font-size:28px}
 #p17Dock .l16Tools{display:flex;gap:6px;flex-wrap:wrap}
 #p17Dock .l16Tools button{padding:7px 10px;font-size:13px}
-#p17Dock #p17Time:empty{display:none}
+#p17Dock :is(#p17Time,#p31Time):empty{display:none}
 #mainSources .mainHeading .buildTag{font:500 10px/1.3 ui-monospace,monospace;color:#abb2a6;letter-spacing:.025em;margin-left:8px;vertical-align:middle}
 body[data-workspace=workout] :is(#phoneSettings,#p17Deck,#p17Chip){display:none!important}
-#pair17 .p17Picture:has(#p17QR:not([hidden])){background:white}
-#pair17 .p17Side p{min-height:4.3em}
-#pair17 #p17State{line-height:1.18;margin:0}
-#pair17 .p17Foot{font-size:13px}
+:is(#pair17,#pairAux31) .p17Picture:has(:is(#p17QR,#p31QR):not([hidden])){background:white}
+:is(#pair17,#pairAux31) .p17Side p{min-height:4.3em}
+:is(#pair17,#pairAux31) :is(#p17State,#p31State){line-height:1.18;margin:0}
+:is(#pair17,#pairAux31) .p17Foot{font-size:13px}
 #mainSources .mainHeading{display:flex;align-items:center;justify-content:space-between;gap:8px}
 #mainSources .mainHeading label{font-size:16px;font-weight:700;color:#f3f6f0}
 #mainSources #mainToggle{color:var(--green);background:none;border:0;padding:5px 0 5px 10px;font-weight:600;font-size:13px}
@@ -2104,7 +2104,7 @@ const intro=(()=>{
 @media(max-width:650px){#kit{gap:6px}#kit .row{margin:0}#kit small{font-size:10px}#kit button,#kit select{font-size:12px;padding:9px 7px}#kit label{margin-left:auto}#kit .row{width:100%;justify-content:space-between}}
 </style>
 <div id=kit hidden aria-label="Studio menu">
-<div class=between><small>Studio &nbsp; / &nbsp; R30</small><button id=kitClose aria-label="Close menu">×</button></div>
+<div class=between><small>Studio &nbsp; / &nbsp; R31</small><button id=kitClose aria-label="Close menu">×</button></div>
 <button id=toDashboard>← &nbsp; Dashboard</button><button id=toAccount>My account</button>
 <div id=kitEquipment><label for=equipment>Preview model</label>
 <select id=equipment aria-label="Preview model"><option>Frame + ball</option><option>Incline chair</option></select></div>
@@ -2516,11 +2516,13 @@ THE SOFTWARE.
  */
 @@THREE@@
 </script><script>intro.stage("Loading motion tools")</script>
-<link href="pair-studio30.css?v=300" rel="stylesheet">
-<script src="vp3-scene30.js?v=300"></script>
-<script src="interactions30.js?v=300"></script>
-<script src="pair-studio30.js?v=300"></script>
-<script src="vp3-vision-r14.js?v=300"></script>
+<link href="pair-studio30.css?v=310" rel="stylesheet">
+<script src="vp3-scene30.js?v=310"></script>
+<script src="interactions30.js?v=310"></script>
+<script src="pair-input31.js?v=310"></script>
+<script src="motion-lab31.js?v=310"></script>
+<script src="pair-studio30.js?v=310"></script>
+<script src="vp3-vision-r14.js?v=310"></script>
 <script>intro.stage("Preparing your room")</script><script>const studioStorage=window.fitnessAccount.storage,studioDatabase=window.fitnessAccount.database;
     const skin=@@BODY@@;
 'use strict';
@@ -2926,7 +2928,7 @@ function motionQuality16(p){
  const aligned=f?.quality?.filter(q=>q.state==='Aligned'&&Number.isFinite(q.residual))||[]
  const error=aligned.length?aligned.reduce((sum,q)=>sum+q.residual,0)/aligned.length:12
  const depth=views===1?0:clamp((48-error)/32)*clamp((115-(f.skewMs||0))/70)*(.8+.1*(views-2))
- const base=window.fitnessCalibration?.baseline??(window.fitnessBodyLink?.active?window.fitnessBodyLink.profile?.calibration:null)
+ const base=p.shared31?null:window.fitnessCalibration?.baseline??(window.fitnessBodyLink?.active?window.fitnessBodyLink.profile?.calibration:null)
  const bias=base?.v===1&&Number.isFinite(base.noise)?clamp(base.quality||0):0
  const noise=mix(.013,clamp(base?.noise||0,.002,.08),bias)
  function score(i){
@@ -3130,7 +3132,7 @@ function motionTracker(view=null){
   const side=p.side||view?.side||Math.sign(a[25].x+a[26].x-a[23].x-a[24].x)||1
   let dt=t-state?.t
   if(!state||state.side!==side||!(dt>0&&dt<=.6)){reset();dt=0}
-  const q16=!view||view.main?motionQuality16(p):null
+  const q16=!view||view.main||p.shared31?motionQuality16(p):null
   const fit=!view&&window.fitnessTwin?.profile
   const contact=chair||view?.room?null:bar.update({...p,side,shoulderSpan:fit?.shoulders},view?guideRail(view,t):p.rail)
   const fused=p.fusion?.aligned&&p.fusion.count>=2
@@ -4189,7 +4191,7 @@ function createRoomBody(avatar,bones,main=false){
   sizes.sort((a,b)=>a-b)
   const scale=sizes.length>=2?sizes[sizes.length>>1]:span
   if(!(scale>.047)){clear();return}
-  const drive=solve.measure({landmarks:a,world:w,t,aspect,side:1,fusion:v.fusion})
+  const drive=solve.measure({landmarks:a,world:w,t,aspect,side:1,fusion:v.fusion,shared31:v.track==='A'||v.track==='B'})
   if(!drive){clear();return}
   const smooth=last?1-Math.exp(-(t-last.t)/.077):1
   const metric=drive.mesh16?.metric21,fit21=fitBySkeleton.get(bones)
@@ -4214,7 +4216,7 @@ function createRoomBody(avatar,bones,main=false){
    return axis.normalize().toArray()
   })
   const legs=[25,26,27,28].map(good)
-  if(main){
+  if(main||v.track==='A'||v.track==='B'){
    const q=drive.mesh16
    // Flat, stationary feet can support the body. Release on real motion,
    // lifting the foot, loss of sight or a timestamp discontinuity.
@@ -4289,7 +4291,7 @@ function createRoomBody(avatar,bones,main=false){
   }
   const up=dir(0),side=dir(1,Z),chest=dir(2,side)
   const seen=p.legs||[true,true,true,true]
-  const footQ16=main&&p.drive.mesh16
+  const footQ16=p.drive.mesh16
   const bodyScale=fitBySkeleton.get(bones)?.scale??1
   function support16(k,i,thigh,shin){
    const q=footQ16,r=q?.plant?.[k],prior=plant16[k]
@@ -6324,7 +6326,12 @@ function recalculate(n,finishing=false){
  if(logs[n]?.resumed28||logs[n]?.paused28){window.workoutRecordings?.status('Timeline edits require a single uninterrupted recording.');return}
  const {id,kind,start,plan,segments,bounds,workspace,test,autoBounds,energyProfile}=logs[n]
  const replacement=Object.assign(log(),{id,kind,start,plan,bounds,workspace,test,autoBounds,energyProfile})
- if(logs[n].partner30){replacement.partner30=true;replacement.reps30=logs[n].reps30||0}
+ if(logs[n].partner30){
+  const events=logs[n].repTimeline31
+  replacement.partner30=true;replacement.repTimeline31=events
+  replacement.reps30=events&&bounds?VP3Drills30.trimCount(events,bounds):logs[n].reps30||0
+  if(bounds&&events)pair30.removeExamples(id,bounds)
+ }
  replacement.segments=segments;replacement.auto18=logs[n].auto18;replacement.strength19=logs[n].strength19
  replacement.station28=logs[n].station28;replacement.steps28=logs[n].steps28
  for(const span of segments){
@@ -6909,7 +6916,7 @@ function saveWorkout(l,final=false){
  if(l.workspace!=='workout'){lastHistoryTick=l.total;return}
  const prior=ledger.findIndex(r=>r.id===l.id)
  if(prior>=0)ledger.splice(prior,1)
- if(l.total>0){
+ if(l.total>0||(l.partner30&&l.kind===1&&l.reps30>0)){
   const entry={id:l.id,workspace:l.workspace,start:l.start,kind:l.kind,total:roundSec(l.total),plan:l.plan?.name||'',goals:targets(l),active:Array.from(l.active,roundSec),
     sustained:Array.from(l.sustained||blank(),roundSec),longest:Array.from(l.longest||blank(),roundSec),
     moves:Array.from(l.byMove,([name,m])=>[name,roundSec(m.time)]),snapshot:!final}
@@ -7021,7 +7028,8 @@ function showHistory(){
    if(!confirm('Remove this saved workout summary?'))return
    ledger=ledger.filter(r=>r.id!==row.id)
    if(logs[row.kind].id===row.id)logs[row.kind].id=null
-   writeLocal('sessions',ledger);showHistory()
+   if(writeLocal('sessions',ledger))pair30.removeExamples(row.id)
+   showHistory()
   })
   del.disabled=live&&logs[mode].id===row.id
   item.append(b,del);$('sessionList').append(item)
@@ -11589,7 +11597,8 @@ function comparisonStudio(workout=false){
   const c=cos(elevation),s=sin(elevation)
   const right=V(cos(azimuth),0,-sin(azimuth)),front=V(sin(azimuth),0,cos(azimuth))
   const eye=front.clone().multiplyScalar(c).addScaledVector(Y,s)
-  const floor30=!workout&&actors.every(a=>a.visible&&a.p?.room30)
+  const placed31=workout?window.pair30?.placement:null
+  const floor30=actors.every((a,i)=>a.visible&&a.p&&(workout?placed31?.[i]:a.p)?.room30)
   const room=actors.some(a=>a.room),lane=actors.every(a=>a.room)?101:109
   const cy=(room?101:64)*c
   const tangent=Math.tan(camera.fov*deg/2)
@@ -11619,12 +11628,17 @@ function comparisonStudio(workout=false){
    for(const [x,,,r] of points){low=min(low,x-r);high=max(high,x+r)}
    const reach=max(lane-4,(high-low)*.5)
    const origin=points.length?clamp(origins[k]??0,high-reach,low+reach):0
-   const size=p?.scale30||1
+   const ref31=workout?placed31?.[k]:p
+   const size=ref31?.scale30||1
    root.scale.setScalar(size)
-   const dx=floor30?p.room30[0]*100-size*(ca*p.x-sa*p.z):offset-origin*size
-   const dz=floor30?p.room30[1]*100-size*(sa*p.x+ca*p.z):0
+   const dx=floor30?ref31.room30[0]*100-size*(ca*p.x-sa*p.z):offset-origin*size
+   const dz=floor30?ref31.room30[1]*100-size*(sa*p.x+ca*p.z):0
    root.position.copy(right).multiplyScalar(dx).addScaledVector(front,dz)
-   if(floor30)station.position.copy(root.position)
+   if(floor30){
+    const anchor=window.pair30?.station(k)
+    const pos=anchor||ref31.room30
+    station.position.copy(right).multiplyScalar(pos[0]*100).addScaledVector(front,pos[1]*100)
+   }
    // Fit both actors to one symmetric perspective frustum, including
    // foreshortening in overhead and side views and any raised fingers.
    for(const [x,y,z,pad] of points){
@@ -12012,7 +12026,12 @@ const pairCoach=(()=>{
   if(!solo())pair30.begin('coach',detector,{file:!!file,keep:session.keep,ready:t=>t>=session.delay,
    gap(){pairScene.reset();resetTiming()},
    revoke(){session=null;pairScene.reset();resetTiming();pause();controls();counters();show([],'Sharing ended')},
-   seek(t){if(!session?.frames.length)return;pause();cursor=clamp(t-session.delay,0,session.frames.at(-1).t);review()}})
+   seek(t){
+    const time=t-(session?.delay||0)
+    if(!session?.frames.length||time<session.frames[0].t||time>session.frames.at(-1).t||
+      !session.frames.some(f=>Math.abs(f.t-time)<.15&&f.poses.every(Boolean)))return false
+    pause();cursor=time;review();return true
+   }})
   detector.start(file)
   if(external()&&running)coachConnection.start()
  }
@@ -20914,7 +20933,7 @@ const routine23=(()=>{
  }
  window.studioBridge={open,warn,summary,mode:()=>workspaceMode,
   status(msg){$('studioSync').textContent=msg||''},
-  stop(){window.mainCamera173?.close();window.fitnessCalibration?.stop();if(live)window.session28.interrupt();window.motionReview?.dispose();window.fitnessPhone17?.reset();if(workspaceMode==='coach')pairCoach.close()}}
+  stop(){window.mainCamera173?.close();window.fitnessCalibration?.stop();if(live)window.session28.interrupt();window.motionReview?.dispose();window.partnerPhone31?.stop();window.fitnessPhone17?.reset();if(workspaceMode==='coach')pairCoach.close()}}
  routineStore.ready.then(summary)
  if(hostedStudio){
   window.addEventListener('pagehide',summary)
@@ -23855,9 +23874,13 @@ window.motionKey17=async function(id,hex){
 }
 
 ;(()=>{
- const id='vp3-phone-17',label='Phone companion',account=window.fitnessAccount
- const panel=document.createElement('dialog')
- panel.id='pair17';panel.className='lab16';panel.setAttribute('aria-labelledby','p17Heading')
+ // One signaling implementation, two independent invitations. No second feed
+ // is started until the host explicitly requests a side camera.
+ const occupied=new Map()
+ function companion(sideAngle){
+ const id=sideAngle?'vp3-phone-aux-31':'vp3-phone-17',label='Phone companion',account=window.fitnessAccount
+ const prefix=sideAngle?'p31':'p17',panel=document.createElement('dialog')
+ panel.id=sideAngle?'pairAux31':'pair17';panel.className='lab16';panel.setAttribute('aria-labelledby',prefix+'Heading')
  panel.innerHTML=`<div class=l16Head><div><small>Camera input &nbsp; / &nbsp; Companion</small><h2 id=p17Heading>Phone camera</h2></div><button id=p17Close>Close</button></div>
  <div class=p17Layout><div class=p17Picture>
  <canvas id=p17QR width=400 height=400 hidden aria-label="Scan with your phone camera"></canvas>
@@ -23867,12 +23890,35 @@ window.motionKey17=async function(id,hex){
  <div class=l16Tools><button class=primary id=p17Approve hidden>Codes match</button><button id=p17Retry hidden>New QR code</button><button id=p17Mode hidden>Use motion only</button><button id=p17Copy hidden>Copy link</button><button class=primary id=p17Start hidden>Start tracking</button><button id=p17Cal hidden>Calibrate</button><button id=p17Teach hidden>Teach Me</button><button id=p17Multi hidden>More angles</button><button id=p17End hidden>Disconnect</button></div>
  <div id=p17Time></div></section></div>
  <p class=p17Foot>Keep both pages open. The phone sends live video directly to this computer. No microphone. Recording follows your settings here. Closing this studio disconnects the phone.</p>`
+ for(const el of panel.querySelectorAll('[id]'))el.id=prefix+el.id.slice(3)
  document.body.append(panel)
- const get=k=>$('p17'+k)
+ const get=k=>$(prefix+k)
+ if(sideAngle){
+  get('Heading').textContent='Side phone camera'
+  get('Close').textContent='Cancel'
+ }
+ function signal(action,payload,options){
+  return account.api(action,sideAngle?{...payload,slot:'side'}:payload,options)
+ }
+ // Capture time must come from the rendered frame. The RTC round trip is
+ // only a latency/jitter guard. Never substitute arrival or display time.
+ let pending=null,camera='',roundTrips=[],probe=0,sentAt=0,lastEcho=-Infinity,lastStamp=-Infinity
+ function uncertainty(){
+  if(roundTrips.length<3||performance.now()-lastEcho>2500)return Infinity
+  const low=Math.min(...roundTrips),high=Math.max(...roundTrips)
+  if(high>110||high-low>45)return Infinity
+  return (.5*high+(high-low)+12)/1000
+ }
+ function stamp(info){
+  const ms=info?.captureTime,now=performance.now()
+  if(!Number.isFinite(ms)||ms<=0||ms<=lastStamp||ms>now+8||now-ms>350||!Number.isFinite(uncertainty()))return
+  lastStamp=ms
+  return ms/1000
+ }
  const kit=makeAction('Phone camera',()=>{$('kitClose').click();open(up())});kit.id='phoneSettings'
- $('roomOpen').before(kit)
- const cam=makeAction('Pair phone',open);cam.id='p17Deck';$('camFind').after(cam)
- const active=makeAction('Phone linked',()=>open(true));active.id='p17Chip';active.hidden=true;$('trackBar').prepend(active)
+ if(!sideAngle)$('roomOpen').before(kit)
+ const cam=makeAction('Pair phone',open);cam.id='p17Deck';if(!sideAngle)$('camFind').after(cam)
+ const active=makeAction('Phone linked',()=>open(true));active.id='p17Chip';active.hidden=true;if(!sideAngle)$('trackBar').prepend(active)
  const vid=get('View'),buttons=['Mode','Retry','Approve','Copy','Start','Teach','Multi','Cal','End'],clones=new Set()
  let slot=null,epoch=0,source=null,interval=0,warning=0,poll=0,deadline=0,unwatch=null,receiver=null,responding=false,lastStatus='',closeLink=null
  const poseId='vp3-phone-pose-17',observers=new Set()
@@ -23899,7 +23945,7 @@ window.motionKey17=async function(id,hex){
  function endPair(){
   restorePair()
   mainPair=false
-  get('Close').textContent='Close'
+  get('Close').textContent=sideAngle?'Cancel':'Close'
   get('End').textContent='Disconnect'
  }
  function handoff(){
@@ -23917,7 +23963,7 @@ window.motionKey17=async function(id,hex){
   invite(next)
  }
  const poseSelected=()=>inputs[0].value===poseId
- window.phoneMotion17={listen(sample,stop){
+ if(!sideAngle)window.phoneMotion17={listen(sample,stop){
   if(!receiving)throw Error('Motion unavailable.')
   const observer={sample,stop}
   observers.add(observer)
@@ -23996,7 +24042,7 @@ window.motionKey17=async function(id,hex){
  function stopSignaling(){
   clearTimeout(poll);clearTimeout(deadline);clearInterval(interval)
   const link=closeLink;closeLink=null
-  if(link)account.api('phone-close',{id:link},{keepalive:true}).catch(()=>{})
+  if(link)signal('phone-close',{id:link},{keepalive:true}).catch(()=>{})
  }
  function show(tag,title,note,keys=[],picture=''){
   get('Tag').textContent=tag;get('State').textContent=title;get('Note').textContent=note;get('Time').textContent=''
@@ -24004,6 +24050,7 @@ window.motionKey17=async function(id,hex){
   if(mainPair)get('End').hidden=false
   for(const k of ['Skeleton','View','QR','Code','Spinner'])get(k).hidden=picture!==k
   get('Approve').disabled=false
+  if(sideAngle)get('Mode').hidden=true
  }
  function pick(sel,available,focus=false){
   const key=receiving?poseId:id
@@ -24033,6 +24080,11 @@ window.motionKey17=async function(id,hex){
  }
  function reset(keepPair=false){
   if(keepPair!==true)endPair()
+  occupied.delete(id);camera='';roundTrips=[];probe=sentAt=0;lastEcho=lastStamp=-Infinity
+  if(sideAngle&&keepPair!==true&&pending){
+   const request=pending;pending=null
+   request.reject(new DOMException('Side camera pairing canceled.','AbortError'))
+  }
   epoch++;stopSignaling();clearInterval(warning)
   receiving=false
   for(const observer of [...observers])observer.stop()
@@ -24045,11 +24097,15 @@ window.motionKey17=async function(id,hex){
   slot?.close();slot=null;vid.pause();vid.srcObject=null
   get('QR').getContext('2d').clearRect(0,0,4000,4000)
   get('Code').textContent='';get('Copy').onclick=null;get('Approve').onclick=null
-  if(!mainPair)setPhone(false)
+  if(!sideAngle&&!mainPair)setPhone(false)
  }
  function fail(note){
   const was=up()||clones.size
   reset(true)
+  if(sideAngle){
+   if(pending)show('Side camera','Try again',note,['Retry'])
+   return
+  }
   show('Offline','Phone disconnected',note,other()||live||workspaceMode==='coach'?['Retry']:['Retry','Mode'])
   if(was)$('captureState').textContent='Phone disconnected. Use Phone camera to pair again.'
  }
@@ -24068,8 +24124,13 @@ window.motionKey17=async function(id,hex){
   if(s!==epoch||up()||!vid.videoWidth||!vid.srcObject||vid.readyState<2)return
   const t=vid.srcObject.getVideoTracks()[0]
   if(!t||t.readyState!=='live')return
+  if(sideAngle&&(!pending||!panel.open)){reset();return}
   source=t;stopSignaling();handoff()
-  setPhone(true,true);choices()
+  if(sideAngle){
+   const request=pending;pending=null
+   panel.close()
+   request.resolve(stream())
+  }else{setPhone(true,true);choices()}
   if(workspaceMode==='workout'&&!live&&!other()&&panel.open){
    tab(1)
    panel.close()
@@ -24078,8 +24139,13 @@ window.motionKey17=async function(id,hex){
   get('Time').textContent=vid.videoWidth+' × '+vid.videoHeight+' · Video only'
   function status(){
    if(s!==epoch||receiver?.readyState!=='open')return
+   if(performance.now()-sentAt>=1000||!sentAt){
+    sentAt=performance.now()
+    try{receiver.send('time31 '+(++probe))}catch{}
+   }
    let msg='Ready on desktop'
-   if(!selected())msg='Connected · Another camera selected'
+   if(sideAngle)msg='Side camera · Keep both people in view'
+   else if(!selected())msg='Connected · Another camera selected'
    else if(window.fitnessCalibration?.busy)msg='Calibrating'
    else if(live&&mode===1){
     const recordingNow=!!(sessionCamera.recording||recording||freeMoves.recording||window.trainingRoutine?.active)
@@ -24105,11 +24171,12 @@ window.motionKey17=async function(id,hex){
   motion=useMotion
   get('Mode').textContent=motion?'Try direct video':'Use motion only'
   panel.querySelector('.p17Foot').textContent=motion?'Your phone runs the tracker. Only encrypted joint positions pass through your Fitness server. The camera stays on the phone. Keep both pages open.':'Keep both pages open. Live video goes directly to this computer. No microphone. Recording follows your settings here. Closing the studio disconnects the phone.'
+  if(sideAngle)panel.querySelector('.p17Foot').textContent='Use a different phone for this angle. Place it 45–60° to the side and keep both people in view. No microphone or video recording. Disconnect to stop.'
   if(!account?.csrf){show('Offline','Open the hosted studio','Connect to your Fitness site over HTTPS and open the camera from Training or Workout.',[]);return}
   show('Pairing','Preparing your code','Connect your phone and this computer to the same local network.',[],'Spinner')
   try{
    let peer,offer='pose17'
-   const lost=()=>{if(s===epoch)fail(issue)}
+   const lost=()=>{if(s===epoch)fail(sideAngle?'Video interrupted. Check Wi-Fi and scan a new side-camera code.':issue)}
    if(!motion){
    let rtc
    try{
@@ -24117,7 +24184,15 @@ window.motionKey17=async function(id,hex){
    unwatch=rtc.watch(lost)
    peer.addTransceiver('video',{direction:'recvonly'})
    const ch=receiver=peer.createDataChannel('fitness-status')
-   ch.onmessage=e=>{if(s===epoch&&e.data==='bye')fail('The phone stopped sharing. Scan a new code to reconnect.')}
+   ch.onmessage=e=>{
+    if(s!==epoch)return
+    if(e.data==='bye')fail('The phone stopped sharing. Scan a new code to reconnect.')
+    else if(e.data==='lens31')fail('Phone framing changed. Pair again and recheck the floor.')
+    else if(sentAt&&e.data==='time31 '+probe){
+     lastEcho=performance.now();roundTrips.push(lastEcho-sentAt);sentAt=0
+     if(roundTrips.length>6)roundTrips.shift()
+    }
+   }
    ch.onclose=lost
    peer.ontrack=e=>{
     if(s!==epoch||e.track.kind!=='video')return
@@ -24127,21 +24202,21 @@ window.motionKey17=async function(id,hex){
     vid.play().then(()=>ready(s)).catch(lost)
    }
    offer=await rtc.local(await peer.createOffer())
-   }catch(e){if(s===epoch&&!other()&&!live&&workspaceMode!=='coach')return invite(true,true);throw e}
+   }catch(e){if(!sideAngle&&s===epoch&&!other()&&!live&&workspaceMode!=='coach')return invite(true,true);throw e}
    }
    if(s!==epoch)return
-   const link=await account.api('phone-new',{offer})
-   if(s!==epoch){account.api('phone-close',{id:link.id}).catch(()=>{});return}
+   const link=await signal('phone-new',{offer})
+   if(s!==epoch){signal('phone-close',{id:link.id}).catch(()=>{});return}
    closeLink=link.id
    const until=performance.now()+link.ttl*1000
-   const url=new URL('phone.html?v=240',location.href);url.hash=link.id+'.'+link.invite
+   const url=new URL(sideAngle?'phone.html?v=310&angle=side':'phone.html?v=310',location.href);url.hash=link.id+'.'+link.invite
    const key=motion?await motionKey17(link.id):null
    if(s!==epoch)return
    if(motion)url.hash+='.'+key.hex
    drawQR(url.href)
    if(motion)show('Motion only','Scan with your phone',(fallback?'Direct video is unavailable here. ':'')+'Open the link, preview your view and tap Share motion. Your phone will download the tracker.',['Copy','Retry','Mode'],'QR')
    else
-   show('1 / 3 · Waiting for phone','Scan with your phone','Use the same Wi-Fi. Scan with your camera, open the link and share video from your phone.',['Copy','Retry',...(other()||live||workspaceMode==='coach'?[]:['Mode'])],'QR')
+   show('1 / 3 · Waiting for phone',sideAngle?'Scan with the side phone':'Scan with your phone','Use the same Wi-Fi. Scan with your camera, open the link and share video from your phone.',['Copy','Retry',...(other()||live||workspaceMode==='coach'?[]:['Mode'])],'QR')
    const time=()=>{
     const left=Math.ceil((until-performance.now())/1000)
     if(s!==epoch)return
@@ -24173,7 +24248,7 @@ window.motionKey17=async function(id,hex){
    const check=async()=>{
     if(s!==epoch)return
     try{
-     const data=await account.api('phone-poll',{id:link.id})
+     const data=await signal('phone-poll',{id:link.id})
      if(s!==epoch)return
      if(data.waiting){
       if(data.stage!==lastStage||failures){lastStage=data.stage;report(lastStage)}
@@ -24189,6 +24264,10 @@ window.motionKey17=async function(id,hex){
        try{await receive(s,link,key,data.code)}catch(e){if(s===epoch)fail(e.message)}
        return
       }
+      if(!/^[a-f0-9]{64}$/.test(data.sourceTag||'')&&sideAngle)return fail('Update Fitness before connecting a second phone.')
+      if(data.sourceTag&&[...occupied.values()].includes(data.sourceTag))return fail('This phone is already connected. Use a separate phone and a new code.')
+      occupied.set(id,data.sourceTag||'')
+      camera=id+'-'+link.id
       stopSignaling()
       show('Pairing','Connecting video','Keep the phone screen on.',['End'],'Spinner')
       deadline=setTimeout(lost,19500)
@@ -24230,20 +24309,45 @@ window.motionKey17=async function(id,hex){
   return new MediaStream([t])
  }
  get('Retry').onclick=()=>retryPair(motion)
- get('Mode').onclick=()=>retryPair(!motion)
+ if(!sideAngle)get('Mode').onclick=()=>retryPair(!motion)
  get('Close').onclick=()=>panel.close()
  get('End').onclick=()=>{reset();panel.close()}
- get('Start').onclick=()=>launch(()=>{if(workspaceMode==='training')tab(1);$('start').click()})
- get('Teach').onclick=()=>launch(()=>window.teachMe.open())
- get('Cal').onclick=()=>launch(()=>window.fitnessCalibration.open())
- get('Multi').onclick=()=>launch(()=>$('openTraining').click())
+ if(!sideAngle)get('Start').onclick=()=>launch(()=>{if(workspaceMode==='training')tab(1);$('start').click()})
+ if(!sideAngle)get('Teach').onclick=()=>launch(()=>window.teachMe.open())
+ if(!sideAngle)get('Cal').onclick=()=>launch(()=>window.fitnessCalibration.open())
+ if(!sideAngle)get('Multi').onclick=()=>launch(()=>$('openTraining').click())
  panel.addEventListener('close',()=>{
   if(panel.open||up())return
   if(mainPair)inlinePair()
   else reset()
  })
  window.addEventListener('pagehide',reset)
- window.fitnessPhone17={motionOptions,id,label,open,stream,reset,selected,poseSelected,get pairing(){return mainPair},get motion(){return receiving},get online(){return !!source&&up()}}
+ const timing={id,stamp,get camera(){return camera},get online(){return !!source&&up()},
+  get clockReady(){return Number.isFinite(uncertainty())&&performance.now()-lastStamp<500},
+  get uncertainty(){return uncertainty()}}
+ if(!sideAngle){
+  window.fitnessPhone17=Object.assign(timing,{motionOptions,label,open,stream,reset,selected,poseSelected})
+  Object.defineProperties(timing,{pairing:{get:()=>mainPair},motion:{get:()=>receiving}})
+  return
+ }
+ function stop(){
+  if(panel.open)panel.close()
+  reset()
+ }
+ function connect(){
+  if(pending||panel.open||up())return Promise.reject(Error('Disconnect the side phone before pairing again.'))
+  if(document.hidden||!account?.csrf)return Promise.reject(Error('Keep the signed-in studio open.'))
+  return new Promise((resolve,reject)=>{
+   panel.showModal();pending={resolve,reject}
+   invite(false).catch(error=>{if(pending?.reject===reject){pending=null;stop();reject(error)}})
+  })
+ }
+ window.partnerPhone31=Object.assign(timing,{connect,stop})
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()})
+ window.addEventListener('fitness-expired',stop)
+ }
+ companion(false)
+ companion(true)
 })()
 
 // Only approved movement examples travel through this channel. There is
@@ -25269,7 +25373,7 @@ window.workoutRecordings=(()=>{
  const phone=window.fitnessPhone17, PHONE=phone.id, MOTION='vp3-phone-pose-17', WINDOW='vp3-hdmi-window'
  const devices=navigator.mediaDevices, panel=document.createElement('section')
  panel.id='mainSources'
- panel.innerHTML=`<div class=mainHeading><label for=primaryCamera>Main camera<span class=buildTag aria-hidden=true>R30</span></label><button id=mainToggle type=button>Preview</button><span id=mainOn hidden>Live</span></div>
+ panel.innerHTML=`<div class=mainHeading><label for=primaryCamera>Main camera<span class=buildTag aria-hidden=true>R31</span></label><button id=mainToggle type=button>Preview</button><span id=mainOn hidden>Live</span></div>
   <div id=mainSelect></div><button type=button id=useMap28 hidden></button>
   <p id=mainScan role=status hidden></p>
   <p id=mainHint role=status hidden></p>
@@ -25861,6 +25965,7 @@ window.session28=(()=>{
   }
   if(!writeLocal('sessions',next))return
   ledger=next
+  if(!entry)pair30.removeExamples(r.id)
   pair30.closePause(r.id,!!entry)
   if(workoutLogs[1]?.id===r.id)workoutLogs[1]=log()
   paint();workoutDesk.refresh();if(!articles[5].hidden)showHistory()
@@ -25899,7 +26004,7 @@ window.session28=(()=>{
  paint()
  return {interrupt,checkpoint,canStart,capture,paint,resumeLog,report,outcome,step,get interrupting(){return interrupting}}
 })()
-window.fitnessBuild=300
+window.fitnessBuild=310
 intro.finish()
 
 </script></body></html>

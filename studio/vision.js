@@ -419,7 +419,7 @@ function createTracker({canvas,onPose=()=>{},onStatus=()=>{},onPresence=()=>{},o
  }
  const ctx=canvas.getContext('2d',{alpha:false,willReadFrequently:true})
  function reset(){gate.reset();if(!pair)lanes.reset()}
- const api={direction:'auto',start,stop,reset,assign30:lanes.assign30,resetOrigin:()=>center(),resetPresence(){reset();center()},recenter(){center(true)},get video(){return video},get running(){return !!video},get multiple(){return !!batch},get deviceId(){return camera?.id||camera?.request||''}}
+ const api={direction:'auto',start,stop,reset,assign30:lanes.assign30,resetOrigin:()=>center(),resetPresence(){reset();center()},recenter(){center(true)},get video(){return video},get running(){return !!video},get multiple(){return !!batch},get deviceId(){return camera?.id||camera?.request||''},get source31(){return camera?.request||camera?.id||''}}
  let ready,video,url,id=0,raf=0,state='',origin=null,previous=null,side=0,lastDirection=null,lastTime=-1
  let manualOrigin=false,trackedAt=-Infinity
  function center(manual=false){
@@ -484,7 +484,7 @@ function createTracker({canvas,onPose=()=>{},onStatus=()=>{},onPresence=()=>{},o
        if(!motion){
        if(!navigator.mediaDevices?.getUserMedia){fail('Camera unavailable here. Use localhost or HTTPS, or select a video.');return false}
        const phone=window.fitnessPhone17
-       const main=canvas.id==='preview'||canvas.id==='pairFeed'?window.mainCamera173:null
+       const main=canvas.id==='preview'||canvas.id==='pairFeed'||canvas.id==='labFeed31'?window.mainCamera173:null
        const stream=batch?.main.stream||(main?await main.acquire(camera.request,videoConstraints):phone&&camera.request===phone.id?phone.stream():await navigator.mediaDevices.getUserMedia({video:videoConstraints,audio:false}))
        if(run!==id){stream.getTracks().forEach(t=>t.stop());return false}
        const track=stream.getVideoTracks()[0]
@@ -521,7 +521,13 @@ function createTracker({canvas,onPose=()=>{},onStatus=()=>{},onPresence=()=>{},o
      if(!file&&dual&&!batch&&!independent&&v.requestVideoFrameCallback){
       const clock=(_,info)=>{
        if(run!==id)return
-       capture30=info.captureTime/1000
+       if((pair||workoutPair())&&window.PairInput31){
+        const phone=camera?.request===window.fitnessPhone17?.id?window.fitnessPhone17:null
+        try{
+         capture30=PairInput31.capture(v,info,phone,960,capture30?.canvas)
+         if(capture30)window.pair30?.light(api,capture30)
+        }catch{capture30=null}
+       }
        v.requestVideoFrameCallback(clock)
       }
       v.requestVideoFrameCallback(clock)
@@ -532,7 +538,8 @@ function createTracker({canvas,onPose=()=>{},onStatus=()=>{},onPresence=()=>{},o
      function detect(t,synced,packet){
          if(run!==id)return
          stamp=performance.now();last=t
-         const image=synced?.[0].canvas||v
+         const shot31=capture30&&capture30!==used30&&performance.now()/1000-capture30.arrival<.3?capture30:null
+         const image=synced?.[0].canvas||shot31?.canvas||v
          const W=motion?Math.round(640*Math.min(1,packet.aspect)):synced?image.width:Math.min(dual&&!independent?960:640,v.videoWidth)
          const H=motion?Math.round(W/packet.aspect):synced?image.height:Math.round(W*v.videoHeight/v.videoWidth)
          if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H}
@@ -562,14 +569,14 @@ function createTracker({canvas,onPose=()=>{},onStatus=()=>{},onPresence=()=>{},o
              if(enabled!==paired||solo!==isolated){api.resetPresence();paired=enabled;isolated=solo}
              if(paired||isolated){
               const guided=isolated||!!single()
-              const measured=lanes.update(result,t,W/H,guided)
-              const at=capture30!==used30?capture30:undefined
+              const measured=guided?lanes.update(result,t,W/H,guided):null
+              const at=shot31||{arrival:performance.now()/1000,unsynced:true}
               used30=capture30
               const {out:[left,right],uncertain}=guided?measured:window.pair30.frame(api,ctx,result,measured,t,at)
               if(run!==id)return
               if(pair){
-               if(left)draw(left.landmarks,W,H,independent?'#ffbe4f':'#3de2c9')
-               if(right)draw(right.landmarks,W,H,'#ffbe4f')
+               if(left&&left.source31!=='side')draw(left.landmarks,W,H,independent?'#ffbe4f':'#3de2c9')
+               if(right&&right.source31!=='side')draw(right.landmarks,W,H,'#ffbe4f')
                onPair(left,right,t)
                if(run!==id)return
                if(uncertain)status(guided?'Only one person should be in view.':'Check the camera picture and confirm both people.','uncertain')
@@ -628,8 +635,8 @@ function createTracker({canvas,onPose=()=>{},onStatus=()=>{},onPresence=()=>{},o
            return
          }
          if(run!==id)return
-         if(p)draw(p,W,H,paired||isolated?'#3de2c9':null)
-         if(coach)draw(coach.landmarks,W,H,'#ffbe4f')
+         if(p&&coach?.source31!=='side')draw(p,W,H,paired||isolated?'#3de2c9':null)
+         if(coach&&coach.source31!=='side')draw(coach.landmarks,W,H,'#ffbe4f')
          if(canvas.id==='preview')window.fitnessFusion?.overlay?.(ctx,p,fused?.fusion)
          onPresence({...report,world:w})
          if(run!==id)return
@@ -799,8 +806,10 @@ function createTracker({canvas,onPose=()=>{},onStatus=()=>{},onPresence=()=>{},o
         if(run===id)raf=setTimeout(loop,Math.max(12,interval-(performance.now()-stamp)))
         return
        }
-       if(v.readyState>=2&&v.videoWidth&&!v.paused&&v.currentTime!==sourceTime&&now-stamp>=interval-2){
-         waiting=false;sourceTime=v.currentTime
+       const pairImage31=(pair||workoutPair())&&capture30
+       const media31=pairImage31?capture30.media:v.currentTime
+       if(v.readyState>=2&&v.videoWidth&&!v.paused&&media31!==sourceTime&&now-stamp>=interval-2){
+         waiting=false;sourceTime=media31
          if(firstFrame===undefined)firstFrame=now
          detect(file?sourceTime:(now-firstFrame)/1000)
        }else if((pair||canvas.id==='preview')&&now-(firstFrame===undefined?opened:stamp)>1000){

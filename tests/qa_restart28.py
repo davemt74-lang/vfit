@@ -22,7 +22,7 @@ def main(site):
         auth(p,True)
         studio(p)
         f=p.locator('#room iframe').element_handle().content_frame()
-        assert f.evaluate("fitnessBuild===300")
+        assert f.evaluate("fitnessBuild===310")
         assert f.evaluate('''()=>{
             const steps=['Arm sweep','Side reach'].map(move=>({station:'free',move,kind:'move',seconds:30}))
             const plan={total:30,rules:steps,sequence:steps}

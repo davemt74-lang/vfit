@@ -55,7 +55,7 @@
  }
  function close(a,leaving=true){
   if(!still(a))return
-  current=null;clearInterval(a.timer)
+  current=null;clearInterval(a.timer);clearInterval(a.opticalWatch)
   clearVideo(a)
   a.stopSending?.()
   if(a.channel?.readyState==='open')try{a.channel.send('bye')}catch{}
@@ -117,7 +117,7 @@
    if(!still(a))return
    progress(a,'preview')
    controls('join','flip','stop')
-   state(2,'Check your view','Fit your whole body in the frame. Tap '+$('join').textContent+' to connect to the desktop you trust.','Preview only')
+   state(2,'Check your view',a.side?'Place this phone off to the side. Keep both people’s hands and feet in view. Tap Share video only when both agree.':'Fit your whole body in the frame. Tap '+$('join').textContent+' to connect to the desktop you trust.','Preview only')
   }catch(e){
    if(!still(a))return
    clearVideo(a)
@@ -131,6 +131,22 @@
   a.linked=true;clearInterval(a.timer);$('remaining').hidden=true;$('code').textContent=''
   controls('stop')
   navigator.wakeLock?.request('screen').then(l=>{if(still(a))a.lock=l;else l.release()}).catch(()=>{})
+ }
+ function watchOptics(a,c){
+  // Screen rotations can reverse an image even if its aspect ratio stays
+  // constant. Any changed framing invalidates the desktop floor calibration.
+  const track=a.stream.getVideoTracks()[0]
+  function view(){
+   const cfg=track.getSettings?.()||{}
+   return JSON.stringify([cfg.deviceId,cfg.facingMode,cfg.zoom,cfg.pan,cfg.tilt,cfg.resizeMode,
+    cfg.width,cfg.height,video.videoWidth,video.videoHeight,screen.orientation?.angle??window.orientation])
+  }
+  const initial=view()
+  a.opticalWatch=setInterval(()=>{
+   if(!still(a)||track.readyState!=='live'||view()===initial)return
+   try{c.send('lens31')}catch{}
+   finish(a,'Camera angle changed','Set your phone in position, scan a fresh code and recheck the floor.')
+  },300)
  }
  async function join(a,answer){
   const data=await api(a,'phone-join',{invite:a.invite,answer})
@@ -181,7 +197,8 @@
     const open=()=>{
      if(!still(a)||a.linked)return
      connected(a)
-     state(0,'Connected','Tracking runs on your desktop. Keep this screen open.','Video live')
+     watchOptics(a,c)
+     state(0,a.side?'Side camera connected':'Connected','Keep the phone still and this screen open. Tracking runs on your desktop.','Video live')
      $('signal').textContent='Ready on desktop';$('signal').hidden=false
     }
     c.onopen=open;c.onclose=lost
@@ -189,6 +206,10 @@
     c.onmessage=({data})=>{
      if(!still(a))return
      if(data==='bye'){finish(a);return}
+     if(typeof data==='string'&&/^time31 [0-9]{1,10}$/.test(data)){
+      if(c.readyState==='open')try{c.send(data)}catch{}
+      return
+     }
      if(typeof data==='string'&&data.length<=96)$('signal').textContent=data
     }
    }
@@ -208,9 +229,9 @@
   if(!/^[a-f0-9]{24}$/.test(id)||!/^[a-f0-9]{48}$/.test(invite)||(motion?!/^[a-f0-9]{64}$/.test(secret):key.length!==2)){
    controls();state(0,'Camera link missing',again);return
   }
-  const a=current={id,key,invite,motion,step:0,front:false}
+  const a=current={id,key,invite,motion,step:0,front:false,side:!motion&&new URLSearchParams(location.search).get('angle')==='side'}
   $('join').textContent=motion?'Share motion':'Share video'
-  $('privacy').textContent=motion?'Only encrypted joint positions go through your Fitness server. Camera video stays on this phone.':'Video only. Recording is controlled on your desktop. Keep this screen open while sharing.'
+  $('privacy').textContent=motion?'Only encrypted joint positions go through your Fitness server. Camera video stays on this phone.':a.side?'Partner workout · Side view. This phone sends live video directly to the desktop. No microphone. Disconnect to stop.':'Video only. Recording is controlled on your desktop. Keep this screen open while sharing.'
   controls('preview');$('preview').disabled=true
   state(1,'Checking your link','Keep the desktop studio open.')
   try{
@@ -226,7 +247,7 @@
     progress(a,'error')
     return finish(a,'Camera unavailable','Open the camera link directly in Safari or Chrome and allow camera access.',true)
    }
-   state(1,motion?'Track on this phone':'Use this camera','Tap Preview camera, then allow access. You choose when to share '+(motion?'motion.':'video.'))
+   state(1,motion?'Track on this phone':a.side?'Use as side camera':'Use this camera','Tap Preview camera, then allow access. You choose when to share '+(motion?'motion.':'video.'))
    $('preview').disabled=false
    countdown(a,data.remaining)
   }catch(e){failure(a,e)}
@@ -234,7 +255,7 @@
  function scan(){
   // The invitation and optional motion key never enter a query or local storage.
   const key=location.hash.slice(1).split('.')
-  history.replaceState(null,'',location.pathname+(location.search==='?v=240'?location.search:''))
+  history.replaceState(null,'',location.pathname+(/^\?v=(?:240|310)(?:&angle=side)?$/.test(location.search)?location.search:''))
   if(current?.joining||current?.shared)return
   if(current)close(current,current.id!==key[0])
   load(key)

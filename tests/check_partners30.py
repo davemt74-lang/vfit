@@ -146,6 +146,18 @@ def run_pair(db, port):
             assert db.execute('SELECT proposal FROM fit_partners30 WHERE ticket=?', (link['id'],)).fetchone() == (None,)
     print('PASS decline before or after finish, delayed approval blocked after withdrawal, no credit for visible-only time')
 
+    link=pair()
+    assert call(a,'finish',**link,seconds=0,reps=2)['state']=='pending'
+    count_only=dict(approval,id=link['id'],reps=2,activity='none')
+    call(b,'approve',422,**dict(count_only,activity='light'))
+    call(b,'approve',422,**dict(count_only,reps=0))
+    assert call(b,'approve',**count_only)['state']=='saved'
+    assert call(b,'approve',**count_only)['state']=='saved'
+    count_row,=[row for row in journal(b)['rows'] if row['total']==0]
+    assert count_row['reps30']==2 and 'energy' not in count_row
+    assert not call(b,'inbox')['items']
+    print('PASS explicit count-only approval adds no fictional time or energy')
+
     if db is not None:
         db.execute("INSERT INTO fit_member_roles(user_id,member_role) VALUES(?,'coach')", (a.uid,))
         db.commit()

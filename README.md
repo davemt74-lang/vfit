@@ -1,13 +1,26 @@
-# VP3 Fitness · R30
+# VP3 Fitness · R31
 
 VP3 Fitness uses a camera or an invited phone to animate a 3D character, follow workouts and review movement. Training, Workout and Coach require a signed-in Fitness member. The dashboard shows recent workouts over 7 or 30 days. Muscle activity, effort and calorie values are estimates.
 
-## Working out together in R30
+## One or two cameras in R31
+
+Start with one fixed camera. Put both people fully in view, feet included. Choose **Workout → Add coach → Live · Shared camera**. Confirm A and B in the unmirrored preview after both people agree. Ambiguous identity, prolonged loss or an extra person pauses scoring. Check the labels before reassigning. Confirmation identifies roles for this session only.
+
+* For two phones on the same Wi-Fi, select **Phone camera** as the primary camera. Scan the first QR code and use direct video. Start the shared preview in Motion Lab or start the partner workout. Open **Room and cameras → Add phone camera**. On the second physical phone scan the new code and confirm that connection separately. A webcam or HDMI camera can be primary instead. Keep both phones open and fixed. Use different viewpoints with overlapping floor coverage. One phone running two browsers is still one camera.
+* Clear the view, enter the measured floor width and depth, and mark the same rectangle and center in both images in the same physical order. Verify a separate floor point in each view. If capture timing is unavailable, **Check timing with light** can establish a short body-only match. Switch a shared lamp on and off twice slowly. Keep watching the view status. Preview alone contributes no joint measurements. If the angle disconnects, continue with the main view when identity is clear.
+* For hand distance, check a marked vertical reference in both views under **Check height and save room**. Reliable capture times, suitable geometry and two independently matched views are required. The optional hand model runs locally. Check the floor again after a camera moves, changes lens or reconnects. The saved room layout holds dimensions and fixed equipment, never a reusable camera calibration.
+* Before working out, select **Motion Lab** for a five-minute guided test. Both people approve camera use. Temporary skeleton replay is optional. Stop and review, including missed events. Saving or downloading needs both approvals. Closing clears the trial. The test creates no workout. A saved summary remains on this device until removed.
+* During a workout use **Review movement events** to correct reps. Optional suggestions use only the signed-in owner's individually accepted examples saved with **Learn this rep**. Inspect or remove them individually, undo the last example, or delete all. A guest or member B cannot train the owner's model. To save examples for the other member, start their own workout with them signed in as A. Neither paired learning nor Lab results are sent to the Specialist.
+* Confirm equipment and weight separately. A distinctive color marker can suggest a transfer for review. Check for a unique marker on the object. A gesture, nearby helper or apparent handoff cannot establish contact, force, support or a safe lift. Review suggestions before stopping.
+
+R31 introduces no database migration. Deploy the matching Cloud first, then Fitness, retaining private data and configuration. Hardware evaluation is pending. Use consenting pairs, separate tuning and evaluation sessions, and report misses and unknowns for each device configuration. Never infer physical accuracy from the automated tests.
+
+## Partner journals and permissions
 
 1. Open Workout, Add coach and Live · Shared camera. In Coach, select Shared camera. With everyone’s permission start the camera. A is the workout owner. B starts as a guest. Pick a drill, check the unmirrored picture and confirm sides. An extra person, overlap or camera gap pauses attribution. Verify who returned before confirming again. This workflow relies on people confirming their roles.
 2. For a second personal journal use Invite member B. B signs in on another device and opens Join workout. Compare the one-time challenge on both screens before confirming. B reviews and can correct or decline their own result after the workout. Only activity after joining counts toward that proposal. Group matches and visible time add no credit. Stop sharing before replacing a participant.
 3. Optional room placement uses five floor marks in an empty room. Measure a rectangle and its center. Use the same physical order from each fixed camera. Moving a camera requires new marks. In Coach choose room placement or comparison lanes. A hidden foot, uncalibrated lens or uncertain view can remove the location. Never use room estimates to judge clearance.
-4. For hand proximity use two distinct local cameras with capture timestamps. Without fresh frames, usable camera geometry and an unambiguous match, distance is unknown. Only a second matched view may supply a missing joint angle. Phone motion, remote coaching and comparison lanes cannot establish proximity.
+4. For hand proximity use two distinct camera feeds with capture timestamps. Without fresh frames, usable camera geometry and an unambiguous match, distance is unknown. Only a second matched view may supply a missing joint angle. Phone motion, remote coaching and comparison lanes cannot establish proximity.
 5. Review temporary events during the session. Squats and curls count a full bend and return. Dance measures knee cycles, boxing measures extensions and returns. Suggestions such as a high five require approach, sustained proximity and separation. They do not establish physical contact or intention. Individually label equipment, transfers and known loads manually. They never supply automatic weight credit.
 6. Shared video recording stays off. In Coach both people can agree to keep up to five minutes of pose replay in the current tab. Clear or leave Coach to remove it. Exports require fresh confirmation. Files already downloaded stay outside Fitness. Pausing keeps partner totals in this tab and requires rechecking a joined member. Reload retains only the owner’s checkpoint. Review and finish before closing the tab.
 7. Deploy matching Cloud first, then Fitness. Preserve private directories, configuration and database keys. R30 adds the partner table on demand. Specialist reports require the individual member’s grant. Corrections and withdrawal need R30 Cloud. Existing R29 meal and nutrition workflows remain separate.
@@ -78,10 +91,10 @@ Members see their own coached workouts and session summaries in **My appointment
 Use Python 3.10 or newer in the repository root.
 
 ```sh
-python3 scripts/build.py --verify-r30
+python3 scripts/build.py --verify-r31
 ```
 
-The script writes the 106 deployment files to `dist/site/` and one installer to `dist/VP3-Fitness-R30-Full-Install.zip`. Verification compares every file against the tested release in `tests/r30.sha256`. ZIP compression may differ between systems. Run the build without the verification flag to inspect a modified version. Retain the older manifests as references when preparing a new release.
+The script writes the 111 deployment files to `dist/site/` and one installer to `dist/VP3-Fitness-R31-Full-Install.zip`. Verification compares every file against the tested release in `tests/r31.sha256`. ZIP compression may differ between systems. Run the build without the verification flag to inspect a modified version. Retain the older manifests as references when preparing a new release.
 
 ## Test locally
 
@@ -124,3 +137,13 @@ The approved workout guide and three rendered avatar demos are the only tracked 
 ## Review workflow
 
 Review feature branches against `main`. Continuous integration tests the extracted Fitness build against the Cloud release pinned in the workflow, then checks the ZIP and its extracted contents with Microsoft Defender on a disposable Windows runner. The release job verifies every file against the manifest. Hosting and member data are outside this workflow.
+
+### Scoring a consented device trial
+
+Run `python3 tests/score31.py Partner-test-R31.json observer.json` locally for each camera configuration. Keep files off GitHub. Have an independent observer annotate every event, including misses, using the end time in seconds, actor, drill, event kind and side if applicable. Add every interval from zero through the full trial duration with visible and correctly assigned roles. For a visible pause use an empty string for correct roles. Record recovery times including null for failures. This abbreviated observer example covers two seconds.
+
+```json
+{"partition":"evaluation","intervals":[[0,1,"AB","AB"],[1,2,"AB",""]],"events":[{"end":0.9,"person":"A","kind":"Rep","drill":"Squat"}],"recovery":[null],"crossings":1,"identityErrors":0,"ambiguous":0}
+```
+
+The scorer uses a half-second matching window and counts each detection once, including rejected detections. Count near misses as negatives. Keep ambiguous cases separate and report them. Compare coverage, failures, identity errors and class counts alongside scores. Never certify accuracy with an incomplete trial, dropped events, missing labels or one pair alone.

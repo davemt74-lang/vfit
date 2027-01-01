@@ -15,3 +15,17 @@
 #partners30 .line30{padding:5px 0;border-top:1px solid #374231}
 #partners30 .line30 span{flex:1 1 155px}
 #partners30 p{margin:6px 0;color:#c7d6bf}
+#motionLab31{box-sizing:border-box;width:min(95vw,920px);max-height:92dvh;background:#111816;border:1px solid #536352;border-radius:16px;color:#f5faf4;padding:clamp(12px,2vw,24px);font:15px/1.5 system-ui;overflow:auto}
+#motionLab31::backdrop{background:#03090bcc}
+#motionLab31 [hidden]{display:none!important}
+#motionLab31 :is(h2,p){margin:6px 0 12px}
+#motionLab31 label,#motionLab31 output,#motionLab31 strong{display:block;margin:8px 0}
+#motionLab31 :is(button,select){color:inherit;font-size:14px;border:1px solid #526354;padding:9px 13px;background:#203027;border-radius:10px;max-width:100%}
+#motionLab31 :is(#previewLab31,#startLab31),#partners30 #lab31{background:#bdf478;color:#112212;font-weight:650}
+#motionLab31 button:disabled{opacity:.48}
+#motionLab31 :is(progress,input[type=range]){width:100%;accent-color:#bcf786}
+#motionLab31 .row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#labFeed31,#skeleton31,#auxView31{display:block;border-radius:12px;width:auto;max-width:100%;max-height:36dvh;margin:10px auto}
+#motionLab31 #labState31,#motionLab31 #cue31,#partners30 #ready31{color:#cdf5a1}
+#partners30 #clock31,#partners30 #equipment31,#partners30 #handStatus31{color:#ffd9a3}
+#partners30 summary{cursor:pointer}
