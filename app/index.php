@@ -23,11 +23,15 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'HEAD') exit;
 <title>VP3 Fitness · See how you move</title>
 <meta name="description" content="Explore 3D workout tracking with your phone or webcam. Preview VP3 exercises and sample routines, then sign in to track your workouts.">
 <link rel="preload" as="image" href="vp3-splash-r12.png">
-<link rel="stylesheet" href="dashboard.css?v=250">
-<link rel="stylesheet" href="ai-panel.css?v=250">
-<link rel="stylesheet" href="body15.css?v=250">
-<link rel="stylesheet" href="capture15.css?v=250">
-<link rel="stylesheet" href="home/landing.css?v=250">
+<link rel="stylesheet" href="dashboard.css?v=270">
+<link rel="stylesheet" href="ai-panel.css?v=270">
+<link rel="stylesheet" href="body15.css?v=270">
+<link rel="stylesheet" href="capture15.css?v=270">
+<link rel="stylesheet" href="home/landing.css?v=270">
+<link rel="stylesheet" href="store.css?v=270">
+<link rel="stylesheet" href="business.css?v=270">
+<link rel="stylesheet" href="calendar.css?v=270">
+<link rel="stylesheet" href="booking.css?v=270">
 </head>
 <body>
 <section id="loader" role="status" aria-live="polite">
@@ -62,7 +66,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'HEAD') exit;
  <div class="wrap bar">
   <a class="home-wordmark" href="#home" data-route="home" aria-label="VP3 Fitness home"><span>VP3</span> FITNESS</a>
   <nav id="navigation" aria-label="Explore Fitness">
-   <a href="#equipment" data-route="equipment">Equipment</a><a href="#how" data-route="how">How it works</a><a href="#routines" data-route="routines">Routines</a><a href="#membership" data-route="membership">Membership</a><a class="mobile-create" href="#register" data-route="register">Create account</a>
+   <a href="#equipment" data-route="equipment">Equipment</a><a href="#how" data-route="how">How it works</a><a href="#routines" data-route="routines">Routines</a><a href="#shop" data-route="shop" class="shop-link">Shop</a><a href="#appointment" data-route="appointment">Appointments</a><a class="mobile-create" href="#register" data-route="register">Create account</a>
   </nav>
   <div class="actions">
    <a class="signin" href="#login" data-route="login">Sign in</a>
@@ -94,6 +98,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'HEAD') exit;
     <p class="intro">Switch between equipment and standing exercises. Slow down the replay to see how the 3D model moves.</p>
     <div class="options" id="stations" role="group" aria-label="Select equipment"></div>
     <div class="station-info" aria-live="polite"></div>
+    <a href="#shop" data-route="shop" class="under shop-link">Shop equipment →</a>
    </div>
    <div id="player"></div>
   </div>
@@ -132,9 +137,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'HEAD') exit;
   </div>
  </section>
 </main>
-<footer><div class="wrap"><a class="home-wordmark" href="#home" data-route="home" aria-label="VP3 Fitness home"><span>VP3</span> FITNESS</a><a href="#home" data-route="home" class="under">Back to top</a></div></footer>
+<footer><div class="wrap"><a class="home-wordmark" href="#home" data-route="home" aria-label="VP3 Fitness home"><span>VP3</span> FITNESS</a><div class="footlinks26"><a href="#shop" data-route="shop">Shop</a><a href="#appointment" data-route="appointment">Appointments</a><a href="#contact" data-route="contact">Contact</a><a href="#membership" data-route="membership">Membership</a></div></div></footer>
 <dialog aria-labelledby="dialogTitle"><div class="box"></div><button class="close" aria-label="Close"><svg><use href="#i-close"/></svg></button></dialog>
 </div>
+<div id="fitnessStore" hidden></div>
 <div id="shell" hidden>
  <header class="mast">
   <div class="mastInner">
@@ -143,17 +149,21 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'HEAD') exit;
   </div>
  </header>
  <main id="view"></main>
- <footer><span class="mono">VP3 Fitness &nbsp; / &nbsp; R25</span><button data-route="account" id="syncSummary">Device storage</button></footer>
+ <footer><span class="mono">VP3 Fitness &nbsp; / &nbsp; R27</span><button data-route="account" id="syncSummary">Device storage</button></footer>
 </div>
 <div id="room" hidden></div>
 <div id="notice" hidden role="status"></div>
 <noscript>VP3 Fitness needs JavaScript to run the studio.</noscript>
-<script src="fitness-account.js?v=250"></script>
-<script src="ai-panel.js?v=250"></script>
-<script src="capture15.js?v=250"></script>
-<script src="progress15.js?v=250"></script>
-<script src="body15.js?v=250"></script>
-<script src="home/landing.js?v=250"></script>
-<script src="dashboard.js?v=250"></script>
+<script src="fitness-account.js?v=270"></script>
+<script src="ai-panel.js?v=270"></script>
+<script src="capture15.js?v=270"></script>
+<script src="progress15.js?v=270"></script>
+<script src="body15.js?v=270"></script>
+<script src="home/landing.js?v=270"></script>
+<script src="store.js?v=270"></script>
+<script src="business.js?v=270"></script>
+<script src="booking.js?v=270"></script>
+<script src="calendar.js?v=270"></script>
+<script src="dashboard.js?v=270"></script>
 </body>
 </html>

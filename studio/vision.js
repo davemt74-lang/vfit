@@ -225,15 +225,17 @@ For files under tasks/cc/text/language_detector/custom_ops/utils/utf/
 
 */
 (()=>{
-function binary(code){const raw=atob(code),out=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)out[i]=raw.charCodeAt(i);return out}
+const assetRoot=new URL('vision/',document.currentScript.src)
 async function makeDetector(mode='VIDEO',numPoses=1){
- const blob=(data,mime='text/javascript')=>URL.createObjectURL(new Blob([binary(data)],{type:mime}))
- const bundle=blob('@@vision_bundle.mjs@@'),wasmLoaderPath=blob('@@vision_wasm_internal.js@@'),wasmBinaryPath=blob('@@vision_wasm_internal.wasm@@','application/wasm')
- try{
- const {PoseLandmarker}=await import(bundle)
- const detector=await PoseLandmarker.createFromOptions({wasmLoaderPath,wasmBinaryPath},{baseOptions:{modelAssetBuffer:binary('@@pose_landmarker_lite.task@@'),delegate:'CPU'},runningMode:mode,numPoses,minPoseDetectionConfidence:.5,minPosePresenceConfidence:.5,minTrackingConfidence:.55})
- return detector
- }finally{for(const x of [bundle,wasmLoaderPath,wasmBinaryPath])URL.revokeObjectURL(x)}
+ const url=name=>new URL(name,assetRoot).href
+ const {PoseLandmarker}=await import(url('vision_bundle.js'))
+ return PoseLandmarker.createFromOptions({
+  wasmLoaderPath:url('vision_wasm_internal.js'),
+  wasmBinaryPath:url('vision_wasm_internal.wasm')
+ },{
+  baseOptions:{modelAssetPath:url('pose_landmarker_lite.task'),delegate:'CPU'},
+  runningMode:mode,numPoses,minPoseDetectionConfidence:.5,minPosePresenceConfidence:.5,minTrackingConfidence:.55
+ })
 }
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
 // Infer a likely setup from one person's posture. No biometric identification

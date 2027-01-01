@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>VP3 Fitness R25 · Movement studio</title>
+<title>VP3 Fitness R27 · Movement studio</title>
 <meta name=referrer content=no-referrer><meta name=theme-color content="#090a09">
 <link rel=preload as=image href="vp3-splash-r12.png">
 <style>
@@ -2028,6 +2028,7 @@ body.tracking #trackingPanel #cameraFeed #preview{display:block;max-height:min(3
 </div>
 <script>
 const hostedStudio=(()=>{try{return parent!==window&&parent.location.origin===location.origin&&!!parent.fitnessHost&&!!parent.fitnessAccount?.user}catch{return false}})()
+const canUseStudio=mode=>hostedStudio&&parent.fitnessAccount.user?.allowedModes?.includes(mode)
 if(hostedStudio){
  window.fitnessAccount=parent.fitnessAccount
  window.fitnessBodyLink=parent.fitnessBody.link()
@@ -2090,7 +2091,7 @@ const intro=(()=>{
 @media(max-width:650px){#kit{gap:6px}#kit .row{margin:0}#kit small{font-size:10px}#kit button,#kit select{font-size:12px;padding:9px 7px}#kit label{margin-left:auto}#kit .row{width:100%;justify-content:space-between}}
 </style>
 <div id=kit hidden aria-label="Studio menu">
-<div class=between><small>Studio &nbsp; / &nbsp; R25</small><button id=kitClose aria-label="Close menu">×</button></div>
+<div class=between><small>Studio &nbsp; / &nbsp; R27</small><button id=kitClose aria-label="Close menu">×</button></div>
 <button id=toDashboard>← &nbsp; Dashboard</button><button id=toAccount>My account</button>
 <div id=kitEquipment><label for=equipment>Preview model</label>
 <select id=equipment aria-label="Preview model"><option>Frame + ball</option><option>Incline chair</option></select></div>
@@ -11754,6 +11755,10 @@ const pairCoach=(()=>{
    if(external())coachConnection.stop()
    running=false;resetTiming();window.mainCamera173?.finished(key)
    if(!session)return
+   if(key==='stopped'&&!sourceFile&&!guided()&&session.measured&&!session.sent27){
+    session.sent27=true
+    try{parent.fitnessHost?.coachInterval?.(window,session.measured)}catch{}
+   }
    state('done',key==='error'?'Stopped':'Session complete')
    if(key!=='error')status.textContent=(sourceFile?(text==='Video complete'?'Video complete. ':'Video stopped. '):'Camera off. ')+
     (session.measured?'Compared '+stamp(session.measured)+' of visible joint motion.':'No comparable interval. Check framing and try again.')
@@ -12505,6 +12510,7 @@ const workoutPace=(()=>{
 const workoutCoach=(()=>{
  const button=$('wdAddCoach'),bar=$('wdCoachBar'),panel=$('wdCoachPanel'),tools=$('stage').querySelector('.tools')
  const type=$('wdCoachMode'),example=$('wdExample'),playButton=$('wdPlayGuide')
+ if(!canUseStudio('coach'))type.querySelector('option[value=remote]')?.remove()
  const real=()=>type.value!=='auto'
  const external=()=>coachConnection.external(type.value)
  let independent=false
@@ -18323,7 +18329,10 @@ const studio=(()=>{
  const labelOptions=[...$('stationMode').options]
  const logPref=new Map()
  function select(name,first=false){
-  if(!modes.includes(name))name='training'
+  if(!modes.includes(name)||!canUseStudio(name)){
+   if(!first||!canUseStudio('workout'))return
+   name='workout'
+  }
   const notice=$('spaceInfo')
   notice.hidden=true
   if(!first&&name===workspaceMode)return
@@ -20494,6 +20503,11 @@ const routine23=(()=>{
   return ''
  }
  async function open(action){
+  if(!canUseStudio(workspaceMode))return
+  if(['teach','sync17'].includes(action)&&workspaceMode!=='training')return
+  if(action==='calibrate'){window.fitnessCalibration.open();return}
+  if(action==='changes'){window.bodyChanges.open();return}
+  if(action==='twin'){$('openTwin').click();return}
   if(action==='camera'||action==='phone'&&workspaceMode==='workout'){
    tab(1)
    if(!window.mainCamera173.locked){
@@ -20507,8 +20521,6 @@ const routine23=(()=>{
   if(action==='sync17'){await window.trainingSync17?.open();return}
   if(action==='motion'){window.motionReview.open();return}
   if(workspaceMode==='training'){
-   if(action==='calibrate'){window.fitnessCalibration.open();return}
-   if(action==='changes'){window.bodyChanges.open();return}
    if(action==='routine')await $('routineBtn').onclick()
    if(action==='diagnostics'){await $('routineBtn').onclick();$('rtNav').children[2].click();$('diagnosticsOpen')?.click()}
    if(action==='library'||action==='data'){
@@ -20516,7 +20528,7 @@ const routine23=(()=>{
     $('rtNav').children[action==='data'?2:1].click()
    }
    if(action==='cloud')await window.fitnessCloud?.open()
-   const controls={twin:'openTwin',cameras:'openTraining',mapping:'roomOpen',create:'create',track:'goTrack'}
+   const controls={cameras:'openTraining',mapping:'roomOpen',create:'create',track:'goTrack'}
    if(controls[action])$(controls[action]).click()
   }
   if(workspaceMode==='workout'){
@@ -24828,7 +24840,7 @@ window.workoutRecordings=(()=>{
  const phone=window.fitnessPhone17, PHONE=phone.id, MOTION='vp3-phone-pose-17', WINDOW='vp3-hdmi-window'
  const devices=navigator.mediaDevices, panel=document.createElement('section')
  panel.id='mainSources'
- panel.innerHTML=`<div class=mainHeading><label for=primaryCamera>Main camera<span class=buildTag aria-hidden=true>R25</span></label><button id=mainToggle type=button>Preview</button><span id=mainOn hidden>Live</span></div>
+ panel.innerHTML=`<div class=mainHeading><label for=primaryCamera>Main camera<span class=buildTag aria-hidden=true>R27</span></label><button id=mainToggle type=button>Preview</button><span id=mainOn hidden>Live</span></div>
   <div id=mainSelect></div>
   <p id=mainScan role=status hidden></p>
   <p id=mainHint role=status hidden></p>
@@ -25279,7 +25291,13 @@ window.workoutRecordings=(()=>{
   get locked(){return lockedSession()},allowLink:()=>canSwitch()&&!pending, refresh:()=>rescan(),get id(){return chosen}}
  render();discover()
 })()
-window.fitnessBuild=250
+if(!canUseStudio('training')){
+  for(const id of ['p17Teach','teachMeBtn','routineBtn','testGuide','p17Multi']){
+   const item=document.getElementById(id)
+   if(item){item.disabled=true;item.style.setProperty('display','none','important')}
+  }
+}
+window.fitnessBuild=270
 intro.finish()
 
 </script></body></html>

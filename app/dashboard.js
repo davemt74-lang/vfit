@@ -2,7 +2,13 @@
 ;(()=>{
  if(location.hash.startsWith('#setup/'))history.replaceState({},'',location.pathname)
  const personal=window.fitnessBody,account=window.fitnessAccount,$=id=>document.getElementById(id)
- const guestPage=window.fitnessLanding
+ const guestPage=window.fitnessLanding,store=window.fitnessStore
+ const shopRoutes={shop:'Equipment shop',appointment:'Book a coach',consultation:'Admin consultation',contact:'Contact Fitness',requests:'My requests'}
+ const calendarRoutes={appointments:'My appointments',schedule:'Coach calendar',clients:'Clients',availability:'Availability','admin-calendar':'All appointments'}
+ const coachLinks=()=>'<nav class="coachLinks27" aria-label="Coaching"><button data-route="schedule">Coach calendar</button><button data-route="clients">My clients</button><button data-route="availability">Availability</button></nav>'
+ const roles={customer:'Customer',coach:'Coach',trainer:'System trainer',admin:'Admin'}
+ const allowed=mode=>!!account.user?.allowedModes?.includes(mode)
+ const studioList=()=>Object.entries(modes).filter(([key])=>allowed(key))
  const view=$('view'),shell=$('shell'),room=$('room'),loader=$('loader')
  const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
  const paths={
@@ -65,7 +71,7 @@
  const date=t=>new Date(t).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})
  const sum=(list,key)=>list.reduce((s,x)=>s+(+x[key]||0),0)
  const count=(v,label)=>v+' '+label+(v===1?'':'s')
- const selectMode=selected=>`<label>Preferred mode<select name="mode">${Object.entries(modes).map(([key,m])=>`<option value="${key}" ${selected===key?'selected':''}>${m.title}</option>`).join('')}</select></label>`
+ const selectMode=selected=>studioList().length<2?'':`<label>Preferred mode<select name="mode">${studioList().map(([key,m])=>`<option value="${key}" ${selected===key?'selected':''}>${m.title}</option>`).join('')}</select></label>`
  let toastTimer,busy=false,studiowin=null,frame=null,loading=null,route='',revision=0,booted=false
  function toast(msg){
   clearTimeout(toastTimer)
@@ -86,7 +92,7 @@
   },{once:true})
   const block={mode,opened,ready:false,progress:0}
   loading=block
-  shell.inert=room.inert=$('publicHome').inert=true;loader.hidden=false;loader.classList.remove('finished')
+  shell.inert=room.inert=$('fitnessStore').inert=$('publicHome').inert=true;loader.hidden=false;loader.classList.remove('finished')
   loader.dataset.mode=mode||'';loader.style.setProperty('--done','0%')
   $('mainArt').hidden=$('poster').hidden=!!mode
   $('loadingMode').hidden=!mode;$('loadCancel').hidden=true
@@ -108,7 +114,7 @@
     loader.classList.add('finished')
     setTimeout(()=>{
      if(loading!==block)return
-     loader.hidden=true;loading=null;shell.inert=room.inert=$('publicHome').inert=false
+     loader.hidden=true;loading=null;shell.inert=room.inert=$('fitnessStore').inert=$('publicHome').inert=false
      if(mode)frame?.contentWindow?.focus()
     },220)
    }else requestAnimationFrame(tick)
@@ -121,6 +127,7 @@
   $('shell').classList.toggle('public24',!u)
   $('shell').querySelector('.mast .logo').setAttribute('aria-label',u?'VP3 Fitness dashboard':'VP3 Fitness home')
   $('mastRight').innerHTML=u?`
+    <button data-route="shop" aria-label="Equipment shop" class="quiet shop26"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 7h16l1 14H3zM8 10V6a4 4 0 1 1 8 0v4"/></svg><span>Shop</span></button>
     <button data-route="ai" aria-label="AI review" class="quiet">${icon('ai')}<span>AI review</span></button>
     ${u.admin?`<button data-route="admin" aria-label="Admin" class="quiet">${icon('grid')}<span>Admin</span></button>`:''}
     <button class="userPill" data-route="account" aria-label="My account"><b>${esc(u.name[0].toUpperCase())}</b><span>${esc(u.name.split(' ')[0])}</span></button>`
@@ -256,16 +263,24 @@
     <h1>Welcome, ${esc(u.name.trim().split(/\s+/)[0])}</h1></div>
     <button class="primary" data-launch="workout:">${icon('workout')} Open workout</button></div>
     ${recentWorkout24()}
-    <div class="sections modes24" aria-label="Studios">${Object.entries(modes).map(([key,m])=>`<button data-mode="${key}" class="choice" data-route="${key}">
+    <div id="calendarNotice27" hidden></div>
+    <div class="sections modes24 studios26" data-count="${studioList().length}" aria-label="Studios">${studioList().map(([key,m])=>`<button data-mode="${key}" class="choice" data-route="${key}">
      <span class="photo"><i></i></span>
      <span class="choiceTop"><span class="emblem">${icon(key)}</span>${u.mode===key?'<span class="mono">Preferred</span>':''}</span>
      <span class="choiceBody"><span class="modeTitle">${m.title}<span class="arrow">${icon('up')}</span></span><span class="copy">${({training:'Teach moves and fine-tune tracking.',workout:'Choose a routine or train freely.',coach:'Practice with a partner or guide.'})[key]}</span></span>
     </button>`).join('')}</div>
+    ${allowed("coach")?coachLinks():""}
     ${personal.shortcuts()}
-    <div class="lower resources24">${libraryBox()}
+    <div class="services26">
+    <button data-route="shop">${icon('grid')} Equipment shop</button>
+    <button data-route="appointment">${icon('time')} Book a coach</button>
+    <button data-route="appointments">${icon('time')} My appointments</button>
+    <button data-route="requests">${icon('book')} My requests</button>
+    <button data-route="contact">${icon('right')} Contact</button></div>
+    ${allowed('training')?`<div class="lower resources24">${libraryBox()}
     <section class="panel"><div class="spread"><h3>Cloud recordings</h3>${icon('cloud')}</div>
     <p>Back up your routines or restore recordings on this device.</p>
-    <button data-launch="training:cloud" class="inline">Open recordings ${icon('right')}</button></section></div>`
+    <button data-launch="training:cloud" class="inline">Open recordings ${icon('right')}</button></section></div>`:''}`
  }
  const task=(mode,[key,ico,name,copy])=>`<button class="task" data-launch="${mode}:${key}"><span class="taskIcon">${icon(ico)}</span><span><b>${name}</b><span>${copy}</span></span>${icon('right')}</button>`
  function landing(mode){
@@ -273,7 +288,7 @@
   const extra=mode==='training'?`<div class="lower">${libraryBox()}<section class="panel"><div class="spread"><h3>Cloud recordings</h3><button class="inline" ${user()?'data-launch="training:cloud"':'data-route="login"'}>${user()?'Open':'Sign in'} ${icon('right')}</button></div><p id="cloudInfo">${user()?'Checking saved recordings…':'Sign in to back up a routine and its optional video.'}</p></section></div>`:
    mode==='workout'?`<div class="lower">${activity()}<section class="panel"><div class="spread"><h3>AI review</h3>${icon('ai')}</div><p>Review your weekly activity and movement coverage.</p><button class="inline" data-route="ai">Review data ${icon('right')}</button></section></div>`:
    `<div class="strip">${icon('lock')}<div><b>Remote coach</b><p>The guest shares live joint motion. Their camera footage stays with them.</p></div></div>`
-  return `${crumb(m.title)}<section class="hero"><div class="heroPhoto photo"><i></i></div><div class="heroText"><div class="mono kicker">${icon(mode)} ${m.n} &nbsp; / &nbsp; ${m.tag}</div>
+  return `${crumb(m.title)}${mode==="coach"?coachLinks():""}<section class="hero"><div class="heroPhoto photo"><i></i></div><div class="heroText"><div class="mono kicker">${icon(mode)} ${m.n} &nbsp; / &nbsp; ${m.tag}</div>
    <h1>${m.title}</h1><p>${m.copy}</p><button class="primary big" data-launch="${mode}:">${m.action} ${icon('right')}</button></div></section>
    <h2 class="sectionH">${m.hero}</h2><div class="tasks ${mode}">${m.items.filter(t=>t[0]!=='changes'||user()).map(t=>task(mode,t)).join('')}</div>${extra}`
  }
@@ -291,7 +306,6 @@
     ${create?'<label>Display name<input name="name" autocomplete="name" maxlength="64" required></label>':''}
     <label>Email<input name="email" type="email" inputmode="email" autocapitalize="none" spellcheck="false" required maxlength="254" autocomplete="username" placeholder="you@example.com"></label>
     ${password('password',create?'Password · 12 characters minimum':'Password',create)}
-    ${create?selectMode('training'):''}
     ${buttons(kind,heading)}
    </form>
    ${s.vp3Ready?`<div class="divider">or</div><button class="outline vp3Login24" data-action="vp3-login"><strong>VP3</strong> Continue with VP3</button>`:''}`
@@ -378,7 +392,7 @@
   $('reportOptions').hidden=!allowed
   $('future23').hidden=automatic
   $('detailHint23').hidden=detail
-  $('detailHint23').textContent=res.canDetail===true?'For sets and muscle timing, allow detailed reports in Workouts & consent.':'Detailed reports require the updated VP3 companion.'
+  $('detailHint23').textContent=res.canDetail===true?'For sets and muscle timing, allow detailed reports in Workouts & consent.':'Enable detailed reports in VP3 Cloud under Reports & consent.'
   for(const id of ['detailOnce23','detailAuto23']){
    const box=$(id)
    if(!box)continue
@@ -537,28 +551,28 @@
   const u=user()
   return `${crumb('Account')}<div class="spread pageTitle"><h1>My account</h1><button class="outline" data-action="logout">Sign out</button></div>
    ${reportCard()}
-   <div class="columns"><div class="stack"><section class="panel"><h2>Profile</h2><p>${esc(u.email)}</p>
+   <div class="columns"><div class="stack"><section class="panel"><div class="spread"><h2>Profile</h2><span class="badge">${esc(roles[u.role])}</span></div><p>${esc(u.email)}</p>
     <form data-form="preference"><label>Display name<input name="name" value="${esc(u.name)}" maxlength=64 required></label>${selectMode(u.mode)}${buttons('preference','Save profile')}</form></section>
     <section class="panel"><h2>${u.hasPassword?'Change':'Set'} Fitness password</h2><form data-form="password">${u.hasPassword?password('currentPassword','Current password'):''}${password('password','New password · 12 characters minimum',true)}${buttons('password','Save password')}</form></section></div>
     <div class="stack">
     <section class="panel"><div class="spread"><h2>Cloud storage</h2>${icon('cloud')}</div><b id="syncState">${esc(syncText())}</b><p id="syncHint">${esc(account.warning)||'Workout summaries, plans and manual sets sync across devices. Camera setup stays on this device.'}</p>
     <div id="conflictList"></div><button class="outline" data-action="sync">Sync workout data</button>
-    <p id="cloudInfo">Checking saved recordings…</p><button class="inline" data-launch="training:cloud">Back up or restore ${icon('right')}</button></section>
-    <section class="panel"><h3>Bring your R11 routines</h3><p>On the original site, open Training → Record routine → Training data → Export motion. Import the JSON here and save each reviewed routine. Video files need to be added separately.</p><button class="inline" data-launch="training:data">Import routines ${icon('right')}</button></section>
+    ${allowed('training')?`<p id="cloudInfo">Checking saved recordings…</p><button class="inline" data-launch="training:cloud">Back up or restore ${icon('right')}</button>`:''}</section>
+    <section class="panel"><h3>Orders and appointments</h3><button class="inline" data-route="appointments">My coach appointments ${icon("right")}</button><button class="inline" data-route="requests">My requests ${icon('right')}</button></section>
+    ${allowed('training')?`<section class="panel"><h3>Bring your R11 routines</h3><p>On the original site, open Training → Record routine → Training data → Export motion. Import the JSON here and save each reviewed routine. Video files need to be added separately.</p><button class="inline" data-launch="training:data">Import routines ${icon('right')}</button></section>`:''}
     </div></div>`
  }
  function admin(part){
   const s=account.session
   let content=`<div id="providers"></div>`
-  if(part==='admin-users')content=`<section class="panel"><h2>Members</h2><p>Suspending a member signs them out and keeps their data intact.</p><div id="members" class="stack"></div></section>`
+  if(['admin-crm','admin-shop'].includes(part))content='<div id=business26></div>'
+  if(part==='admin-users')content=`<section class="panel"><h2>Members</h2><p>Every member can work out. Coaches can host sessions. System trainers can open Training. Admins have full access. Changing a role signs the member out.</p><div id="members" class="stack"></div></section>`
   if(part==='admin-vp3')content=`<div class="columns">
    <section class="panel stack"><div class="spread"><h2>VP3 sign-in</h2><small class="badge">${s.vp3Ready?(s.vp3Shared?'Shared host':'Manual'):'Off'}</small></div>
    <p>Members can sign in with VP3 and choose whether to activate the Fitness Specialist. Sharing workout reports needs separate approval.</p>
    <p><b>1. Update VP3 Cloud</b></p>
-   <p>Already using the VP3 Fitness Specialist with workout reports? Back up <b>vp3.me</b> and extract this three-file update into its document root. Keep newer custom changes when merging.</p>
-   <button class="outline" data-action="bridge23">Download reporting update ${icon('right')}</button>
-   <details><summary>First VP3 connection</summary><p>The full companion adds Fitness to Connections on VP3 main <code>6fe79d9</code> or Reliability <code>646e6c8</code>. It includes the reporting update. Compare newer VP3 files before replacing them.</p>
-   <button class="outline" data-action="bridge">Download full VP3 companion ${icon('right')}</button></details>
+   <p>The current VP3 Cloud build includes Fitness sign-in, the Fitness Specialist and workout reports. Back up <b>vp3.me</b>, install the full Cloud update there and run <a class="inline" href="https://vp3.me/upgrade.php" target="_blank" rel="noopener">Database Upgrade ${icon('up')}</a> once. Skip this step if you already updated Cloud and ran the upgrade.</p>
+   <p>Keep older Fitness companion and reporting ZIPs off the Cloud site. They can overwrite newer files.</p>
    <p><b>2. Enable the link</b></p><p>For two domains under this hosting account, choose shared hosting. Both sites must be able to read the same private folder.</p>
    <button class="primary" data-action="shared">${s.vp3Shared?'Shared hosting configured':'Use shared hosting'}</button>
    <details><summary>Separate servers</summary><p>Configure VP3_FITNESS_CLIENT_SECRET on the VP3 server and enter that same secret here.</p>
@@ -571,15 +585,24 @@
    <section class="panel"><h3>Redirect address</h3><code>${esc(s.vp3Callback)}</code><p>Use My account → Connections → Connect with VP3 to verify the live connection.</p><details><summary>Troubleshooting</summary><p>Both domains need HTTPS. Shared hosting requires both sites to read the same private folder. If the folder paths differ, set FITNESS_DATA_DIR on both sites. A VP3_FITNESS_CLIENT_SECRET environment variable takes priority on VP3. If approval succeeds but sign-in fails, check that VP3 forwards the Authorization header to <code>api/connected-site-me.php</code>.</p></details></section></div>
    </div>`
   return `${crumb('Administration')}<h1 class="pageTitle">Administration</h1><div class="tabs">
-   ${[['admin','AI providers'],['admin-users','Members'],['admin-vp3','Connections']].map(([r,n])=>`<button data-route="${r}" aria-pressed="${r===part}">${n}</button>`).join('')}</div>${content}`
+   ${[['admin','AI providers'],['admin-users','Members'],['admin-crm','Inquiries'],['admin-calendar','Coach calendar'],['admin-shop','Shop'],['admin-vp3','Connections']].map(([r,n])=>`<button data-route="${r}" aria-pressed="${r===part}">${n}</button>`).join('')}</div>${content}`
  }
  async function members(page=0){
   const list=$('members')
   const result=await account.api('admin-users',{page})
   if(!list?.isConnected)return
-  list.innerHTML=result.users.map(m=>`<div class="member"><div><b>${esc(m.name)}</b><p>${esc(m.email)}</p></div><div><span>${m.admin?'Owner':m.disabled?'Suspended':'Member'}${m.linked?' · VP3':''}</span><p>Joined ${date(Number(m.created)*1000)}</p></div>
-   ${m.admin?'':`<button class="outline" data-member="${esc(m.id)}" data-disabled="${m.disabled?1:0}">${m.disabled?'Restore':'Suspend'}</button>`}</div>`).join('')+
+  list.innerHTML=result.users.map(m=>`<div class="member"><div><b>${esc(m.name)}</b><p>${esc(m.email)}</p></div><div><span>${m.owner?'Owner':m.disabled?'Suspended':esc(roles[m.role])}${m.linked?' · VP3':''}</span><p>Joined ${date(Number(m.created)*1000)}</p></div>
+   <div class="role26">${m.id===user().id||m.owner||m.disabled?'':`<select aria-label="Role for ${esc(m.name)}" data-role-id="${esc(m.id)}" data-was="${esc(m.role)}">${Object.entries(roles).map(([id,name])=>`<option value="${id}" ${id===m.role?'selected':''}>${name}</option>`).join('')}</select>`}
+   ${m.admin?'':`<button class="outline" data-member="${esc(m.id)}" data-disabled="${m.disabled?1:0}">${m.disabled?'Restore':'Suspend'}</button>`}</div></div>`).join('')+
    `<div class="spread"><button class="subtle" data-page="${page-1}" ${page?'':'disabled'}>Previous</button><p>${count(result.total,'member')}</p><button class="subtle" data-page="${page+1}" ${result.total<=(page+1)*25?'disabled':''}>Next</button></div>`
+  list.querySelectorAll('[data-role-id]').forEach(select=>select.onchange=async()=>{
+   const role=select.value,previousRole=select.dataset.was,id=select.dataset.roleId
+   const name=result.users.find(m=>m.id===id)?.name
+   if(!confirm('Change '+name+' to '+roles[role]+'? They will need to sign in again.')){select.value=previousRole;return}
+   select.disabled=true
+   try{await account.api('admin-role',{id,role,previousRole});if(list.isConnected){await members(page);toast('Role updated')}}
+   catch(e){select.value=previousRole;select.disabled=false;toast(e.message)}
+  })
   list.querySelectorAll('[data-member]').forEach(b=>b.onclick=async()=>{
    if(!confirm(b.textContent+' this member’s access?'))return
    b.disabled=true
@@ -611,9 +634,24 @@
   }
  }
  function render(name){
+  if(name!=='clients')window.fitnessCalendar.clear()
   closePreview23()
   personal.dispose()
   if(name==='connect-vp3')name=user()?'account':location.hash==='#connect-vp3/register'?'register':'login'
+  const storefront=Object.hasOwn(shopRoutes,name)&&!account.session.error&&(name!=='requests'||user())
+  if(storefront){
+   guestPage.hide()
+   route=name
+   shell.hidden=true
+   view.replaceChildren()
+   $('mastRight').replaceChildren()
+   document.title='VP3 Fitness · '+shopRoutes[name]
+   $('fitnessStore').hidden=false
+   store.show(name,{user:user(),api:account.api,request,toast})
+   window.scrollTo(0,0)
+   return
+  }
+  if(!$('fitnessStore').hidden){store.hide();$('fitnessStore').hidden=true}
   // A public section is never an authenticated studio entry point.
   if(!user() && guestPage.hasPage(name) && !account.session.error){
    route=name
@@ -629,21 +667,33 @@
    name='login'
    history.replaceState({},'',location.pathname+'#login')
   }
-  if(!user()?.admin&&name.startsWith('admin'))name='home'
+  if((!user()?.admin&&name.startsWith('admin'))||(['schedule','clients','availability'].includes(name)&&!allowed('coach'))||(user()&&Object.hasOwn(modes,name)&&!allowed(name))){
+   history.replaceState({},'',location.pathname)
+   name='home'
+   toast('Your role does not have access to this section.')
+  }
   if(user()&&['setup','login','register'].includes(name))name='home'
   if(name==='setup')name='login'
-  if(!personal.routes.includes(name)&&!Object.hasOwn(modes,name)&&!['home','login','setup','register','account','ai','admin','admin-users','admin-vp3'].includes(name))name='home'
+  if(!Object.hasOwn(calendarRoutes,name)&&!personal.routes.includes(name)&&!Object.hasOwn(modes,name)&&!['home','login','setup','register','account','ai','admin','admin-users','admin-vp3','admin-crm','admin-shop'].includes(name))name='home'
   route=name
   view.dataset.mode=Object.hasOwn(modes,name)?name:''
-  view.className=!user()?'accessView24':name==='home'?'dashboard24':['account','ai','admin','admin-users','admin-vp3'].includes(name)?'compact':''
+  view.className=!user()?'accessView24':name==='home'?'dashboard24':['account','ai','admin','admin-users','admin-vp3','admin-crm','admin-shop'].includes(name)?'compact':''
   mast()
-  view.innerHTML=!user()?sign(name==='register'?'register':'login'):personal.routes.includes(name)?crumb(personal.title(name))+'<div id=personal15></div>':name==='home'?home():Object.hasOwn(modes,name)?landing(name):name.startsWith('admin')?admin(name):
+  view.innerHTML=!user()?sign(name==='register'?'register':'login'):Object.hasOwn(calendarRoutes,name)?crumb(calendarRoutes[name])+'<div id="calendar27"></div>':personal.routes.includes(name)?crumb(personal.title(name))+'<div id=personal15></div>':name==='home'?home():Object.hasOwn(modes,name)?landing(name):name.startsWith('admin')?admin(name):
    name==='account'?profile():name==='ai'?crumb('AI review')+'<div id="assist"></div>':sign(name)
   document.title='VP3 Fitness · '+(view.querySelector('h1')?.textContent||'Dashboard')
   if(personal.routes.includes(name))personal.mount($('personal15'),name,{request,toast})
-  if(name==='home'&&user())personal.welcome()
+  if(name==='home'&&user()){
+   personal.welcome()
+   window.fitnessCalendar.reminders($('calendarNotice27'),account.api)
+  }
   if(name==='ai')window.fitnessAI.assist($('assist'),{sessions:sessions(),moves:metrics().stats})
   if(name==='admin')window.fitnessAI.admin($('providers'))
+  if(['admin-crm','admin-shop'].includes(name))window.fitnessBusiness.mount($('business26'),name,account.api,toast)
+  if($('calendar27')){
+   document.title='VP3 Fitness · '+calendarRoutes[name]
+   window.fitnessCalendar.mount($('calendar27'),name,{user:user(),api:account.api,request,toast,loadStudio})
+  }
   if(name==='admin-users')members().catch(e=>toast(e.message))
   if(user()){showConflicts().catch(e=>toast(e.message));storageInfo()}
   if(name==='account')refreshConnection()
@@ -669,16 +719,16 @@
   try{studiowin?.studioBridge?.stop()}catch{}
   frame.remove();frame=studiowin=null
   document.body.classList.remove('inRoom');room.hidden=loader.hidden=true
-  loading=null;shell.inert=room.inert=$('publicHome').inert=false;account.flush()
+  loading=null;shell.inert=room.inert=$('fitnessStore').inert=$('publicHome').inert=false;account.flush()
   return true
  }
  function studioReady(win){
-  return win?.fitnessBuild===250&&!!win.studioBridge&&!!win.mainCamera173
+  return win?.fitnessBuild===270&&!!win.studioBridge&&!!win.mainCamera173
  }
- const updateError='The studio did not finish loading R25. Reopen Fitness and check that all update files were extracted.'
+ const updateError='The studio did not finish loading R27. Reopen Fitness and check that all update files were extracted.'
  async function loadStudio(mode,action){
   if(!user())return request('login',true)
-  if(!personal.canExit()||frame||!Object.hasOwn(modes,mode))return
+  if(!personal.canExit()||frame||!Object.hasOwn(modes,mode)||!allowed(mode))return
   const member=account.session
   const block=loadingScreen(mode),token=++revision
   block.action=action
@@ -691,7 +741,7 @@
   personal.dispose()
   try{await personal.refresh()}catch{personal.offline()}
   if(token!==revision||!frame||!user()||member!==account.session)return
-  frame.src='studio.php?mode='+mode+'&build=250'
+  frame.src='studio.php?mode='+mode+'&build=270'
   room.append(frame)
   history.pushState({},'',location.pathname+'#'+mode+'/studio')
   document.title='VP3 Fitness · '+modes[mode].title
@@ -719,6 +769,7 @@
   error(win){if(frame?.contentWindow===win)loadFailure('Studio unavailable. Check browser support or retry.')},
   async ready(win){
    if(!user()||frame?.contentWindow!==win||loading?.error)return
+   if(!allowed(win.studioBridge?.mode()))return loadFailure('Studio access unavailable.')
    if(!studioReady(win))return loadFailure(updateError)
    const pane=loading||loadingScreen(win.studioBridge.mode())
    studiowin=win
@@ -733,11 +784,16 @@
    }catch(e){if(loading===pane)loadFailure('Could not open studio');else toast(e.message)}
   },
   switched(win,name){
-   if(frame?.contentWindow!==win||!Object.hasOwn(modes,name))return
+   if(frame?.contentWindow!==win||!Object.hasOwn(modes,name)||!allowed(name))return
    history.replaceState({},'',location.pathname+'#'+name+'/studio')
    document.title='VP3 Fitness · '+modes[name].title
   },
-  back(win,name){if(frame?.contentWindow===win)request(name,true)}
+  coachInterval(win,seconds){
+   if(frame?.contentWindow===win&&allowed('coach'))window.fitnessCalendar.measured(user(),seconds)
+  },
+  back(win,name){
+   if(frame?.contentWindow===win)request(window.fitnessCalendar.pending(user())?'clients':name,true)
+  }
  }
  $('loadCancel').onclick=()=>{leave(true);request('home',true)}
  window.addEventListener('popstate',async()=>{
@@ -755,7 +811,7 @@
   ++accessRequest
   booted=false
   try{closePreview23();leave(true);personal.dispose();personal.offline()}finally{
-   shell.hidden=true;view.replaceChildren();room.replaceChildren();$('mastRight').replaceChildren()
+   store.hide();shell.hidden=true;view.replaceChildren();room.replaceChildren();$('mastRight').replaceChildren()
    location.replace(location.pathname+'?session=changed')
   }
  }
@@ -821,11 +877,6 @@
     const url=new URL(v.url)
     if(url.origin!=='https://vp3.me')throw Error('Unexpected VP3 destination.')
     location.assign(url)
-   }else if(action==='bridge'||action==='bridge23'){
-    const v=await account.api('admin-bridge',action==='bridge23'?{package:'report23'}:{})
-    const blob=new Blob([Uint8Array.from(atob(v.archive),c=>c.charCodeAt(0))],{type:'application/zip'})
-    const href=URL.createObjectURL(blob),a=document.createElement('a')
-    a.href=href;a.download=action==='bridge23'?'VP3-Fitness-R23-Reporting-Update.zip':'VP3-Fitness-R23-Connections-Cloud.zip';a.click();setTimeout(()=>URL.revokeObjectURL(href),10000)
    }else if(action==='shared'||action==='disable'){
     if(action==='disable'&&!confirm('Turn off VP3 login? Members without a Fitness password will need one.'))return
     await account.auth('vp3-config',action==='shared'?{shared:true}:{disable:true})

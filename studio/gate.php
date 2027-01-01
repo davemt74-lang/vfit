@@ -1,7 +1,6 @@
 <?php
 declare(strict_types=1);
-// Send the studio only to a current, enabled member. The payload below the
-// compiler boundary is data. Never include it as executable PHP.
+// Render the studio only after verifying membership and the requested role.
 ini_set('display_errors','0');
 header('Cache-Control: no-store, private, max-age=0');
 header('Pragma: no-cache');
@@ -31,22 +30,29 @@ try {
         }
         exit;
     }
-    if (($_SERVER['HTTP_SEC_FETCH_DEST']??'')==='document') {
-        $mode=$_GET['mode']??'training';
-        if (!in_array($mode,['training','workout','coach'],true)) $mode='training';
-        header('Location: ./#'.$mode,true,303);
+    // Resolve exactly one mode consistently with the browser's URLSearchParams.
+    // A missing or ambiguous mode must never select the studio's original default.
+    $modes=[];
+    foreach (explode('&',$_SERVER['QUERY_STRING']??'') as $part) {
+        [$name,$value]=array_pad(explode('=',$part,2),2,'');
+        if (urldecode($name)==='mode') $modes[]=urldecode($value);
+    }
+    $mode=($modes===[]&&!isset($_GET['mode']))?'workout':($modes[0]??null);
+    $allowed=count($modes)<=1 && $mode===($_GET['mode']??'workout') &&
+        in_array($mode,fit_role_modes(fit_role($member)),true);
+    $dest=$_SERVER['HTTP_SEC_FETCH_DEST']??'';
+    if ($dest==='document') {
+        header('Location: ./#'.($allowed?$mode:'home'),true,303);
+        exit;
+    }
+    if (!$allowed || (!$modes && ($_SERVER['REQUEST_METHOD']??'')!=='HEAD')) {
+        http_response_code(403);
+        echo '<!doctype html><meta charset=utf-8><title>Access unavailable</title><a href="./" target="_top">Return to Fitness</a>';
         exit;
     }
     if ($_SERVER['REQUEST_METHOD']==='HEAD')exit;
-    // Release the session lock before streaming. Base64 keeps a copy opened
-    // outside PHP from becoming a second runnable standalone studio.
-    $source=fopen(__FILE__,'rb');
-    if (!$source || fseek($source,__COMPILER_HALT_OFFSET__)!==0 ||
-        !stream_filter_append($source,'convert.base64-decode',STREAM_FILTER_READ)) {
-        throw new RuntimeException('Studio data unavailable.');
-    }
-    fpassthru($source);
-    fclose($source);
+    define('FITNESS_STUDIO_AUTHORIZED', true);
+    require __DIR__.'/studio-view.php';
 } catch (Throwable $error) {
     if (!headers_sent()) {
         http_response_code(503);
@@ -54,4 +60,3 @@ try {
         echo 'Fitness could not verify access. Return to the dashboard and try again.';
     }
 }
-__halt_compiler();

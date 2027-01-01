@@ -39,7 +39,7 @@ def require_member(p):
 
 def settled(p):
     p.locator('#loader').wait_for(state='hidden', timeout=25000)
-    p.locator('#shell:visible, #publicHome:visible').first.wait_for()
+    p.locator('#shell:visible, #publicHome:visible, #fitnessStore:visible').first.wait_for()
 
 
 def click(p, selector):
@@ -183,11 +183,13 @@ def main(src):
             assert panel.get_attribute('data-span') == span
         check_widths(p, 'member-active')
         print('PASS real encrypted workout persisted across reload, stats/period switches')
-        for mode in ['training', 'coach', 'workout']:
+        for mode in ['training', 'coach']:
+            assert not p.locator('[data-route='+mode+']:visible, [data-launch^="'+mode+':"]:visible').count()
+        for mode in ['workout']:
             click(p, '[data-route=' + mode + ']')
             p.locator('[data-launch="' + mode + ':"]').first.wait_for()
             click(p, '[data-route=home]')
-        print('PASS all 3 member mode pages')
+        print('PASS customer has Workout only')
         click(p, '[data-route=workout]')
         click(p, '[data-route=account]')
         logout(p)

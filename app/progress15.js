@@ -152,7 +152,7 @@ window.fitnessProgress=(()=>{
     ${work.length?work.map(r=>`<div class="b15Line b15Item"><b>${esc(r.plan||'Open session')}</b><span>${duration(r.total)} · ${energy([r])} est. kcal</span></div><p>${(r.moves||[]).map(([name,v])=>esc(name)+' '+duration(v)).join(' · ')}</p>`).join(''):'<p>No camera workouts on this day.</p>'}
     <button class=inline data-launch="workout:history">Open workout history →</button></section></div>
     <aside class=b15Flow><section class=b15Card id=b15Calendar></section>
-    <section class=b15Card><h3>All check-ins · ${entries.length}</h3><button class=outline data-launch="training:changes">Compare progress in 3D</button>
+    <section class=b15Card><h3>All check-ins · ${entries.length}</h3><button class=outline data-launch="workout:changes">Compare progress in 3D</button>
     <div class=b15Album>${list.map((e,i)=>`<button class=b15Tile data-entry="${i}" aria-pressed="${e===selected}">${e.photos.length?`<img alt="${angles[e.photos[0]]}" loading=lazy>`:'<span>LOG</span>'}<b>${esc(label(e))}</b><small>${e.photos.length} views</small></button>`).join('')}</div>
     ${limit<entries.length?'<button class=outline id=b15More>Show more</button>':''}</section></aside></div>`
    viewer()
@@ -184,13 +184,13 @@ window.fitnessProgress=(()=>{
    <div class=b15Numbers id=b15Summary></div><p id=b15Details></p></section>
    <div class=b15Split><div class=b15Flow>
    <section class=b15Card><div class=b15Line><h3>Measurements</h3><select id=b15Measure aria-label="Measurement">${Object.entries(fields).map(([k,v])=>`<option value=${k} ${k==='mass'?'selected':''}>${v}</option>`).join('')}</select></div>
-   <div id=b15Measurements></div><div class=b15Line><button class=primary data-launch="training:changes">Compare 3D twins</button><button class=inline data-route=diary>Open photo diary →</button></div></section>
+   <div id=b15Measurements></div><div class=b15Line><button class=primary data-launch="workout:changes">Compare 3D twins</button><button class=inline data-route=diary>Open photo diary →</button></div></section>
    <section class=b15Card><div class=b15Line><h3>Workout history</h3><select id=b15Group aria-label="Group workouts"><option value=d>Day</option><option value=w>Week</option><option value=m>Month</option></select></div>
    <div id=b15CalendarTotals class=b15Flow></div></section>
    <section class=b15Card><h3>Movement records</h3><p>Best time per workout and largest estimated movement span in this period.</p><div id=b15Records></div></section></div>
    <aside class=b15Flow><section class=b15Card><h3>Estimated engagement</h3><p>Left and right time above the model’s threshold. Groups can overlap.</p><div id=b15Muscles></div></section>
    <section class=b15Card><h3>Recognition checks</h3><p>Local guide comparisons on this device. Agreement measures time matching the guide labels. Live accuracy varies with angle and lighting.</p>
-   <div id=b15Tests></div><button class=inline data-launch="training:diagnostics">Open training diagnostics →</button></section></aside></div></div>`
+   <div id=b15Tests></div>${window.fitnessAccount.user?.allowedModes?.includes('training')?'<button class=inline data-launch="training:diagnostics">Open training diagnostics →</button>':''}</section></aside></div></div>`
   function render(){
    const days=+$('b15Period').value,since=days?back(days-1):0
    const rows=all.filter(r=>r.start>=since),total=sum(rows,r=>r.total),dates=new Set(rows.map(r=>localDay(new Date(r.start))))

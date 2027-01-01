@@ -46,6 +46,8 @@ def check_demo(page):
         button(dialog, '^Pause$').click()
         expect(video).to_have_js_property('paused', True)
         dialog.get_by_role('slider').press('Home')
+        page.wait_for_function('v=>!v.seeking && v.paused && v.currentTime===0',
+                               arg=video.element_handle(), timeout=8000)
         expect(dialog.get_by_role('slider')).to_have_value('0')
 
         # Also check local alternatives that this particular browser skipped.

@@ -7,9 +7,9 @@ const icon = (name) => `<svg aria-hidden="true"><use href="#i-${name}"/></svg>`;
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 const join = '<a class="btn primary" href="#register" data-route="register">Create account</a>';
 const modes = [
- ['Training','scan','Teach your avatar a new move.','Position your camera, then record one slow example or a whole sequence. Review the video alongside your 3D figure and add moves to your personal library.','Use your phone as a second camera to review a move from another angle.'],
+ ['Training','scan','Build the movement library.','System trainers and admins can record slow examples, review routines alongside the 3D model and label unfamiliar moves.','Training access is assigned by an administrator.'],
  ['Workout','pulse','Build a routine or train freely.','Choose a routine, add time targets for individual movements or let VP3 pick the next exercise. The timer follows your tracked movement, even when you change the order.','Your dashboard brings together recent workouts and estimated muscle engagement.'],
- ['Coach','team','Move alongside a guide or a partner.','Follow a demonstration next to your own 3D figure, or invite a live coach to join from a second camera or a different location.','Your guest can share joint motion while their camera video stays on their own device.']
+ ['Coach','team','Move alongside a guide or a partner.','Coaches and admins can host sessions with a shared camera, two cameras or a remote guest. Members can follow a guide in Workout.','Your guest can share joint motion while their camera video stays on their own device.']
 ];
 const studios = [
  {label:'Frame + ball',move:'Bicycle',file:'bicycle',desc:'Follow the alternating reach of each leg while the ball rolls beneath the hips.',key:'The colors show estimated muscle engagement.'},
@@ -65,9 +65,10 @@ function loadVideo(root,i){
  v.muted=true;
  const sync=()=>{toggle.innerHTML=icon(v.paused?'play':'pause');toggle.setAttribute('aria-label',v.paused?'Play':'Pause')};
  v.onplay=sync;v.onpause=sync;
- v.ontimeupdate=()=>{if(v.duration){bar.value=(100*v.currentTime/v.duration).toFixed(2);bar.style.setProperty('--pos',bar.value+'%')}};
+ const syncPosition=()=>{if(v.duration){bar.value=(100*v.currentTime/v.duration).toFixed(2);bar.style.setProperty('--pos',bar.value+'%')}};
+ v.ontimeupdate=syncPosition;
  bar.oninput=()=>{if(v.duration)v.currentTime=v.duration*bar.value/100;else {const pos=Number(bar.value);v.onloadedmetadata=()=>{v.currentTime=v.duration*pos/100;v.onloadedmetadata=null};v.preload='auto'}};
- v.onclick=toggle.onclick=()=>{v.manual=!v.paused;if(v.paused)v.play().catch(()=>{});else v.pause()};
+ v.onclick=toggle.onclick=()=>{v.manual=!v.paused;if(v.paused)v.play().catch(()=>{});else {v.pause();syncPosition()}};
  speed.onclick=()=>{v.playbackRate=v.playbackRate===1 ? 0.5 : 1;speed.textContent=v.playbackRate+'×';speed.setAttribute('aria-label',v.playbackRate===1?'Switch to half speed':'Switch to normal speed')};
  if(!expanded) {
    playerObserver.observe(v);

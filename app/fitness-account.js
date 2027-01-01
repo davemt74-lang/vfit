@@ -246,7 +246,7 @@ window.fitnessAccount=(()=>{
   const origin=session
   const result=api('session').then(v=>{
    if(origin!==session)return false
-   if((origin.user?.id||'')!==(v.user?.id||'')||v.csrf!==origin.csrf||!!v.user?.admin!==!!origin.user?.admin){
+   if((origin.user?.id||'')!==(v.user?.id||'')||v.csrf!==origin.csrf||!!v.user?.admin!==!!origin.user?.admin||v.user?.role!==origin.user?.role){
     window.dispatchEvent(new Event('fitness-expired'))
     return false
    }
@@ -270,6 +270,9 @@ window.fitnessAccount=(()=>{
  document.addEventListener('visibilitychange',()=>{
   if(!document.hidden&&session.csrf)verify()
  })
+ // A changed role invalidates the prior session even on another device.
+ // Re-check active tabs so an open studio or inbox also closes.
+ setInterval(()=>{if(session.user&&!document.hidden)verify()},60000)
  addEventListener('online',async()=>{if(await verify())flush()})
 
  return {api,boot,auth,verify,pull,flush,conflicts,rows,read,endpoint,

@@ -1,5 +1,4 @@
 """Test member-only access and invitation pairing against a temporary local install."""
-import base64
 import json
 import os
 import secrets
@@ -133,7 +132,15 @@ def run(app):
         uid, credentials = register(a, 'one@example.test')
         second_id, _ = register(other, 'two@example.test')
         a.api('admin-users', code=403)
-        expected = base64.b64decode((app / 'studio.php').read_bytes().split(b'__halt_compiler();\n', 1)[1], validate=True)
+        a.motion('create',403)
+        a.api('cloud-examples',{'account':uid},403)
+        db.execute('UPDATE fit_users SET admin=1 WHERE id=?',(uid,))
+        db.commit()
+        for client in (guest, a):
+            _, denied = client.request('studio-view.php', code=404)
+            assert not denied
+        expected = (app / 'studio-view.php').read_bytes().split(b'?>\n', 1)[1]
+        assert expected.startswith(b'<!doctype html>') and b'<?' not in expected
         for m in ('training', 'workout', 'coach'):
             r, b = a.request('studio.php?mode=' + m, extra={'Sec-Fetch-Dest': 'document'}, code=303)
             assert r.getheader('Location') == './#' + m and (not b)
@@ -143,7 +150,7 @@ def run(app):
             assert b == expected and b'window.fitnessBuild=' in b
             assert 'no-store' in r.getheader('Cache-Control') and 'private' in r.getheader('Cache-Control')
             assert r.getheader('X-Frame-Options') == 'SAMEORIGIN' and "frame-ancestors 'self'" in r.getheader('Content-Security-Policy')
-        print('PASS all 3 member modes streamed byte-for-byte with private cache and frame restrictions')
+        print('PASS all 3 administrator modes streamed byte-for-byte with private cache and frame restrictions')
         inv = a.api('phone-new', {'offer': 'pose17'})
         key = {k: inv[k] for k in ['id', 'invite']}
         info = guest.api('phone-offer', key)

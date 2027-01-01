@@ -106,7 +106,7 @@ function fitness_reports(string $action,array $data):never {
     fit_rate_limit('report',30,60,$owner);
     $secret=$client['client_secret'];
     try{$out=fit_report_remote($secret,$id,'check');}
-    catch(Throwable){fit_fail(502,'Fitness Specialist unavailable. Check the VP3 companion and try again.');}
+    catch(Throwable){fit_fail(502,'Fitness Specialist unavailable. Check your VP3 Cloud connection and try again.');}
     $state=$out['state']??'';
     if ($state!=='ready'||!is_string($out['approval']??null)||strlen($out['approval'])!==48){
         $off();
@@ -125,7 +125,7 @@ function fitness_reports(string $action,array $data):never {
     if ($action==='reports-auto'&&!$pref)fit_ok(['state'=>'paused','automatic'=>false]);
     if (in_array($action,['reports-enable','reports-send'],true)&&($data['confirm']??false)!==true)fit_fail(422,'Confirm sharing first.');
     $detail=$action==='reports-auto'?$autoDetail:(($data['detail']??false)===true);
-    if ($detail&&!$permitted)fit_fail(409,'Allow detailed reports in VP3 first. Check that the R23 companion is installed.');
+    if ($detail&&!$permitted)fit_fail(409,'Open Reports & consent for the Fitness Specialist in VP3 Cloud and allow detailed reports.');
     if ($action==='reports-enable'){
         $db->prepare('REPLACE INTO fit_report_optin(owner,binding,approval,started) VALUES(?,?,?,?)')
            ->execute([$owner,$binding,$detail?$extended:$basic,time()]);

@@ -11,4 +11,3 @@
 vendor/** linguist-vendored
 assets/body.json linguist-generated
 assets/guide/pose.json linguist-generated
-app/vp3-bridge.php linguist-generated

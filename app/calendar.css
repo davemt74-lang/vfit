@@ -1,0 +1,112 @@
+/* Calendar, client history and session review */
+.coachLinks27,#calendar27 .top27,#calendar27 .top27 nav,#calendar27 .row27,#calendar27 .group27{
+ display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0
+}
+.coachLinks27{margin:18px 0;gap:5px}
+.coachLinks27 button{background:#142220;border:1px solid #25403c;border-radius:7px;padding:12px 16px;color:#90e7da}
+.coachLinks27 button:hover{border-color:currentColor}
+#calendar27{--accent:#82e5d7;line-height:1.45;min-width:0;overflow-wrap:anywhere}
+#calendar27 :where(.top27,.row27){justify-content:space-between}
+#calendar27 .top27{margin:12px 0 28px;gap:19px}
+#calendar27 h1{font-size:clamp(34px,4vw,53px)}
+#calendar27 :is(h2,h3){margin:0}
+#calendar27 :where(.group27,.top27 nav){gap:6px}
+#calendar27 .row27{margin:14px 0}
+#calendar27 .hint27{border-left:3px solid var(--accent);padding:12px 18px;background:#10211d}
+#calendar27 :where(.top27,.group27,.row27) button{min-height:40px}
+#calendar27 :is(.cards27,.columns27,.people27,.card27,.fig27,.week27,.trend27){margin:16px 0 26px}
+#calendar27 :where(.card27,.entries27,.entry27,.cards27,.trend27,.person27,.fig27,.week27,.zero27){
+ background:var(--panel);border:1px solid var(--line);border-radius:14px;min-width:0
+}
+#calendar27 :is(.card27,.trend27,.zero27){padding:clamp(15px,2vw,24px)}
+#calendar27 .card27:first-child{margin-top:0}
+#calendar27 :where(.msg27,.visit27){margin:14px 0;border-top:1px solid var(--line);padding-top:14px}
+#calendar27 .msg27 p{color:#edf1ef;white-space:pre-wrap}
+#calendar27 :where(.group27,.row27) button[aria-pressed="true"]{color:var(--accent);border-color:#4e9185;background:#162827}
+#calendar27 :is(.slot27,.entry27,.fig27,.week27,.people27,.columns27,.person27,.booking27,.fields27,.ex27,form[data-edit27]){display:grid;min-width:0}
+#calendar27 .fig27{grid-template-columns:repeat(auto-fit,minmax(110px,1fr));padding:15px 0;background:linear-gradient(95deg,#13201f,#121616)}
+#calendar27 .fig27>div{border-left:1px solid #2b3938;padding:4px clamp(12px,2vw,26px)}
+#calendar27 .fig27>div:first-child{border-left:0}
+#calendar27 small{display:block;font-size:12px;color:#b0b9b6;line-height:1.5;font-weight:500}
+#calendar27 .fig27 strong{display:block;font-size:clamp(22px,2.5vw,35px);letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+#calendar27 .fig27 small,#calendar27 .week27 small,#calendar27 .msg27 small{font:600 11px/1.55 ui-monospace,monospace;letter-spacing:.06em;text-transform:uppercase}
+#calendar27 .week27{grid-template-columns:repeat(7,minmax(0,1fr));overflow:hidden;background:#0e1110}
+#calendar27 .week27>div{padding:14px 10px;min-height:135px;border-left:1px solid var(--line)}
+#calendar27 .week27>div:first-child{border-left:0}
+#calendar27 .week27 .current27{background:#15201e;color:var(--accent)}
+#calendar27 .week27 b{display:block;font-size:22px}
+#calendar27 .block27{display:block;font-size:13px;padding:9px 7px;text-align:left;width:100%;background:#29302e;border-left:2px solid currentColor;border-radius:4px;margin-top:6px;overflow-wrap:anywhere}
+#calendar27 .block27 span{display:block;font-size:11px;margin-bottom:3px}
+#calendar27 .state27{font-size:12px;padding:5px 10px;border-radius:6px;background:#292d2c;color:#bfc5c2}
+#calendar27 .confirmed{color:#89e9d7;background:#16332e}
+#calendar27 .completed{color:#cbf186;background:#25351b}
+#calendar27 .pending{color:#ffd28a;background:#34291c}
+#calendar27 .no_show,#calendar27 .danger27{color:#ffa391}
+#calendar27 .slot27{width:100%;text-align:left;grid-template-columns:minmax(145px,1fr) minmax(120px,3fr) auto 18px;gap:20px;padding:18px 20px}
+#calendar27 .slot27 b{font-size:16px;display:block;margin:0 0 4px}
+#calendar27 .slot27+.slot27{border-top:1px solid var(--line)}
+#calendar27 :is(.slot27,.person27,.block27,summary):hover{background:#1c2927}
+#calendar27 .zero27{background:transparent;margin:16px 0}
+#calendar27 .cards27 .zero27{margin:0;border:0}
+#calendar27 .people27{grid-template-columns:repeat(auto-fill,minmax(min(285px,100%),1fr));gap:14px}
+#calendar27 .person27{padding:23px;text-align:left;justify-content:stretch;gap:7px}
+#calendar27 .person27 b{font-size:22px;letter-spacing:-.04em;color:var(--accent)}
+#calendar27 .columns27{grid-template-columns:minmax(0,1.7fr) minmax(300px,1fr);gap:28px}
+#calendar27 .entry27{display:block;margin:10px 0;overflow:hidden}
+#calendar27 .entry27 summary,#calendar27 .move27{display:flex;align-items:center;justify-content:space-between;gap:9px;cursor:pointer;padding:18px;flex-wrap:wrap}
+#calendar27 .entry27 summary:after{content:'+';font-size:20px;color:var(--accent)}
+#calendar27 .entry27[open] summary:after{content:'−'}
+#calendar27 .entry27 summary span:first-child{margin-right:auto}
+#calendar27 .entry27 summary span+span{font-size:13px;color:var(--accent)}
+#calendar27 .entry27>:not(summary){margin:0 18px 12px}
+#calendar27 .move27{background:#1d2322;cursor:auto;padding:10px;border-radius:6px;font-size:14px}
+#calendar27 .trend27>div{display:flex;gap:7px;margin:8px 0}
+#calendar27 .trend27 span{flex:1;font-size:12px;color:var(--accent);min-width:0}
+#calendar27 meter{display:block;width:100%;height:14px;accent-color:var(--accent)}
+#calendar27 meter::-webkit-meter-optimum-value{background:var(--accent)}
+#calendar27 dialog{background:#111514;color:#f4f8f6;width:min(820px,96vw);border:1px solid #323d3b;border-radius:16px;max-height:92dvh;overscroll-behavior:contain;padding:clamp(16px,3vw,32px)}
+#calendar27 dialog::backdrop{background:#030706cf}
+#calendar27 dialog>.row27{margin-top:0}
+#calendar27 .booking27{gap:9px}
+#calendar27 .booking27 .group27{margin-top:16px}
+#calendar27 .booking27 .msg27{margin:3px 0}
+#calendar27 :is(form[data-edit27],.fields27,.ex27){gap:14px}
+#calendar27 .fields27{grid-template-columns:2fr 1fr 1fr}
+#calendar27 .ex27{grid-template-columns:2fr repeat(4,1fr) 38px;align-items:end;gap:8px;margin-bottom:16px}
+#calendar27 :where(.row27,form[data-edit27],.booking27) :is(input,select,textarea){
+ display:block;font:inherit;font-size:15px;min-height:43px;max-width:100%;width:auto;min-width:0;
+ color:#f2f6f3;border:1px solid #36413e;background:#0d100f;border-radius:7px;padding:9px 11px
+}
+#calendar27 :where(form[data-edit27],.booking27) label{display:grid;min-width:0;color:#b9c3bf;gap:6px;font-size:13px}
+#calendar27 :where(form[data-edit27],.booking27) label :is(input,select,textarea){width:100%;resize:vertical}
+#calendar27 .problem27{margin:14px 0;padding:10px;background:#351e1c;color:#ffc1ac}
+#calendar27 [aria-busy="true"]{opacity:.75}
+@media(max-width:850px){
+ #calendar27 .columns27{grid-template-columns:1fr}
+ #calendar27 .week27>div{padding:9px 6px}
+ #calendar27 .ex27{grid-template-columns:repeat(4,1fr) 34px}
+ #calendar27 .ex27 label:first-child{grid-column:1/-1}
+}
+@media(max-width:660px){
+ .coachLinks27 button{font-size:13px;padding:12px 9px;flex:auto}
+ #calendar27 .top27 nav button,#calendar27 .group27 button{padding:9px;font-size:13px;flex:auto}
+ #calendar27 .fig27{grid-template-columns:1fr 1fr;gap:12px}
+ #calendar27 .week27>div{padding:9px 0;text-align:center;min-height:80px}
+ #calendar27 .week27 b{font-size:17px}
+ #calendar27 .week27 .block27{display:inline-block;vertical-align:top;font-size:0;min-height:15px;width:16px;margin:2px;padding:2px;border-radius:9px;border:none;background:currentColor}
+ #calendar27 .week27 .block27 span{display:none}
+ #calendar27 .slot27{grid-template-columns:minmax(0,1fr) auto;padding:13px;gap:6px}
+ #calendar27 .slot27 span:nth-child(2){grid-column:1/-1;grid-row:2}
+ #calendar27 .slot27 span:last-child{display:none}
+ #calendar27 .fields27{grid-template-columns:1fr 1fr}
+ #calendar27 .fields27 label:first-child{grid-column:1/-1}
+ #calendar27 :where(.row27,form[data-edit27],.booking27) :is(input,select,textarea){font-size:16px}
+ #calendar27 .ex27{grid-template-columns:repeat(2,1fr) 32px}
+ #calendar27 .ex27 label:nth-child(4){grid-column:1}
+ #calendar27 .ex27 input{padding:8px}
+ #calendar27 .ex27{padding:10px;background:#202524;border-radius:8px}
+ #calendar27 .trend27 span{font-size:10px}
+}
+
+#calendarNotice27{display:flex;flex-wrap:wrap;gap:4px 22px;margin:13px 0 16px;padding:8px 15px;background:#14221f;border-radius:9px}
+#calendarNotice27 button{color:#89e9d7;text-align:left}
