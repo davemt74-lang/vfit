@@ -341,7 +341,9 @@ window.createFitnessPresence=function(switchable=false){
 window.createSceneDetector30=()=>makeDetector('VIDEO',3)
 function createPairLanes(){
  let last,soloAfter
- const shared=window.VP3Scene30.tracker()
+ // Remote coach invitations are standalone and never load shared-room code.
+ let scene30
+ const shared=()=>scene30??=window.VP3Scene30.tracker()
  const reset=()=>{last=soloAfter=-Infinity}
  reset()
  function candidate(a,w,t,aspect){
@@ -375,9 +377,9 @@ function createPairLanes(){
    if(poses.length===1)out[0]=poses[0].view
    return {out}
   }
-  return shared.update(result,t,aspect)
+  return shared().update(result,t,aspect)
  }
- return {update,reset,assign30:swap=>shared.reset(swap)}
+ return {update,reset,assign30:swap=>shared().reset(swap)}
 }
 
 // Keep camera reservations local to this page. A browser can grant two
