@@ -196,7 +196,8 @@
    if(!latest||latest.start<r.start)latest=r
    point.workouts++
    point.time+=r.total
-   if(Array.isArray(r.auto18))point.reps+=r.auto18.length
+   if(r.partner30&&Number.isInteger(r.reps30))point.reps+=r.reps30
+   else if(Array.isArray(r.auto18))point.reps+=r.auto18.length
    const {covered,kcal}=account.energyCoverage(r)
    point.covered+=covered;point.kcal+=kcal
   }
@@ -239,7 +240,7 @@
      <div class="rw24Bars">${bars}</div><div class="rw24Scale">${scale.map(v=>`<span>${esc(v)}</span>`).join('')}</div></div>`:
      `<div class="rw24Empty"><span>${icon('pulse')} No workouts in the last ${span} days</span><button class="inline" data-launch="workout:catalog">Choose a routine ${icon('right')}</button></div>`}
    </div>
-   ${latest?`<div class="rw24Last"><div><span>Latest</span> <strong>${esc(latest.plan||latestMove||'Free session')}</strong><span>${esc(shortDate(latest.start))} · ${esc(duration(latest.total))}</span></div>
+   ${latest?`<div class="rw24Last"><div><span>Latest</span> <strong>${esc(latest.plan||latestMove||'Free session')}</strong><span>${esc(shortDate(latest.start))} · ${esc(duration(latest.total))}${latest.partner30&&Number.isInteger(latest.reps30)?' · '+latest.reps30+' reps':''}</span></div>
     <button class="inline" data-launch="workout:history">History ${icon('right')}</button></div>`:''}
   </section>`
  }
@@ -280,6 +281,7 @@
     </button>`).join('')}</div>
     ${allowed("coach")?coachLinks():""}
     ${personal.shortcuts()}
+    <button id=joinPartner30 class=outline data-action=partner30>Join or review a partner workout</button>
     <div class="services26">
     <button data-route="shop">${icon('grid')} Equipment shop</button>
     <button data-route="appointment">${icon('time')} Book a coach</button>
@@ -374,7 +376,8 @@
  }
  function reportCard(){
   const u=user(),ready=account.session.vp3Ready,linked=u.vp3&&ready
-  const rows=linked?sessions().filter(x=>x.total>=1&&x.moves?.length):[]
+  const all=linked?account.selectWorkouts(account.rows('sessions'),Date.now(),true).filter(x=>x.total>=1&&x.moves?.length):[]
+  const rows=all.filter(x=>!x.excluded28)
   return `<section class="panel connectPanel" aria-labelledby=connectionsHeading>
    <div class=spread><h2 id=connectionsHeading>Connections</h2>
     <a class=inline href="${vp3Manager}" target="_blank" rel=noopener>Manage in VP3 ${icon('up')}</a></div>
@@ -396,14 +399,19 @@
     <div class=stack id=reportOptions hidden>
      <p id=unconfirmed28 role=status hidden></p>
      <p>Summaries include time, built-in moves and estimated calories. Body weight, notes, photos, video and joint data stay private.</p>
+     <p id=legacyWarning30 hidden>This version of VP3 Cloud cannot replace a corrected start time or withdraw one report. Update Cloud first.</p>
      <p id=detailHint23 hidden></p>
-     ${rows.length?`<label>Completed camera workout<select id=reportEntry>${rows.map(x=>`<option value="${esc(JSON.stringify([x.id,x.start]))}">${esc(new Date(x.start).toLocaleString())} · ${fmtTime(x.total)}${x.energy?.length?' · ≈ '+Math.round(x.energy.reduce((n,a)=>n+a[1],0))+' kcal':''}</option>`).join('')}</select></label>
+     ${rows.length?`<label>Completed camera workout<select id=reportEntry>${rows.map(x=>`<option data-personal="${!!x.partner30}" value="${esc(JSON.stringify([x.id,x.start]))}">${x.partner30?'Personal summary · ':''}${esc(new Date(x.start).toLocaleString())} · ${fmtTime(x.total)}${x.energy?.length?' · ≈ '+Math.round(x.energy.reduce((n,a)=>n+a[1],0))+' kcal':''}</option>`).join('')}</select></label>
      <label class=scope23 hidden><input type=checkbox id=detailOnce23 autocomplete=off disabled>Include sets, loads, range, effort and muscle timing</label>
      <button class=outline data-action=reports-send>Preview report ${icon('right')}</button>`:'<p>Complete a camera workout to send your first report.</p>'}
+     ${all.length?`<details hidden id=withdrawal30><summary>Withdraw one VP3 report</summary>
+      <label>Workout including excluded entries<select id=withdrawEntry30>${all.map(x=>`<option value="${esc(JSON.stringify([x.id,x.start]))}">${x.excluded28?'Excluded · ':''}${esc(new Date(x.start).toLocaleString())} · ${fmtTime(x.total)}</option>`).join('')}</select></label>
+      <p>Your Fitness history stays here. Existing chat replies remain in VP3.</p>
+      <button class=outline data-action=reports-withdraw>Withdraw from VP3</button></details>`:''}
      <details id=future23>
       <summary>Automatic sharing</summary>
       <div class=stack>
-       <p>Send new completed camera workouts without preview. Stop here anytime.</p>
+       <p>Send new solo camera workouts without preview. Partner workouts always need your approval and share only your personal summary.</p>
        <label class=scope23 hidden><input type=checkbox id=detailAuto23 autocomplete=off disabled>Include sets, loads, range, effort and muscle timing in future reports</label>
        <button id=reportEnable class=outline data-action=reports-enable>Enable automatic reports</button>
       </div>
@@ -419,12 +427,13 @@
   ready:'Choose which workouts to send.',
   paused:'Automatic reports are off.',
   sent:'Workout received by your Fitness Specialist.',
+  removed:'Report withdrawn. Your local workout is unchanged.',
   unavailable:'Could not confirm specialist access. Check the connection and try again.'
  }
  let accessRequest=0
  function paintAccess(res){
   const state=Object.hasOwn(reportLabels,res.state)?res.state:'unavailable'
-  const allowed=state==='ready'||state==='sent'
+  const allowed=['ready','sent','removed'].includes(state)
   const automatic=allowed&&res.automatic===true
   const active=allowed||state==='consent'
   const disconnected=state==='disconnected'
@@ -436,11 +445,13 @@
    state==='consent'?'Active · Sharing off':'Status unavailable'
   const detail=allowed&&res.canDetail===true&&res.detailed===true
   const autoLabel=res.automaticDetail===true?'Detailed reports':'Summaries only'
-  $('reportNote').textContent=automatic?(state==='sent'?'Report sent. ':'')+autoLabel+' · Automatic for new workouts.':reportLabels[state]
+  $('reportNote').textContent=state==='removed'?reportLabels.removed:automatic?(state==='sent'?'Report sent. ':'')+autoLabel+' · Automatic for new workouts.':reportLabels[state]
   $('identityState').textContent=disconnected?'Reconnect required':'Linked'
   $('identityState').dataset.on=String(!disconnected)
   $('vp3Reconnect').hidden=!disconnected
   $('reportOptions').hidden=!allowed
+  $('legacyWarning30').hidden=res.workoutRevisions===true
+  if($('withdrawal30'))$('withdrawal30').hidden=res.workoutRevisions!==true
   refreshReceipts28()
   $('future23').hidden=automatic
   $('detailHint23').hidden=detail
@@ -450,6 +461,16 @@
    if(!box)continue
    box.disabled=box.parentElement.hidden=!detail||(automatic&&id==='detailAuto23')
    if(box.disabled||state==='sent')box.checked=false
+  }
+  const list=$('reportEntry')
+  if(list){
+   list.onchange=()=>{
+    const box=$('detailOnce23')
+    const personal=list.selectedOptions[0]?.dataset.personal==='true'
+    box.disabled=box.parentElement.hidden=!detail||personal
+    if(box.disabled)box.checked=false
+   }
+   list.onchange()
   }
   $('reportPause').hidden=!automatic&&state!=='unavailable'
   $('reviewVP3').hidden=!active
@@ -544,9 +565,16 @@
    if(!confirm('Automatically send '+scope+' to your VP3 Fitness Specialist for future camera workouts? Stop anytime in My account.'))return
    fields={detail}
   }
+  const withdraw=action==='reports-withdraw'
+  if(withdraw){
+   const option=$('withdrawEntry30')?.selectedOptions[0]
+   if(!option||!confirm('Withdraw this report from VP3? '+option.textContent))return
+   const [id,start]=JSON.parse(option.value)
+   fields={id,start}
+  }
   const preview=action==='reports-send'
   const entry=preview?$('reportEntry')?.value:''
-  if(preview||automatic){
+  if(preview||automatic||withdraw){
    await account.flush()
    if(!current())return
    if(account.sync!=='synced')throw Error('Sync your workout before sharing.')
@@ -573,8 +601,9 @@
     fields.preview=result.preview
    }
    if(preview||automatic)receipt28(owner,fields,true)
-   res=await account.api(action,{...fields,account:u.id,confirm:['reports-send','reports-enable'].includes(action)})
+   res=await account.api(action,{...fields,account:u.id,confirm:['reports-send','reports-enable','reports-withdraw'].includes(action)})
    if(preview||automatic)receipt28(owner,fields,res.state==='unavailable')
+   if(withdraw&&res.state==='removed')receipt28(owner,fields,false)
   }catch(e){
    if(!current())return
    if((automatic||fields.preview)&&e.status>=400&&e.status<500)receipt28(owner,fields,false)
@@ -605,6 +634,7 @@
  function profile(){
   const u=user()
   return `${crumb('Account')}<div class="spread pageTitle"><h1>My account</h1><button class="outline" data-action="logout">Sign out</button></div>
+   <button id=joinPartner30 class=outline data-action=partner30>Join or review a partner workout</button>
    ${reportCard()}
    <div class="columns"><div class="stack"><section class="panel"><div class="spread"><h2>Profile</h2><span class="badge">${esc(roles[u.role])}</span></div><p>${esc(u.email)}</p>
     <form data-form="preference"><label>Display name<input name="name" value="${esc(u.name)}" maxlength=64 required></label>${selectMode(u.mode)}${buttons('preference','Save profile')}</form></section>
@@ -789,9 +819,9 @@
   return true
  }
  function studioReady(win){
-  return win?.fitnessBuild===280&&!!win.studioBridge&&!!win.mainCamera173
+  return win?.fitnessBuild===300&&!!win.studioBridge&&!!win.mainCamera173
  }
- const updateError='The studio did not finish loading R28. Reopen Fitness and check that all update files were extracted.'
+ const updateError='The studio did not finish loading R30. Reopen Fitness and check that all update files were extracted.'
  async function loadStudio(mode,action){
   if(!user())return request('login',true)
   if(!personal.canExit()||frame||!Object.hasOwn(modes,mode)||!allowed(mode))return
@@ -807,7 +837,7 @@
   personal.dispose()
   try{await personal.refresh()}catch{personal.offline()}
   if(token!==revision||!frame||!user()||member!==account.session)return
-  frame.src='studio.php?mode='+mode+'&build=280'
+  frame.src='studio.php?mode='+mode+'&build=300'
   room.append(frame)
   history.pushState({},'',location.pathname+'#'+mode+'/studio')
   document.title='VP3 Fitness · '+modes[mode].title
@@ -932,6 +962,7 @@
   busy=el.disabled=true
   try{
    if(action?.startsWith('reports-'))await reports(action)
+   else if(action==='partner30')await window.partners30.open()
    else if(action==='logout'){
     await account.flush()
     await account.auth('logout',{})

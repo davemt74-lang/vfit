@@ -106,6 +106,20 @@ window.fitnessAccount=(()=>{
  }
  async function setExcluded(owner,id,start,excluded){
   if(!session.user||owner!==scope||typeof excluded!=='boolean')throw Error('Reopen My progress.')
+  return updateWorkout30(owner,id,start,r=>{
+   if(excluded)r.excluded28=true
+   else delete r.excluded28
+  })
+ }
+ function correctStart30(owner,id,start,corrected){
+  if(!session.user||owner!==scope||!Number.isSafeInteger(corrected)||corrected<1000||corrected>Date.now())
+   throw Error('Choose a valid past time.')
+  return updateWorkout30(owner,id,start,r=>{
+   r.originalStart30??=r.start
+   r.start=corrected
+  })
+ }
+ function updateWorkout30(owner,id,start,change){
   return serial(async(current,active)=>{
    if(!active()||current!==owner)return
    const updates=[]
@@ -114,12 +128,12 @@ window.fitnessAccount=(()=>{
     const rows=parse(storage.getItem(key))
     let found=false
     for(const r of rows){
-     if(r?.id!==id||r.start!==start||r.kind!==1||localOnly(key,r))continue
-     if(excluded)r.excluded28=true
-     else delete r.excluded28
+     if(r?.id!==id||r.kind!==1||localOnly(key,r))continue
+     if(r.start!==start)throw Error('The saved start times differ. Refresh your workout history before editing.')
+     change(r)
      found=true
     }
-    if(found)updates.push([key,JSON.stringify(rows)])
+    if(found)updates.push([key,JSON.stringify(sortEntries(key,rows))])
    }
    if(!updates.length)throw Error('This workout is no longer available. Refresh My progress.')
    for(const [key,data] of updates)storage.setItem(key,data)
@@ -344,7 +358,7 @@ window.fitnessAccount=(()=>{
  setInterval(()=>{if(session.user&&!document.hidden)verify()},60000)
  addEventListener('online',async()=>{if(await verify())flush()})
 
- return {api,boot,auth,verify,pull,flush,conflicts,rows,read,endpoint,selectWorkouts,completedWorkouts,setExcluded,workoutWindow,energyCoverage,
+ return {api,boot,auth,verify,pull,flush,conflicts,rows,read,endpoint,selectWorkouts,completedWorkouts,setExcluded,correctStart30,workoutWindow,energyCoverage,
    get storage(){return storage},get database(){return storage},
    get user(){return session.user},get csrf(){return session.csrf},get session(){return session},
    get sync(){return state},get warning(){return warning}}

@@ -55,7 +55,7 @@ try {
         require __DIR__.'/fitness-phone.php';
         fitness_phone($action,$data);
     }
-    foreach (['ai','body','food','cloud','journal','admin','reports'] as $prefix) {
+    foreach (['ai','body','food','cloud','journal','admin','reports','partners30'] as $prefix) {
         if (!str_starts_with($action,$prefix.'-')) continue;
         if ($prefix==='admin') fit_admin(); else fit_user();
         session_write_close();

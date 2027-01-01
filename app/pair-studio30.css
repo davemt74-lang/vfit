@@ -1,0 +1,17 @@
+#partners30{margin:10px 0;padding:12px;border-radius:14px;border:1px solid #41483a;background:#171d17;color:#f4f5ee;font:14px/1.45 system-ui;min-width:0;overflow-wrap:anywhere;grid-column:1/-1}
+#partners30[hidden],#partners30 [hidden]{display:none!important}
+#partners30 :is(label,summary,button,select,input){font:inherit}
+#partners30 :is(button,select,input){padding:7px 10px;border:1px solid #4e5a46;background:#242d21;border-radius:8px;max-width:100%}
+#partners30 button:hover,#partners30 button:focus-visible{border-color:#cafa74}
+#partners30 .actions30,#partners30 .line30{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:5px 0}
+#partners30 #confirm30{background:#cbff79;border-color:#cbff79;color:#192211;font-weight:650}
+#partners30 summary{cursor:pointer;padding:6px 0;font-weight:600}
+#partners30 details{border-top:1px solid #374231;margin-top:8px;padding-top:4px}
+#partners30 input[type=number]{width:75px}
+#partners30 output{display:block;color:#c7d6bf;font-variant-numeric:tabular-nums}
+#partners30 #health30{color:#ffcc8c}
+#partners30 #marks30{width:min(100%,640px);height:auto;cursor:crosshair;touch-action:manipulation}
+#partners30 #floor30{width:min(100%,340px);height:auto}
+#partners30 .line30{padding:5px 0;border-top:1px solid #374231}
+#partners30 .line30 span{flex:1 1 155px}
+#partners30 p{margin:6px 0;color:#c7d6bf}

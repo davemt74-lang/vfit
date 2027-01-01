@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>VP3 Fitness R28 · Movement studio</title>
+<title>VP3 Fitness R30 · Movement studio</title>
 <meta name=referrer content=no-referrer><meta name=theme-color content="#090a09">
 <link rel=preload as=image href="vp3-splash-r12.png">
 <style>
@@ -2104,7 +2104,7 @@ const intro=(()=>{
 @media(max-width:650px){#kit{gap:6px}#kit .row{margin:0}#kit small{font-size:10px}#kit button,#kit select{font-size:12px;padding:9px 7px}#kit label{margin-left:auto}#kit .row{width:100%;justify-content:space-between}}
 </style>
 <div id=kit hidden aria-label="Studio menu">
-<div class=between><small>Studio &nbsp; / &nbsp; R28</small><button id=kitClose aria-label="Close menu">×</button></div>
+<div class=between><small>Studio &nbsp; / &nbsp; R30</small><button id=kitClose aria-label="Close menu">×</button></div>
 <button id=toDashboard>← &nbsp; Dashboard</button><button id=toAccount>My account</button>
 <div id=kitEquipment><label for=equipment>Preview model</label>
 <select id=equipment aria-label="Preview model"><option>Frame + ball</option><option>Incline chair</option></select></div>
@@ -2516,7 +2516,11 @@ THE SOFTWARE.
  */
 @@THREE@@
 </script><script>intro.stage("Loading motion tools")</script>
-<script src="vp3-vision-r14.js?v=280"></script>
+<link href="pair-studio30.css?v=300" rel="stylesheet">
+<script src="vp3-scene30.js?v=300"></script>
+<script src="interactions30.js?v=300"></script>
+<script src="pair-studio30.js?v=300"></script>
+<script src="vp3-vision-r14.js?v=300"></script>
 <script>intro.stage("Preparing your room")</script><script>const studioStorage=window.fitnessAccount.storage,studioDatabase=window.fitnessAccount.database;
     const skin=@@BODY@@;
 'use strict';
@@ -6031,6 +6035,7 @@ function trackStatus(text,state){
     recognitionTest.finish(logs[mode],state==='stopped'&&text==='Video complete')
     const current=logs[mode]
     window.session28?.capture(current,interrupted)
+    if(workout&&pair30.running)pair30.finish(current.paused28)
     const saved=saveWorkout(current,!interrupted)
     if(!interrupted)window.fitnessMentor?.finish(current)
     if(state==='stopped'&&!interrupted&&saved)window.session28?.report(current)
@@ -6319,6 +6324,7 @@ function recalculate(n,finishing=false){
  if(logs[n]?.resumed28||logs[n]?.paused28){window.workoutRecordings?.status('Timeline edits require a single uninterrupted recording.');return}
  const {id,kind,start,plan,segments,bounds,workspace,test,autoBounds,energyProfile}=logs[n]
  const replacement=Object.assign(log(),{id,kind,start,plan,bounds,workspace,test,autoBounds,energyProfile})
+ if(logs[n].partner30){replacement.partner30=true;replacement.reps30=logs[n].reps30||0}
  replacement.segments=segments;replacement.auto18=logs[n].auto18;replacement.strength19=logs[n].strength19
  replacement.station28=logs[n].station28;replacement.steps28=logs[n].steps28
  for(const span of segments){
@@ -6907,6 +6913,7 @@ function saveWorkout(l,final=false){
   const entry={id:l.id,workspace:l.workspace,start:l.start,kind:l.kind,total:roundSec(l.total),plan:l.plan?.name||'',goals:targets(l),active:Array.from(l.active,roundSec),
     sustained:Array.from(l.sustained||blank(),roundSec),longest:Array.from(l.longest||blank(),roundSec),
     moves:Array.from(l.byMove,([name,m])=>[name,roundSec(m.time)]),snapshot:!final}
+  if(l.partner30&&l.kind===1){entry.partner30=true;entry.reps30=l.reps30||0}
   const energy=window.fitnessMentor?.snapshot(l,entry.moves)
   if(energy?.length)entry.energy=energy
   const effort=window.effortEngine?.snapshot(l,entry.moves)
@@ -8903,7 +8910,7 @@ $('stationMode').onchange=()=>{
 function classifyStation(c,v,W,H){
  if(!analyzingGuide)cameraView28.frame(W,H,v.phoneMotion)
  const viewRoom=cameraView28.view()
- const mapped=!v.phoneMotion&&!analyzingGuide&&(viewRoom.scan20!==false||viewRoom.areas.some(Boolean))
+ const mapped=!workoutCoach.paired&&!v.phoneMotion&&!analyzingGuide&&(viewRoom.scan20!==false||viewRoom.areas.some(Boolean))
  if(v.phoneMotion){
   dumbbells18.observe(null,v)
   $('roomStatus').textContent='Phone motion · Room scan unavailable. Auto uses posture and your chosen equipment.'
@@ -9462,6 +9469,7 @@ for(const [i,id] of ['listPrimary','listMap'].entries()){
 }
 // Optional, single-camera silent take. Keep the actual track running across
 // changes of avatar, including walking, untracked moments and dismounts.
+window.stopUnsafeRecording30=()=>{if(sessionCamera.recording)sessionCamera.stop()}
 const sessionCamera=(()=>{
  let active=null,armed=false,file=null,exported=false
  const note=$('sessionNote'),panel=$('sessionTake'),saveBtn=$('sessionDownload')
@@ -9470,6 +9478,10 @@ const sessionCamera=(()=>{
   panel.hidden=false;note.textContent=s
  }
  function prepare(){
+  if(workspaceMode==='workout'&&workoutCoach.visible&&$('wdCoachMode').value==='real'){
+   say('Shared cameras use local comparison only. Turn off Record to begin.')
+   $('recordSession').checked=$('wdRecord').checked=false;return false
+  }
   if(active){say('Finishing the previous recording.');return false}
   if(file&&!exported&&!confirm('Replace the unsaved session video? Download it first to keep it.'))return false
   file=null;exported=false;armed=true;saveBtn.hidden=true
@@ -9486,7 +9498,7 @@ const sessionCamera=(()=>{
   window.workoutRecordings?.paint()
  }
  function update(view){
-  if(!armed||waitUntil>performance.now()||mode!==1||document.hidden)return
+  if(!armed||waitUntil>performance.now()||mode!==1||document.hidden||workoutCoach.paired)return
   if(!active){
    try{
     const track=tracker.video.srcObject.getVideoTracks()[0]
@@ -11228,14 +11240,17 @@ const coachConnection=(()=>{
  let area='',kind='',active=false,room=null,epoch=0,last=null,lastAt=-Infinity,available=[],handler=null,stale=0
  const external=k=>k==='duo'||k==='remote'
  const say=s=>{if(note.textContent!==s)note.textContent=s}
+ let consumed30=null
  function ingest(v){
   last=v;lastAt=performance.now()
   if(active&&handler)handler(v)
   clearTimeout(stale)
-  if(v)stale=setTimeout(()=>{last=null;if(active&&handler)handler(null)},1250)
+  if(v)stale=setTimeout(()=>{last=null;if(active&&handler)handler(null)},320)
  }
  function read(t){
-  return last&&performance.now()-lastAt<=1200?{...last,t}:null
+  if(!last||performance.now()-lastAt>300||last===consumed30)return null
+  consumed30=last
+  return last
  }
  const camera=window.createSoloPoseTracker({
   canvas:$('coachPreview'),device:()=>other.value,
@@ -11567,6 +11582,7 @@ function comparisonStudio(workout=false){
   const c=cos(elevation),s=sin(elevation)
   const right=V(cos(azimuth),0,-sin(azimuth)),front=V(sin(azimuth),0,cos(azimuth))
   const eye=front.clone().multiplyScalar(c).addScaledVector(Y,s)
+  const floor30=!workout&&actors.every(a=>a.visible&&a.p?.room30)
   const room=actors.some(a=>a.room),lane=actors.every(a=>a.room)?101:109
   const cy=(room?101:64)*c
   const tangent=Math.tan(camera.fov*deg/2)
@@ -11596,23 +11612,28 @@ function comparisonStudio(workout=false){
    for(const [x,,,r] of points){low=min(low,x-r);high=max(high,x+r)}
    const reach=max(lane-4,(high-low)*.5)
    const origin=points.length?clamp(origins[k]??0,high-reach,low+reach):0
-   root.position.copy(right).multiplyScalar(offset-origin)
+   const size=p?.scale30||1
+   root.scale.setScalar(size)
+   const dx=floor30?p.room30[0]*100-size*(ca*p.x-sa*p.z):offset-origin*size
+   const dz=floor30?p.room30[1]*100-size*(sa*p.x+ca*p.z):0
+   root.position.copy(right).multiplyScalar(dx).addScaledVector(front,dz)
+   if(floor30)station.position.copy(root.position)
    // Fit both actors to one symmetric perspective frustum, including
    // foreshortening in overhead and side views and any raised fingers.
    for(const [x,y,z,pad] of points){
-    const depth=(y-cy)*s+z*c
-    const a=(abs(x+offset-origin)+pad)/(.95*aspect)
-    const b=(abs((y-cy)*c-z*s)+pad)/.84
+    const depth=(size*y-cy)*s+(size*z+dz)*c
+    const a=(abs(size*x+dx)+pad*size)/(.95*aspect)
+    const b=(abs((size*y-cy)*c-(size*z+dz)*s)+pad*size)/.84
     distance=max(distance,depth+max(a,b)/tangent)
    }
    shade.visible=!!p&&(!room||visible)
    shade.material.opacity=room?.57:.94
-   shade.position.set(room&&p?ca*p.x-sa*p.z-origin:0,.02,room&&p?sa*p.x+ca*p.z:0)
+   shade.position.set(room&&p?ca*p.x-sa*p.z-(floor30?0:origin):0,.02,room&&p?sa*p.x+ca*p.z:0)
    contacts.forEach((m,j)=>{
     const v=joints[[10,18,14,22][j]].position
     m.visible=room&&visible&&v.y<21
     if(m.visible){
-     m.position.set(ca*v.x-sa*v.z-origin,.05,sa*v.x+ca*v.z)
+     m.position.set(ca*v.x-sa*v.z-(floor30?0:origin),.05,sa*v.x+ca*v.z)
      m.material.opacity=.9*clamp((21-v.y)/15)
     }
    })
@@ -11691,6 +11712,7 @@ const pairScene=(()=>{
     if(previous&&previous.t===view.t)return
     body.update(view);previous={t:view.t}
     pose=body.preview
+    if(pose)pose={...pose,room30:view.room30,scale30:view.scale30}
    }
    changed=true
   }
@@ -11802,6 +11824,7 @@ const pairCoach=(()=>{
  }
  function names(){
   const guide=guided()
+  pair30.mount('coach',!solo())
   coachConnection.set('pair',$('pairKind').value)
   document.querySelector('label[for=pairFile]').hidden=external()
   $('pairExample').hidden=$('pairTempoLine').hidden=!guide
@@ -11811,7 +11834,7 @@ const pairCoach=(()=>{
   $('pairCaptionB').textContent=guide?'Example':external()?'Coach':'B in view'
   $('pairReset').textContent=guide?'Restart example':external()?'Recenter':'Reassign sides'
   $('pairInstructions').textContent=external()?'Use one person per camera. The user and coach each have their own mesh. Comparisons use the latest received pose, so network delay can affect the results.':guide?'Stand alone in the camera view. The example loops while your torso is visible. A second person pauses tracking.':
-  'Start on opposite sides of the image. Person A is on the left of the camera preview. Person B is on the right. Stay apart. If you cross, return to your original sides and select Reassign sides.'
+  'Use the camera preview to confirm A and B. After crossing, confirm their current sides before continuing.'
  }
  function measure(p,view){
   if(!p||p.gap)return null
@@ -11936,6 +11959,7 @@ const pairCoach=(()=>{
   if(!open)return
   status.textContent=text
   if(key==='stopped'||key==='error'){
+   if(!solo())pair30.finish()
    if(external())coachConnection.stop()
    running=false;resetTiming();window.mainCamera173?.finished(key)
    if(!session)return
@@ -11971,12 +11995,17 @@ const pairCoach=(()=>{
   if(external()&&!coachConnection.canStart(!!file))return
   if(session?.frames.length&&!confirm('Replace the current pose replay?'))return
   if(!file&&!window.mainCamera173?.canStart())return
+  if(!guided()&&$('keepPair').checked&&!confirm('Have both people agreed to keep up to five minutes of pose replay in this tab? No camera video is saved.'))return
   window.mainCamera173?.starting(!!file)
   pause();sourceFile=!!file;running=true;resetTiming();lastExample=0
   session=newSession(file);reference=guided()?loadExample():null
   $('keepPair').checked=false
   pairScene.reset();counters();controls();badges([],'Waiting')
   state('loading','Preparing tracker');show([],'Waiting for movement')
+  if(!solo())pair30.begin('coach',detector,{file:!!file,keep:session.keep,ready:t=>t>=session.delay,
+   gap(){pairScene.reset();resetTiming()},
+   revoke(){if(session){session.keep=false;session.frames=[]}pairScene.reset();pause();controls()},
+   seek(t){if(!session?.frames.length)return;pause();cursor=clamp(t-session.delay,0,session.frames.at(-1).t);review()}})
   detector.start(file)
   if(external()&&running)coachConnection.start()
  }
@@ -12026,12 +12055,13 @@ const pairCoach=(()=>{
   raf=requestAnimationFrame(tick)
  }
  function clear(){
-  pause();session=null;resetTiming();names();controls();counters();demo()
+  pair30.clear();pause();session=null;resetTiming();names();controls();counters();demo()
  }
  $('pairStart').onclick=()=>start()
  $('pairStop').onclick=stop
  $('pairFile').onchange=e=>{const file=e.target.files[0];if(file)start(file);e.target.value=''}
  $('pairReset').onclick=()=>{
+  if(!solo())return pair30.confirmSides()
   detector.reset();if(external())coachConnection.reset();pairScene.reset();lastExample=0;resetTiming();show([],'Reacquiring')
  }
  $('pairPlay').onclick=()=>{
@@ -12049,6 +12079,7 @@ const pairCoach=(()=>{
   clear()
  }
  $('pairExport').onclick=()=>{
+  if(!guided()&&!pair30.exportOK())return
   const s=session
   if(!s)return
   const rows=[['started_utc','comparison','sides','source','a_seconds','b_seconds','together_seconds','compared_seconds','mean_gap_deg'],
@@ -12068,7 +12099,7 @@ const pairCoach=(()=>{
   raf=requestAnimationFrame(tick)
  }
  function close(){
-  pause();stop();resetTiming();coachConnection.set('pair','');open=false;cancelAnimationFrame(raf);pairScene.dispose()
+  pause();stop();pair30.mount('coach',false);session=null;resetTiming();coachConnection.set('pair','');open=false;cancelAnimationFrame(raf);pairScene.dispose()
  }
  return {open:enter,close,get running(){return running}}
 })()
@@ -12728,7 +12759,7 @@ const workoutCoach=(()=>{
  let lastSeconds=0,lastNow=0,lastPaint=-Infinity,lastCoach=-Infinity,settings='',pending=false
  // A guide is a comparison reference only. It never changes the user's log.
  const form=formCheck.tracker(),strip=formCheck.mount($('wdSplit'),'wdForm')
- let userView=null,coachView=null,comparedAt=null,cue=null,observedAt=0
+ let userView=null,coachView=null,priorReference30=null,comparedAt=null,cue=null,observedAt=0
  function clearFocus(message){
   form.clear();comparedAt=cue=null
   if(message)strip.display(null,'You','Coach',message)
@@ -12748,7 +12779,7 @@ const workoutCoach=(()=>{
     (user.room?user.p.t!==userView.t:!hasPose)||mode===1&&performance.now()-observedAt>950)
    return clearFocus('Waiting for both poses')
   if(real()){
-   if(!coachView?.landmarks||guide.p.t!==coachView.t||mode===1&&performance.now()-lastCoach>650)
+   if(!coachView?.landmarks||guide.p.t!==coachView.t||mode===1&&performance.now()-lastCoach>320)
     return clearFocus('Waiting for the coach')
   }else{
    if(user.room!==guide.room||!user.room&&user.chair!==guide.chair)
@@ -12758,6 +12789,8 @@ const workoutCoach=(()=>{
   }
   // Camera rotation, reflow and coach-only frames can redraw the same pose.
   // They must not count as additional evidence for a correction.
+  if(real()&&external()&&comparedAt!==userView.t&&priorReference30===coachView)return cue
+  if(real()&&external())priorReference30=coachView
   if(comparedAt===userView.t){
    if(real()&&Number.isInteger(cue?.j)&&!formCheck.visible(coachView,cue.other,cue.j))return clearFocus('Waiting for visible joints')
    return cue
@@ -12808,7 +12841,7 @@ const workoutCoach=(()=>{
    const muscle=routine?.rules?.some(rule=>rule.kind==='muscle')
    const note=muscle?'Muscle goals use example moves. Your estimates come from your own motion.':live?'Guide time follows your tracked time. You can change exercises at any time.':'Preview the sequence. Start a workout to follow it on your own clock.'
    const missing=routine?.rules?.some(r=>r.kind==='move'&&!steps.some(m=>m.name===r.move))
-   text('wdCoachNote',paired?'Keep your position on the left until you stop the workout.':missing?'A recorded move is missing. Showing available exercises only.':note)
+   text('wdCoachNote',paired?'Continue as participant A until you stop the workout.':missing?'A recorded move is missing. Showing available exercises only.':note)
   }
  }
  function resetParticipant(shared=false,separate=false){
@@ -12829,13 +12862,19 @@ const workoutCoach=(()=>{
   workoutFigure.update(null);workoutFigure.draw()
   text('wdCoachSource','Real-time coach')
   text('wdExercise',live?'Looking for coach':'Camera off')
-  text('wdFollowing',external()?type.value==='duo'?'Second camera':'Remote session':'Coach on the right')
+  text('wdFollowing',external()?type.value==='duo'?'Second camera':'Remote session':'Partner B')
   text('wdCoachState',live?'Waiting for coach':'Start workout')
  }
  function setup(){
   if(!visible)return
   const reason=compatible()
   if(reason){type.value=previousType='auto'}
+  pair30.mount('workout',type.value==='real')
+  if(type.value==='real'&&live&&!pair30.running){
+   sessionCamera.stop()
+   pair30.begin('workout',tracker,{log:logs[mode],file:mode!==1,ready:()=>waitUntil<=performance.now(),
+    gap(){resetFocus();breakTrack();roomBody.clear();reps18.pause();dumbbells18.reset();freeWorkout.reset();floor18.reset();workoutFigure.update(null)}})
+  }
   if(!real()&&(paired||independent))resetParticipant()
   resetFocus()
   $('wdAutoNav').hidden=$('wdRemaining').hidden=$('wdGuideLine').hidden=real()
@@ -12847,7 +12886,7 @@ const workoutCoach=(()=>{
   if(real()){
    example.hidden=true
    $('wdCoachNote').hidden=external()
-   text('wdCoachNote','You on the left, coach on the right. Stay apart. Ask before recording both people.')
+   text('wdCoachNote','Confirm A as the workout owner and B as the partner. Shared camera video is off.')
    resetPair()
    if(external()&&live)coachConnection.start(v=>person(v,null,false))
   }else{
@@ -12865,6 +12904,7 @@ const workoutCoach=(()=>{
   if(visible){
    $('wdCoachViews').append(tools);setup()
   }else{
+   pair30.mount('workout',false)
    coachConnection.set('wd','')
    if(paired||independent)resetParticipant()
    else coach.hush()
@@ -12911,7 +12951,7 @@ const workoutCoach=(()=>{
   workoutFigure.draw()
   const following=!!right&&!!drawn&&!uncertain
   text('wdExercise',uncertain?'Step apart':following?'In view':'Looking for coach')
-  text('wdFollowing',uncertain?'Return to your original sides':external()?type.value==='duo'?'Second camera':'Remote session':'Coach on the right')
+  text('wdFollowing',uncertain?'Confirm both people':external()?type.value==='duo'?'Second camera':'Remote session':'Partner B')
   text('wdCoachState',uncertain?'Tracking paused':following?'Live mesh':'Waiting for coach')
  }
  function checkpoint(){
@@ -12975,9 +13015,15 @@ const workoutCoach=(()=>{
   text('wdRemaining',clock(Math.ceil(s.seconds-elapsed)))
   $('wdGuideLine').firstElementChild.style.width=100*clamp(elapsed/s.seconds)+'%'
  }
- button.onclick=()=>{show(!visible);window.scrollTo(0,0)}
+ function locked30(){
+  if(!live||!pair30.locked)return false
+  text('wdCoachNote','Stop the partner workout before changing the guide.')
+  return true
+ }
+ button.onclick=()=>{if(locked30())return;show(!visible);window.scrollTo(0,0)}
  let previousType=type.value
  type.onchange=()=>{
+  if(locked30()){type.value=previousType;return}
   const reason=compatible()
   if(reason){
    type.value=previousType
@@ -12992,7 +13038,7 @@ const workoutCoach=(()=>{
   previousType=type.value
   setup()
  }
- $('wdReassign').onclick=resetPair
+ $('wdReassign').onclick=()=>pair30.confirmSides()
  $('wdPrevious').onclick=()=>jump(-1)
  $('wdNext').onclick=()=>window.randomWorkout?.active?window.randomWorkout.skip():jump(1)
  playButton.onclick=()=>pause(!paused)
@@ -25216,7 +25262,7 @@ window.workoutRecordings=(()=>{
  const phone=window.fitnessPhone17, PHONE=phone.id, MOTION='vp3-phone-pose-17', WINDOW='vp3-hdmi-window'
  const devices=navigator.mediaDevices, panel=document.createElement('section')
  panel.id='mainSources'
- panel.innerHTML=`<div class=mainHeading><label for=primaryCamera>Main camera<span class=buildTag aria-hidden=true>R28</span></label><button id=mainToggle type=button>Preview</button><span id=mainOn hidden>Live</span></div>
+ panel.innerHTML=`<div class=mainHeading><label for=primaryCamera>Main camera<span class=buildTag aria-hidden=true>R30</span></label><button id=mainToggle type=button>Preview</button><span id=mainOn hidden>Live</span></div>
   <div id=mainSelect></div><button type=button id=useMap28 hidden></button>
   <p id=mainScan role=status hidden></p>
   <p id=mainHint role=status hidden></p>
@@ -25746,7 +25792,7 @@ window.session28=(()=>{
  function checkpoint(l){
   const guide=window.randomWorkout?.checkpoint?.()||workoutCoach.checkpoint?.()||l.guide28
   return {plan:l.plan||null,guide:guide||null,either:l.either,
-   station:$('stationMode').value,withCoach:workoutCoach.visible}
+   station:$('stationMode').value,withCoach:workoutCoach.visible,shared30:workoutCoach.paired}
  }
  function resumeLog(){
   const r=resuming
@@ -25773,6 +25819,7 @@ window.session28=(()=>{
   if(l.effort14)l.effort14.prev=null
   // Camera clocks begin again. Preserve credited totals, separate all sets
   // and prevent a later trim from erasing the earlier camera segment.
+  if(r.partner30){l.partner30=true;l.reps30=r.reps30||0}
   l.keepRange=true;l.gap=true;l.paused28=false;l.break28=true;l.resumed28=true
   l.guide28=meta.guide
   delete l.bounds;delete l.autoBounds
@@ -25790,6 +25837,7 @@ window.session28=(()=>{
   if(choice==='resume'){
    if(window.workoutRecordings?.busy)return canStart()
    $('stationMode').value=r.resume28.station||'auto'
+   if(r.resume28.shared30)$('wdCoachMode').value='real'
    if(r.resume28.withCoach&&!workoutCoach.visible)workoutCoach.show(true)
    resuming=r
    try{begin()}finally{resuming=null;paint()}
@@ -25806,6 +25854,7 @@ window.session28=(()=>{
   }
   if(!writeLocal('sessions',next))return
   ledger=next
+  pair30.closePause(r.id,!!entry)
   if(workoutLogs[1]?.id===r.id)workoutLogs[1]=log()
   paint();workoutDesk.refresh();if(!articles[5].hidden)showHistory()
   if(entry)report(entry)
@@ -25843,7 +25892,7 @@ window.session28=(()=>{
  paint()
  return {interrupt,checkpoint,canStart,capture,paint,resumeLog,report,outcome,step,get interrupting(){return interrupting}}
 })()
-window.fitnessBuild=280
+window.fitnessBuild=300
 intro.finish()
 
 </script></body></html>

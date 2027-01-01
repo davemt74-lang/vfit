@@ -75,7 +75,10 @@ function fitness_journal(string $action, array $data): never {
         }
         switch ($parts[2]) {
           case 'sessions':
-            $ok=$fields($r,['id','workspace','start','kind','total','plan','goals','active','sustained','longest','moves','snapshot','energy','effort','auto18','strength19','station28','guide28','excluded28']) &&
+            $ok=$fields($r,['id','workspace','start','kind','total','plan','goals','active','sustained','longest','moves','snapshot','energy','effort','auto18','strength19','station28','guide28','excluded28','partner30','reps30','originalStart30']) &&
+                (!array_key_exists('originalStart30',$r)||$date($r['originalStart30'])) &&
+                (!array_key_exists('partner30',$r)||($r['partner30']===true&&($r['kind']??0)===1)) &&
+                (!array_key_exists('reps30',$r)||(!empty($r['partner30'])&&is_int($r['reps30'])&&$r['reps30']>=0&&$r['reps30']<=1200)) &&
                 (!array_key_exists('excluded28',$r)||$r['excluded28']===true) &&
                 ($r['workspace']??null)==='workout' && (!array_key_exists('snapshot',$r)||$r['snapshot']===false) &&
                 $date($r['start']??null) && $number($r['total']??null) && in_array($r['kind']??null,[1,2],true) &&

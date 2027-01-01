@@ -203,3 +203,53 @@ check23(api23('status')['state']==='consent'&&api23('auto',$new)['state']==='pau
 check23(!vp3_fit_brief_v1($vp,$u),'revocation hides insights');
 vp3_fit_choice_v1($vp,$u,'clear');check23(!$vp->query('SELECT COUNT(*) FROM vp3_fit_reports_v1')->fetchColumn(),'clear');
 echo "PASS future-only automation, scoped trends, downgrade, pause, revoke, report erasure\n";
+
+// Preserve R29 pairings. R30-only cases run against an upgraded sender.
+if(!function_exists('fit_report_refs30'))exit(0);
+$fitness->exec('DELETE FROM fit_limits');
+vp3_fit_choice_v1($vp,$u,'allow-detail');
+$pair=['partner30'=>true,'reps30'=>4]+$r;
+$save(3,[$pair]);
+$personal=api23('preview',$sel+$detail);
+check23($personal['personalOnly']&&!isset($personal['summary']['details']),'paired detail suppressed');
+check23(api23('send',$sel+$detail+$send($personal))['state']==='sent','personal summary delivered');
+$original=end($wire);
+check23(!preg_match('/partner30|reps30|details|private-|wk1|guide28|landmarks|station28/',json_encode($original)),'partner data leaked');
+$corrected=['start'=>$r['start']-600000,'originalStart30'=>$r['start']]+$pair;
+$save(4,[$corrected]);
+$after=['start'=>$corrected['start']]+$sel;
+if(empty($personal['workoutRevisions'])){
+    check23($original['op']==='send','legacy operation');
+    api23('preview',$after,409);
+    api23('withdraw',$after+['confirm'=>true],409);
+    echo "PASS R30 personal summary with legacy Cloud, corrections and withdrawals fail closed\n";
+    exit(0);
+}
+$save(5,[$corrected]);
+$preview=api23('preview',$after);
+check23(api23('send',$after+$send($preview))['state']==='sent','correction delivered');
+$changed=end($wire);
+check23($original['summary']['ref']===$changed['summary']['ref']&&$changed['revision']>$original['revision'],'stable ID, increasing revision');
+check23(api23('send',$after+$send($preview))['state']==='sent','exact retry acknowledged');
+$replay=static function(array $req)use($secret):string{
+    return fit_report_remote($secret,$req['uid'],$req['op'],$req)['state'];
+};
+check23($replay($original)==='stale','old request rejected');
+$rows=$vp->query('SELECT started FROM vp3_fit_reports_v1 WHERE owner_id=7')->fetchAll(PDO::FETCH_COLUMN);
+check23(count($rows)===1&&$rows[0]===intdiv($after['start'],1000),'one corrected workout');
+api23('withdraw',$after,422);
+$save(6,[['excluded28'=>true]+$corrected]);
+api23('preview',$after,409);
+check23(api23('withdraw',$after+['confirm'=>true])['state']==='removed','withdraw excluded workout');
+$removed=end($wire);
+check23(!isset($removed['summary'])&&$replay($removed)==='removed','idempotent removal without workout content');
+check23($replay($changed)==='stale'&&!vp3_fit_progress_v1($vp,$u)&&!vp3_fit_brief_v1($vp,$u),'withdrawal wins');
+$save(7,[$corrected]);
+api23('send',$after+$send($preview),409);
+vp3_fit_choice_v1($vp,$u,'pause');vp3_fit_choice_v1($vp,$u,'allow-detail');
+check23($replay($changed)==='consent'&&!vp3_fit_brief_v1($vp,$u),'reconnect rejects old authority');
+$preview=api23('preview',$after);
+check23(api23('send',$after+$send($preview))['state']==='sent','explicit new consent and fresh preview can re-share');
+foreach([['reps30'=>-1],['partner30'=>'name'],['partnerId'=>'person']] as $bad)
+    api23('journal-save',['key'=>'vp3.fitness.r4.sessions','version'=>8,'rows'=>[$bad+$pair]],422);
+echo "PASS R30 owner-only summary, date correction, idempotence, exclusion, withdrawal, stale replay and reapproval\n";

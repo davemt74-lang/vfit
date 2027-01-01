@@ -336,12 +336,13 @@ window.createFitnessPresence=function(switchable=false){
  return {update,reset}
 }
 
-// Pair lanes are positions in the camera image, not biometric identities.
-// Detection order may change on every call. Track torso centers and velocity,
-// drop ambiguous frames and reacquire by lane after an overlap.
+// A guide or independent coach gets one body. Shared observation has a
+// separate, explicitly confirmed assignment on every segment.
+window.createSceneDetector30=()=>makeDetector('VIDEO',3)
 function createPairLanes(){
- let last,tracks,blocked,clear,soloAfter
- const reset=()=>{last=soloAfter=-Infinity;tracks=[null,null];blocked=false;clear=null}
+ let last,soloAfter
+ const shared=window.VP3Scene30.tracker()
+ const reset=()=>{last=soloAfter=-Infinity}
  reset()
  function candidate(a,w,t,aspect){
   if(a?.length!==33||w?.length!==33)return
@@ -367,65 +368,16 @@ function createPairLanes(){
   if(single){
    // An instructional clip supplies the other mesh. Never pick a user
    // by detection order, even if only one of two detections is confident.
-   tracks=[null,null];blocked=false;clear=null
+
    // A missed second detection for a frame is common after overlap.
    if(result.landmarks.length>1)soloAfter=t+.4
    if(t<soloAfter)return {out,uncertain:true}
    if(poses.length===1)out[0]=poses[0].view
    return {out}
   }
-  soloAfter=-Infinity
-  for(let i=0;i<2;i++)if(tracks[i]&&t-tracks[i].t>1.2)tracks[i]=null
-  function distance(p,i){
-   const old=tracks[i]
-   if(!old)return Infinity
-   const dt=Math.min(.18,t-old.t)
-   return Math.hypot(p.x-old.x-old.v*dt,(p.y-old.y)/aspect*.55,(p.size-old.size)*.35)
-  }
-  function accept(p,i){
-   const old=tracks[i],dt=old?t-old.t:0
-   p.v=dt>0&&dt<.32?clamp(.55*old.v+.45*(p.x-old.x)/dt,-.65,.65):0
-   tracks[i]=p;out[i]=p.view
-  }
-  function wait(){
-   blocked=true;clear=null
-   return {out,uncertain:true}
-  }
-  const [a,b]=poses
-  if(!a){clear=null;return {out}}
-  const side=p=>p.x<.445?0:p.x>.555?1:-1
-  if(b&&b.x-a.x<Math.max(.085,.45*(a.size+b.size)))return wait()
-  if(blocked){
-   // Wait for repeatable separation. A lone central detection could be
-   // either person. Do not carry a stale velocity through an occlusion.
-   if(b?side(a)!==0||side(b)!==1:side(a)<0)return wait()
-   const key=b?2:side(a)
-   if(clear?.key!==key)clear={key,t}
-   if(t-clear.t+1e-7<(b ? .10 : .45))return {out,uncertain:true}
-   blocked=false;clear=null;tracks=[null,null]
-  }
-  if(b){
-   for(let i=0;i<2;i++){
-    if(!tracks[i])continue
-    const own=distance(poses[i],i),other=distance(poses[1-i],i)
-    if(own>other+.04||own>.20+.35*(t-tracks[i].t))return wait()
-   }
-   accept(a,0);accept(b,1)
-  }else{
-   const l=distance(a,0),r=distance(a,1)
-   let i=side(a)
-   if(tracks[0]||tracks[1]){
-    if(Math.abs(l-r)<.05)return wait()
-    const near=l<r?0:1,old=tracks[near]
-    if(Math.min(l,r)<Math.min(.24,.115+.4*(t-old.t)))i=near
-    else if(i<0||tracks[i])return wait()
-   }
-   if(i<0)return wait()
-   accept(a,i)
-  }
-  return {out}
+  return shared.update(result,t,aspect)
  }
- return {update,reset}
+ return {update,reset,assign30:swap=>shared.reset(swap)}
 }
 
 // Keep camera reservations local to this page. A browser can grant two
@@ -465,7 +417,7 @@ function createTracker({canvas,onPose=()=>{},onStatus=()=>{},onPresence=()=>{},o
  }
  const ctx=canvas.getContext('2d',{alpha:false,willReadFrequently:true})
  function reset(){gate.reset();if(!pair)lanes.reset()}
- const api={direction:'auto',start,stop,reset,resetOrigin:()=>center(),resetPresence(){reset();center()},recenter(){center(true)},get video(){return video},get running(){return !!video},get multiple(){return !!batch},get deviceId(){return camera?.id||camera?.request||''}}
+ const api={direction:'auto',start,stop,reset,assign30:lanes.assign30,resetOrigin:()=>center(),resetPresence(){reset();center()},recenter(){center(true)},get video(){return video},get running(){return !!video},get multiple(){return !!batch},get deviceId(){return camera?.id||camera?.request||''}}
  let ready,video,url,id=0,raf=0,state='',origin=null,previous=null,side=0,lastDirection=null,lastTime=-1
  let manualOrigin=false,trackedAt=-Infinity
  function center(manual=false){
@@ -550,7 +502,7 @@ function createTracker({canvas,onPose=()=>{},onStatus=()=>{},onPresence=()=>{},o
      phase='model'
      let model
      if(!motion&&dual){
-       model=await makeDetector('VIDEO',2)
+       model=(independent||batch)?await makeDetector('VIDEO',2):await window.createSceneDetector30()
        if(run!==id){model.close?.();return false}
        pairModel=model
      }else if(!motion){
@@ -563,7 +515,15 @@ function createTracker({canvas,onPose=()=>{},onStatus=()=>{},onPresence=()=>{},o
       if(run!==id)return false
      }
      phase=file?'file':'camera'
-     let last=-1,stamp=0
+     let last=-1,stamp=0,capture30,used30
+     if(!file&&dual&&!batch&&!independent&&v.requestVideoFrameCallback){
+      const clock=(_,info)=>{
+       if(run!==id)return
+       capture30=info.captureTime/1000
+       v.requestVideoFrameCallback(clock)
+      }
+      v.requestVideoFrameCallback(clock)
+     }
      const detectorStart=Math.max(performance.now(),lastTime+1000)
      const promptPair=guided=>guided?'Stand in view. Only one person should be visible.':'Stand side by side in view.'
      status(pair?promptPair(single()):'Looking for a person…','lost')
@@ -587,6 +547,7 @@ function createTracker({canvas,onPose=()=>{},onStatus=()=>{},onPresence=()=>{},o
          catch(e){console.warn('Pose tracking',e);fail('Tracking failed. Check WebGL support and try again.');return}
          let p=result.landmarks[0],w=result.worldLandmarks[0],coach,ambiguous=false
          if(dual){
+           if(!pair&&workoutReady()&&result.landmarks.length!==1)window.stopUnsafeRecording30?.()
            try{
              // Before handoff use MediaPipe's first pose, including a solo
              // participant centered in either half of the camera image.
@@ -595,20 +556,24 @@ function createTracker({canvas,onPose=()=>{},onStatus=()=>{},onPresence=()=>{},o
              if(enabled!==paired||solo!==isolated){api.resetPresence();paired=enabled;isolated=solo}
              if(paired||isolated){
               const guided=isolated||!!single()
-              const {out:[left,right],uncertain}=lanes.update(result,t,W/H,guided)
+              const measured=lanes.update(result,t,W/H,guided)
+              const at=capture30!==used30?capture30:undefined
+              used30=capture30
+              const {out:[left,right],uncertain}=guided?measured:window.pair30.frame(api,ctx,result,measured,t,at)
+              if(run!==id)return
               if(pair){
                if(left)draw(left.landmarks,W,H,independent?'#ffbe4f':'#3de2c9')
                if(right)draw(right.landmarks,W,H,'#ffbe4f')
                onPair(left,right,t)
                if(run!==id)return
-               if(uncertain)status(guided?'Only one person should be in view.':'Step apart and return to your lanes.','uncertain')
+               if(uncertain)status(guided?'Only one person should be in view.':'Check the camera picture and confirm both people.','uncertain')
                else if(guided&&left)status('One person in view.','active')
                else if(left&&right)status('Both people in view.','active')
                else if(left||right)status(left?'Left in view. Waiting for right.':'Right in view. Waiting for left.','partial')
                else status(promptPair(guided),'lost')
                return
               }
-              // Only the workout's left lane drives setup, classification,
+              // Only the confirmed owner's track drives setup, classification,
               // recording and credit. Never substitute a coach if it drops.
               p=uncertain?null:left?.landmarks;w=uncertain?null:left?.world;coach=right;ambiguous=!!uncertain
               if(!isolated)onCoach(right,t,ambiguous)
@@ -667,7 +632,7 @@ function createTracker({canvas,onPose=()=>{},onStatus=()=>{},onPresence=()=>{},o
            onPose(pose)
          }else{
            previous=null
-           status(ambiguous?(!paired?'Only one person should be visible in your camera.':'Step apart and return to your lanes.'):view.pauseStation18?'Station locked · Timing paused until tracking resumes.':view.station==='chair'?'Seated preview · Show both knees and feet.':view.station==='free'&&view.state!=='empty'?'Free movement · Keep shoulders and hips visible.':prompt[view.state],'lost')
+           status(ambiguous?(!paired?'Only one person should be visible in your camera.':'Check the camera picture and confirm both people.'):view.pauseStation18?'Station locked · Timing paused until tracking resumes.':view.station==='chair'?'Seated preview · Show both knees and feet.':view.station==='free'&&view.state!=='empty'?'Free movement · Keep shoulders and hips visible.':prompt[view.state],'lost')
            onPose(null)
          }
          if(batch&&run===id)batch.sample(view,pose)
@@ -832,7 +797,7 @@ function createTracker({canvas,onPose=()=>{},onStatus=()=>{},onPresence=()=>{},o
          waiting=false;sourceTime=v.currentTime
          if(firstFrame===undefined)firstFrame=now
          detect(file?sourceTime:(now-firstFrame)/1000)
-       }else if((independent||canvas.id==='preview')&&now-(firstFrame===undefined?opened:stamp)>1000){
+       }else if((pair||canvas.id==='preview')&&now-(firstFrame===undefined?opened:stamp)>1000){
          if(now-(firstFrame===undefined?opened:stamp)>10000){fail('Camera stopped sending video. Check the connection and restart.');return}
          if(independent&&!waiting&&firstFrame!==undefined){
           waiting=true
