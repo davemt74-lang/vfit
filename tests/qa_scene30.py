@@ -40,7 +40,8 @@ def check(src):
                   constructor(...args){super(...args);this.render=()=>{}}
                  }
                  window.sceneInput='pair'
-                 window.createSceneDetector30=async()=>({close(){},detectForVideo(){
+                 window.createSceneDetector30=async()=>({close(){},detectForVideo:()=>window.sample30()})
+                 window.sample30=()=>{
                   const body=(x,bend=false)=>{
                    const landmarks=Array.from({length:33},(_,i)=>({x:x+(i%2?.04:-.04),y:.55,z:0,visibility:.98}))
                    for(const j of [0,1]){
@@ -57,7 +58,7 @@ def check(src):
                   const views=input==='crowd'?[body(.2),body(.5),body(.8)]:input==='overlap'?[body(.48),body(.52)]:
                      input==='empty'?[]:[body(.29,input==='down'),body(.71,input==='down')]
                   return {landmarks:views.map(v=>v.landmarks),worldLandmarks:views.map(v=>v.world)}
-                 }})
+                 }
                 }""")
             inject()
             js("document.querySelector('#wdAddCoach').click()")
@@ -76,15 +77,23 @@ def check(src):
                 }""")
             wait("()=>waitUntil<=performance.now()")
             assign()
-            wait("""()=>{
-              if(document.querySelector('#health30').textContent.includes('Paused'))document.querySelector('#confirm30').click()
-              return document.querySelector('#counts30').textContent.includes('1 s visible')
-            }""",timeout=18000)
-            js("window.sceneInput='down'")
-            page.wait_for_timeout(600)
-            js("window.sceneInput='pair'")
-            wait("()=>document.querySelector('#counts30').textContent.includes('1 together')",timeout=7000)
-            js("window.sceneInput='overlap'")
+            # Drive a timed burst on the real controller. A long software
+            # render between two Playwright calls must not finish a rep.
+            js("""()=>{
+             document.getElementById('confirm30').click()
+             const ctx=document.getElementById('preview').getContext('2d')
+             const q=VP3Scene30.tracker()
+             let t=tracker.video.currentTime
+             for(const input of ['pair','pair','down','down','down','pair']){
+              window.sceneInput=input
+              const r=window.sample30()
+              t+=.12
+              const m=q.update(r,t,ctx.canvas.width/ctx.canvas.height)
+              if(!pair30.frame(tracker,ctx,r,m,t).out[0])throw Error('Unexpected hold')
+             }
+             window.sceneInput='overlap'
+            }""")
+            assert frame.locator('#events30').text_content().count('Together')==1
             wait("()=>document.querySelector('#health30').textContent.includes('Paused')")
             js("window.sceneInput='pair'")
             page.wait_for_timeout(350)

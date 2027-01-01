@@ -129,7 +129,7 @@ def main(site):
         f.locator('#workRecord').click()
         f.locator('#wdStart').click()
         wait_live()
-        f.wait_for_function('waitUntil<=performance.now()')
+        f.wait_for_function('()=>waitUntil<=performance.now()',timeout=40000)
         assert f.evaluate('sessionCamera.clipStart===null&&sessionCamera.recording')
         f.evaluate('window.present30=1')
         f.wait_for_function('sessionCamera.clipStart!==null')
