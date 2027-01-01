@@ -1,6 +1,18 @@
-# VP3 Fitness · R29
+# VP3 Fitness · R30
 
 VP3 Fitness uses a camera or an invited phone to animate a 3D character, follow workouts and review movement. Training, Workout and Coach require a signed-in Fitness member. The dashboard shows recent workouts over 7 or 30 days. Muscle activity, effort and calorie values are estimates.
+
+## Working out together in R30
+
+1. Open Workout, Add coach and Live · Shared camera. In Coach, select Shared camera. With everyone’s permission start the camera. A is the workout owner. B starts as a guest. Pick a drill, check the unmirrored picture and confirm sides. An extra person, overlap or camera gap pauses attribution. Verify who returned before confirming again. This workflow relies on people confirming their roles.
+2. For a second personal journal use Invite member B. B signs in on another device and opens Join workout. Compare the one-time challenge on both screens before confirming. B reviews and can correct or decline their own result after the workout. Only activity after joining counts toward that proposal. Group matches and visible time add no credit. Stop sharing before replacing a participant.
+3. Optional room placement uses five floor marks in an empty room. Measure a rectangle and its center. Use the same physical order from each fixed camera. Moving a camera requires new marks. In Coach choose room placement or comparison lanes. A hidden foot, uncalibrated lens or uncertain view can remove the location. Never use room estimates to judge clearance.
+4. For hand proximity use two distinct local cameras with capture timestamps. Without fresh frames, usable camera geometry and an unambiguous match, distance is unknown. Only a second matched view may supply a missing joint angle. Phone motion, remote coaching and comparison lanes cannot establish proximity.
+5. Review temporary events during the session. Squats and curls count a full bend and return. Dance measures knee cycles, boxing measures extensions and returns. Suggestions such as a high five require approach, sustained proximity and separation. They do not establish physical contact or intention. Individually label equipment, transfers and known loads manually. They never supply automatic weight credit.
+6. Shared video recording stays off. In Coach both people can agree to keep up to five minutes of pose replay in the current tab. Clear or leave Coach to remove it. Exports require fresh confirmation. Files already downloaded stay outside Fitness. Pausing keeps partner totals in this tab and requires rechecking a joined member. Reload retains only the owner’s checkpoint. Review and finish before closing the tab.
+7. Deploy matching Cloud first, then Fitness. Preserve private directories, configuration and database keys. R30 adds the partner table on demand. Specialist reports require the individual member’s grant. Corrections and withdrawal need R30 Cloud. Existing R29 meal and nutrition workflows remain separate.
+
+Qualification uses scripted observations, virtual cameras and local inference. Test two consenting people on each real camera and measure position error at additional marks before relying on proximity suggestions. Verify the sides after interruptions and check both journals independently.
 
 ## Food & Diet in R29
 
@@ -66,10 +78,10 @@ Members see their own coached workouts and session summaries in **My appointment
 Use Python 3.10 or newer in the repository root.
 
 ```sh
-python3 scripts/build.py --verify-r29
+python3 scripts/build.py --verify-r30
 ```
 
-The script writes the 99 deployment files to `dist/site/` and one installer to `dist/VP3-Fitness-R29-Full-Install.zip`. Verification compares every file against the tested release in `tests/r29.sha256`. ZIP compression may differ between systems. Run the build without the verification flag to inspect a modified version. Retain the older manifests as references when preparing a new release.
+The script writes the 106 deployment files to `dist/site/` and one installer to `dist/VP3-Fitness-R30-Full-Install.zip`. Verification compares every file against the tested release in `tests/r30.sha256`. ZIP compression may differ between systems. Run the build without the verification flag to inspect a modified version. Retain the older manifests as references when preparing a new release.
 
 ## Test locally
 
@@ -89,7 +101,7 @@ Set `PHP_BINARY` or `CHROMIUM_PATH` to select an existing executable. Tests star
 
 1. Back up the current site and its private data.
 2. Extract the installer ZIP directly into the HTTPS document root for `fitness.vp3.me`. Overwrite the application files, including `.htaccess`, `index.html` and `studio.html`. Check that `index.php`, `studio.php` and the entire `home/` and `vision/` folders are at the document root. Apache uses `DirectoryIndex index.php`. The small `index.html` redirect keeps old bookmarks working. Keep the source checkout and tests outside the web root.
-3. On first install, open `install.php` and follow its PHP, MySQL or MariaDB and private directory checks. On an existing R25, R26, R27 or R28 installation keep the database, private directory and keys. The app creates missing tables on first use. R27 introduced five tables for schedules, bookings, appointment changes, clients and sessions. The database user needs permission to create any missing tables. R29 adds private meal documents, photo views, AI quota reserves and nutrition receipts. No manual SQL or reinstallation is needed.
+3. On first install, open `install.php` and follow its PHP, MySQL or MariaDB and private directory checks. On an existing R25, R26, R27, R28 or R29 installation keep the database, private directory and keys. The app creates missing tables on first use. R27 introduced five tables for schedules, bookings, appointment changes, clients and sessions. The database user needs permission to create any missing tables. R29 adds private meal documents, photo views, AI quota reserves and nutrition receipts. No manual SQL or reinstallation is needed.
 4. As an admin open Members, Shop and Inquiries to initialize and verify the new tables. Assign staff roles and set pricing as needed.
 5. Confirm the root opens the guest page when signed out and direct studio links lead to sign-in. Test a member workout, logout and browser Back.
 

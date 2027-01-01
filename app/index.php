@@ -35,6 +35,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'HEAD') exit;
 <link rel="stylesheet" href="food.css?v=290">
 <link rel="stylesheet" href="nutrition29.css?v=290">
 <link rel="stylesheet" href="meal-plan29.css?v=290">
+<link rel="stylesheet" href="partners30.css?v=300">
 </head>
 <body>
 <section id="loader" role="status" aria-live="polite">
@@ -153,15 +154,15 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'HEAD') exit;
   </div>
  </header>
  <main id="view"></main>
- <footer><span class="mono">VP3 Fitness &nbsp; / &nbsp; R29</span><button data-route="account" id="syncSummary">Device storage</button></footer>
+ <footer><span class="mono">VP3 Fitness &nbsp; / &nbsp; R30</span><button data-route="account" id="syncSummary">Device storage</button></footer>
 </div>
 <div id="room" hidden></div>
 <div id="notice" hidden role="status"></div>
 <noscript>VP3 Fitness needs JavaScript to run the studio.</noscript>
-<script src="fitness-account.js?v=290"></script>
+<script src="fitness-account.js?v=300"></script>
 <script src="ai-panel.js?v=290"></script>
 <script src="capture15.js?v=280"></script>
-<script src="progress15.js?v=290"></script>
+<script src="progress15.js?v=300"></script>
 <script src="food-staples.js?v=281"></script>
 
 <script src="meal-storage29.js?v=290"></script>
@@ -176,6 +177,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'HEAD') exit;
 <script src="business.js?v=280"></script>
 <script src="booking.js?v=280"></script>
 <script src="calendar.js?v=280"></script>
-<script src="dashboard.js?v=290"></script>
+<script src="partners30.js?v=300"></script>
+<script src="dashboard.js?v=300"></script>
 </body>
 </html>

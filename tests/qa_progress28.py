@@ -52,6 +52,57 @@ def verify_retry(p):
     print('PASS R28 unconfirmed delivery, fresh preview, cancel, same reference and acknowledgement')
 
 
+def verify_personal_report30(p):
+    # Browser exercises the real journal, duplicate equipment updates and
+    # disclosure controls. The signed two-server test covers the receiver.
+    p.unroute('**/fitness-api.php?action=reports-*')
+    withdrawals = []
+
+    def respond(route):
+        req = route.request
+        action = parse_qs(urlsplit(req.url).query)['action'][0]
+        payload = dict(ok=True, state='ready', automatic=False, canDetail=True,
+                       detailed=True, workoutRevisions=True)
+        if action == 'reports-withdraw':
+            withdrawals.append(req.post_data_json)
+            payload['state'] = 'removed'
+        else:
+            assert action == 'reports-status'
+        return route.fulfill(json=payload)
+
+    p.route('**/fitness-api.php?action=reports-*', respond)
+    click(p, '[data-route=home]')
+    click(p, '[data-route=progress]')
+    p.get_by_text('Review or exclude a workout', exact=True).click()
+    p.get_by_text('Correct start time', exact=True).click()
+    before = p.evaluate('fitnessAccount.completedWorkouts()[0].start')
+    corrected = p.evaluate("""() => {
+        const t=Date.now()-3600000
+        return new Date(t-new Date(t).getTimezoneOffset()*60000).toISOString().slice(0,16)
+    }""")
+    p.locator('#start30').fill(corrected)
+    p.locator('#saveStart30').click()
+    expect(p.locator('#result28')).to_contain_text('Time updated in Fitness')
+    current = p.evaluate('fitnessAccount.completedWorkouts()[0].start')
+    assert before != current
+    assert p.evaluate("""async ([before,current])=>Object.values((await fitnessAccount.api('journal-list',
+        {account:fitnessAccount.user.id})).items).filter(v=>v.rows[0]?.originalStart30===before&&
+        v.rows[0]?.start===current).length""", [before, current]) == 2
+    assert not withdrawals
+    p.locator('#excludeCloud30').check()
+    p.locator('#toggle28').click()
+    expect(p.locator('#result28')).to_contain_text('VP3 report withdrawn.')
+    assert len(withdrawals) == 1 and withdrawals[0]['confirm'] and withdrawals[0]['start'] == current
+    click(p, '[data-route=account]')
+    expect(p.locator('#reportEntry')).to_have_count(0)
+    p.get_by_text('Withdraw one VP3 report', exact=True).click()
+    p.once('dialog', lambda d: d.accept())
+    click(p, '[data-action=reports-withdraw]')
+    expect(p.locator('#reportNote')).to_contain_text('Report withdrawn.')
+    assert len(withdrawals) == 2 and withdrawals[0] == withdrawals[1]
+    print('PASS R30 time correction in both journals, explicit exclusion withdrawal and retry for excluded workouts')
+
+
 def check(src):
     with fixture(src) as (db, port), browser() as (ctx, errors):
         url = f'http://127.0.0.1:{port}/'
@@ -136,6 +187,10 @@ def check(src):
         studio.locator('#modeHome').click()
         p.locator('#room iframe').wait_for(state='detached')
         verify_retry(p)
+        if p.locator('#legacyWarning30').count():
+            expect(p.locator('#legacyWarning30')).to_be_visible()
+            expect(p.locator('#reportEntry')).to_be_visible()
+            verify_personal_report30(p)
         assert not errors,errors
 
 

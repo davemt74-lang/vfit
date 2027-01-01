@@ -77,9 +77,12 @@ function fit_strength_report23(array $r):array {
     return ['sets'=>array_slice($sets,-48),'totalSets'=>count($sets),'totalReps'=>$n,
             'totalVolume'=>round($volume,1),'effort'=>round($effort,1),'muscles'=>$muscles];
 }
-function fit_report_payload(array $r,string $owner,bool $detail=false):array {
+function fit_report_payload(array $r,string $owner,bool $detail=false,bool $versioned=true):array {
     if (($r['kind']??0)!==1||($r['workspace']??'')!=='workout'||!empty($r['snapshot'])||!empty($r['excluded28'])||
         ($r['total']??0)<1||$r['total']>86400||empty($r['moves']))throw new InvalidArgumentException();
+    // A paired workout is a member's personal summary, even under a solo
+    // detail grant. No other participant, raw interaction or room is shared.
+    if(!empty($r['partner30']))$detail=false;
     $names=fit_report_moves23($detail);
     $values=array_column($r['energy']??[],1,0);
     $rows=[];
@@ -90,7 +93,7 @@ function fit_report_payload(array $r,string $owner,bool $detail=false):array {
     }
     $summary=[];
     foreach($rows as [$n,$t,$k])$summary[]=[$n,(int)round($t),$k===null?null:(int)round($k)];
-    $out=['ref'=>hash('sha256',$owner."\0".$r['id']."\0".$r['start']),'started'=>intdiv($r['start'],1000),
+    $out=['ref'=>fit_report_refs30($r,$owner)[$versioned?'ref':'legacyRef'],'started'=>intdiv($r['start'],1000),
         'seconds'=>(int)round($r['total']),'moves'=>$summary];
     if($detail)$out['details']=fit_strength_report23($r);
     return $out;
@@ -100,6 +103,21 @@ function fit_report_remote(string $secret,int $id,string $op,array $data=[],?cal
     $body=json_encode(['uid'=>$id,'ts'=>time(),'op'=>$op]+$data,JSON_THROW_ON_ERROR);
     return $request('/api/fitness-report-v1.php',['body'=>$body,
         'signature'=>hash_hmac('sha256',"VP3-Fitness/13\n".$body,$secret)]);
+}
+// A journal ID is stable across date corrections. The time-based R23 alias
+// lets an upgraded Cloud retire the old row without learning the journal ID.
+function fit_report_refs30(array $r,string $owner):array {
+    $scope=$owner."\0".$r['id'];
+    return ['ref'=>hash('sha256',"workout30\0".$scope),
+        'legacyRef'=>hash('sha256',$scope."\0".($r['originalStart30']??$r['start']))];
+}
+
+function fit_report_revision30(string $secret,int $id,string $key,string $ref):int {
+    try{$head=fit_report_remote($secret,$id,'workout-head',['approval'=>$key,'ref'=>$ref]);}
+    catch(Throwable){fit_fail(502,'Could not check the last shared version. Try again.');}
+    if(($head['state']??'')!=='ready'||!is_int($head['revision']??null)||$head['revision']<0||$head['revision']>=9007199254740991)
+        fit_fail(409,'Check your workout sharing permissions in VP3 Cloud.');
+    return $head['revision']+1;
 }
 function fitness_reports(string $action,array $data):never {
     $user=fit_current();
@@ -114,7 +132,7 @@ function fitness_reports(string $action,array $data):never {
     if (!fit_mysql()) $db->exec('CREATE TABLE IF NOT EXISTS fit_report_optin(owner TEXT PRIMARY KEY,binding TEXT NOT NULL,approval TEXT NOT NULL,started INTEGER NOT NULL)');
     $off=static function()use($db,$owner){$db->prepare('DELETE FROM fit_report_optin WHERE owner=?')->execute([$owner]);};
     if ($action==='reports-pause'){$off();fit_ok(['state'=>'paused','automatic'=>false]);}
-    if(!in_array($action,['reports-status','reports-preview','reports-enable','reports-send','reports-auto'],true))fit_fail(404,'Unknown reporting action.');
+    if(!in_array($action,['reports-status','reports-preview','reports-enable','reports-send','reports-auto','reports-withdraw'],true))fit_fail(404,'Unknown reporting action.');
     $pref=fit_row('SELECT * FROM fit_report_optin WHERE owner=?',[$owner]);
     $binding=hash('sha256',$owner.'|'.$user['vp3_id'].'|'.$user['version']);
     if ($pref&&!hash_equals($pref['binding'],$binding)){$off();$pref=null;}
@@ -138,11 +156,14 @@ function fitness_reports(string $action,array $data):never {
     $basic=hash('sha256',$key);$extended=hash('sha256',"fitness-detail-23|".$key);
     $autoDetail=$pref&&$permitted&&hash_equals($pref['approval'],$extended);
     if ($pref&&!$autoDetail&&!hash_equals($pref['approval'],$basic)){$off();$pref=null;}
-    $status=['automatic'=>(bool)$pref,'canDetail'=>$cap,'detailed'=>$permitted,'automaticDetail'=>$autoDetail];
+    $versioned=($out['workoutRevisions']??false)===true;
+    $status=['workoutRevisions'=>$versioned,'automatic'=>(bool)$pref,'canDetail'=>$cap,'detailed'=>$permitted,'automaticDetail'=>$autoDetail];
     if ($action==='reports-status')fit_ok(['state'=>'ready']+$status);
     if ($action==='reports-auto'&&!$pref)fit_ok(['state'=>'paused','automatic'=>false]);
-    if (in_array($action,['reports-enable','reports-send'],true)&&($data['confirm']??false)!==true)fit_fail(422,'Confirm sharing first.');
-    $detail=$action==='reports-auto'?$autoDetail:(($data['detail']??false)===true);
+    $withdraw=$action==='reports-withdraw';
+    if($withdraw&&!$versioned)fit_fail(409,'Update VP3 Cloud to withdraw one workout. You can still clear all reports in VP3.');
+    if (in_array($action,['reports-enable','reports-send','reports-withdraw'],true)&&($data['confirm']??false)!==true)fit_fail(422,'Confirm sharing first.');
+    $detail=!$withdraw&&($action==='reports-auto'?$autoDetail:(($data['detail']??false)===true));
     if ($detail&&!$permitted)fit_fail(409,'Open Reports & consent for the Fitness Specialist in VP3 Cloud and allow detailed reports.');
     if ($action==='reports-enable'){
         $db->prepare('REPLACE INTO fit_report_optin(owner,binding,approval,started) VALUES(?,?,?,?)')
@@ -154,28 +175,61 @@ function fitness_reports(string $action,array $data):never {
     $selected=null;
     foreach ($q->fetchAll(PDO::FETCH_COLUMN) as $encoded) {
         foreach(json_decode(fit_open($encoded),true,64,JSON_THROW_ON_ERROR) as $r){
-            if ($r['id']!==($data['id']??null)||$r['start']!==($data['start']??null))continue;
-            if(!empty($r['excluded28']))fit_fail(409,'Excluded workouts cannot be shared.');
-            if($selected!==null && $selected!=$r)fit_fail(409,'Resolve the conflicting workout copies before sharing.');
+            if ($r['id']!==($data['id']??null))continue;
+            if(!$withdraw&&!empty($r['excluded28']))fit_fail(409,'Excluded workouts cannot be shared.');
+            if($r['start']!==($data['start']??null)||(!$withdraw&&$selected!==null&&$selected!=$r))
+                fit_fail(409,'Resolve the conflicting workout copies before sharing.');
             $selected=$r;
         }
     }
     if($selected!==null){
         $r=$selected;
-        if ($action==='reports-auto'&&($r['start']<$pref['started']*1000||!fit_row('SELECT 1 FROM fit_report_optin WHERE owner=? AND binding=? AND approval=? AND started=?',[$owner,$binding,$pref['approval'],$pref['started']])))fit_ok(['state'=>'paused','automatic'=>false]);
-        try{$summary=fit_report_payload($r,$owner,$detail);}
+        $auto=$action==='reports-auto';
+        $paired=!empty($r['partner30']);
+        if($withdraw){
+            if($r['kind']!==1||$r['workspace']!=='workout'||!empty($r['snapshot']))fit_fail(422,'Choose a completed workout.');
+            $refs=fit_report_refs30($r,$owner);
+            $rev=fit_report_revision30($secret,$id,$key,$refs['ref']);
+            try{$sent=fit_report_remote($secret,$id,'workout-remove',$refs+['approval'=>$key,'revision'=>$rev]);}
+            catch(Throwable){fit_fail(502,'Withdrawal unconfirmed. Retry from My account.');}
+            if(($sent['state']??'')!=='removed')fit_fail(409,'The shared report or permission changed. Check VP3 and retry.');
+            fit_ok(['state'=>'removed']+$status);
+        }
+        // Paired summaries always require a deliberate owner preview. Date
+        // corrections are never future workouts, even if the date moved.
+        if ($auto&&($paired||isset($r['originalStart30'])||$r['start']<$pref['started']*1000||
+            !fit_row('SELECT 1 FROM fit_report_optin WHERE owner=? AND binding=? AND approval=? AND started=?',[$owner,$binding,$pref['approval'],$pref['started']])))
+            fit_ok(['state'=>'paused','automatic'=>(bool)$pref]);
+        if(!$versioned&&isset($r['originalStart30']))
+            fit_fail(409,'Update VP3 Cloud before sharing a corrected time to avoid a duplicate workout.');
+        try{$summary=fit_report_payload($r,$owner,$detail,$versioned);}
         catch(InvalidArgumentException){fit_fail(422,'Select a completed camera workout of at least one second.');}
-        if($action!=='reports-auto'){
-            $preview=hash_hmac('sha256',json_encode(['fitness-preview-23',$binding,$key,$summary],JSON_THROW_ON_ERROR),$secret);
+        $extra=[];
+        $prefix='';
+        if($versioned){
+            $refs=fit_report_refs30($r,$owner);
+            if($action==='reports-send'){
+                if(!is_string($data['preview']??null)||!preg_match('/^([1-9][0-9]{0,15})[.][a-f0-9]{64}$/D',$data['preview'],$match))
+                    fit_fail(409,'Preview this workout again.');
+                $rev=(int)$match[1];
+            }else $rev=fit_report_revision30($secret,$id,$key,$summary['ref']);
+            $extra=['legacyRef'=>$refs['legacyRef'],'revision'=>$rev,'automatic'=>$auto];
+            $prefix=$rev.'.';
+        }
+        if(!$auto){
+            $signed=['fitness-preview-23',$binding,$key,$summary];
+            if($versioned)$signed[]=$extra;
+            $preview=$prefix.hash_hmac('sha256',json_encode($signed,JSON_THROW_ON_ERROR),$secret);
             if($action==='reports-preview'){
                 unset($summary['ref']);
-                fit_ok(['state'=>'preview','summary'=>$summary,'preview'=>$preview]+$status);
+                fit_ok(['state'=>'preview','summary'=>$summary,'preview'=>$preview,'personalOnly'=>$paired]+$status);
             }
             if(!is_string($data['preview']??null)||!hash_equals($preview,$data['preview']))
                 fit_fail(409,'The workout or permission changed. Preview it again before sending.');
         }
-        try{$sent=fit_report_remote($secret,$id,'send',['summary'=>$summary,'approval'=>$key]);}
+        try{$sent=fit_report_remote($secret,$id,$versioned?'workout-send':'send',['summary'=>$summary,'approval'=>$key]+$extra);}
         catch(Throwable){fit_fail(502,'Delivery unconfirmed. Retry the workout in My account.');}
+        if (($sent['state']??'')==='stale')fit_fail(409,'A newer change or withdrawal is on file. Preview the current workout in My account.');
         if (($sent['state']??'')!=='sent')fit_fail(409,'Check your Fitness Specialist access and consent.');
         fit_ok(['state'=>'sent']+$status);
     }

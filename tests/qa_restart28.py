@@ -22,7 +22,7 @@ def main(site):
         auth(p,True)
         studio(p)
         f=p.locator('#room iframe').element_handle().content_frame()
-        assert f.evaluate("fitnessBuild===280")
+        assert f.evaluate("fitnessBuild===300")
         assert f.evaluate('''()=>{
             const steps=['Arm sweep','Side reach'].map(move=>({station:'free',move,kind:'move',seconds:30}))
             const plan={total:30,rules:steps,sequence:steps}
@@ -116,11 +116,28 @@ def main(site):
         assert f.evaluate('plans.at(-1).sequence[0].targets28')=={'left':5,'right':None,'rest':30,'reps':8}
         assert p.evaluate("async()=>{await fitnessAccount.flush();return fitnessAccount.sync}")=='synced'
         print('PASS editable per-side loads, reps and rest sync')
+        # The virtual camera is blank. Keep its actual video track and
+        # MediaRecorder but supply one visible torso, then a bystander.
+        f.evaluate("""()=>{
+          window.present30=0
+          const person=x=>Array.from({length:33},(_,i)=>({x:x+(i%2?.05:-.05),y:i<13?.25:i<23?.44:i<25?.55:i<27?.72:.93,z:0,visibility:.99}))
+          window.createSceneDetector30=async()=>({close(){},detectForVideo(){
+            const landmarks=[person(.3),person(.7)].slice(0,present30)
+            return {landmarks,worldLandmarks:landmarks}
+          }})
+        }""")
         f.locator('#workRecord').click()
         f.locator('#wdStart').click()
         wait_live()
+        f.wait_for_function('()=>waitUntil<=performance.now()',timeout=40000)
+        assert f.evaluate('sessionCamera.clipStart===null&&sessionCamera.recording')
+        f.evaluate('window.present30=1')
         f.wait_for_function('sessionCamera.clipStart!==null')
         p.wait_for_timeout(1500)
+        f.evaluate('window.present30=2')
+        f.wait_for_function('!sessionCamera.recording&&!workoutRecordings.busy')
+        assert f.evaluate('live&&tracker.running')
+        print('PASS empty room not recorded, solo clip ended automatically on bystander')
         f.locator('#wdStart').click()
         f.wait_for_function('!live&&!workoutRecordings.busy')
         f.locator('#wdStart').click()

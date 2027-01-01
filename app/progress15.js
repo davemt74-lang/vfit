@@ -244,7 +244,7 @@ window.fitnessProgress=(()=>{
      ${selected.historyOnly?'<p>Saved to history only</p>':''}<p class=b15Note>${esc(selected.note)}</p><div class=b15Mini>${Object.keys(fields).filter(k=>Number.isFinite(m[k])).map(k=>metric(fields[k],format(k,m[k],unit),window.nutrition29.source(selected,k))).join('')}</div>
      <div><button class="quiet b15Danger" id=b15Delete>Delete this check-in</button></div>`:''}</section>
     <section class=b15Card><h3>Camera workouts · ${dayTitle(date)}</h3>
-    ${work.length?work.map(r=>`<div class="b15Line b15Item"><b>${esc(r.plan||'Open session')}</b><span>${duration(r.total)} · ${energy([r])} est. kcal</span></div><p>${(r.moves||[]).map(([name,v])=>esc(name)+' '+duration(v)).join(' · ')}</p>`).join(''):'<p>No camera workouts on this day.</p>'}
+    ${work.length?work.map(r=>`<div class="b15Line b15Item"><b>${esc(r.plan||'Open session')}</b><span>${duration(r.total)}${r.partner30&&Number.isInteger(r.reps30)?' · '+r.reps30+' reps':''} · ${energy([r])} est. kcal</span></div><p>${(r.moves||[]).map(([name,v])=>esc(name)+' '+duration(v)).join(' · ')}</p>`).join(''):'<p>No camera workouts on this day.</p>'}
     <button class=inline data-launch="workout:history">Open workout history →</button></section>
     <section class=b15Card id=n29Diary></section></div>
     <aside class=b15Flow><section class=b15Card id=b15Calendar></section>
@@ -325,16 +325,22 @@ window.fitnessProgress=(()=>{
   $('workload28').innerHTML=!trend.length?'<p>No muscle timing in this period.</p>':
    trend.slice(0,4).map(item).join('')+(trend.length>4?`<details><summary>See ${trend.length-4} more sides</summary>${trend.slice(4).map(item).join('')}</details>`:'')
  }
- // Exclusions are reversible journal edits. They cannot remove a report
- // that a member has already sent to a connected site.
+ // A local exclusion works offline. Ask separately before contacting
+ // Cloud, and never claim withdrawal on a missing acknowledgement.
  function historyControls(c,render){
   const {valid,account,localDay,change,s}=c,owner=account.user.id
   const choose=$('history28'),toggle=$('toggle28'),msg=$('result28')
+  const date=$('start30'),saveTime=$('saveStart30'),withdraw=$('excludeCloud30')
+  const localTime=ms=>new Date(ms-new Date(ms).getTimezoneOffset()*60000).toISOString().slice(0,16)
   let options=[],waiting=false
   function state(){
    const row=options[choose.selectedIndex]
    toggle.textContent=row?.excluded28?'Include again':'Exclude from progress'
-   toggle.disabled=!row||waiting
+   toggle.disabled=saveTime.disabled=date.disabled=!row||waiting
+   date.max=localTime(Date.now())
+   date.value=row?localTime(row.start):''
+   withdraw.checked=false
+   withdraw.parentElement.hidden=!row||!!row.excluded28||!account.user?.vp3
    const steps=row?.guide28?.steps||[]
    $('guide28').replaceChildren(...steps.map(step=>{
     const item=document.createElement('li')
@@ -351,21 +357,56 @@ window.fitnessProgress=(()=>{
    const value=choose.value
    options=account.selectWorkouts(account.rows('sessions'),Date.now(),true)
    choose.replaceChildren(...options.map(r=>new Option(
-    (r.excluded28?'Excluded · ':'')+new Date(r.start).toLocaleString()+' · '+duration(r.total)+' · '+(r.plan||r.moves?.[0]?.[0]||'Free session'),
+    (r.excluded28?'Excluded · ':'')+new Date(r.start).toLocaleString()+' · '+duration(r.total)+(r.partner30&&Number.isInteger(r.reps30)?' · '+r.reps30+' reps':'')+' · '+(r.plan||r.moves?.[0]?.[0]||'Free session'),
     JSON.stringify([r.id,r.start]))))
    if(value&&Array.from(choose.options).some(o=>o.value===value))choose.value=value
    choose.disabled=!options.length||waiting
    state()
   }
-  choose.onchange=state
+  choose.onchange=()=>{msg.textContent='';state()}
+  saveTime.onclick=async()=>{
+   const row=options[choose.selectedIndex]
+   if(waiting||!valid()||!row)return
+   const corrected=new Date(date.value).getTime()
+   if(!Number.isFinite(corrected)||corrected>Date.now()||localTime(corrected)!==date.value){
+    msg.textContent='Choose a valid past time.';return
+   }
+   if(localTime(row.start)===date.value){msg.textContent='Start time unchanged.';return}
+   waiting=true;toggle.disabled=choose.disabled=saveTime.disabled=true
+   try{
+    const synced=await account.correctStart30(owner,row.id,row.start,corrected)
+    if(valid())msg.textContent=synced?'Time updated in Fitness. Preview and send again in My account to correct a shared report.':'Saved here. Check sync in My account.'
+   }catch(e){if(valid())msg.textContent=e.message}
+   finally{
+    waiting=false
+    if(valid()){
+     refresh()
+     const index=options.findIndex(r=>r.id===row.id&&r.start===corrected)
+     if(index>=0)choose.selectedIndex=index
+     state();render()
+    }
+   }
+  }
   toggle.onclick=async()=>{
    const row=options[choose.selectedIndex]
    if(waiting||!valid()||!row)return
-   waiting=true;toggle.disabled=choose.disabled=true
+   const remove=!row.excluded28&&account.user.vp3&&withdraw.checked
+   waiting=true;toggle.disabled=choose.disabled=saveTime.disabled=true
    msg.textContent='Updating workout…'
    try{
     const synced=await account.setExcluded(owner,row.id,row.start,!row.excluded28)
-    if(valid())msg.textContent=synced?'Workout updated.':'Saved here. Check sync in My account.'
+    let outcome=synced?'Workout updated.':'Saved here. Check sync in My account.'
+    if(remove&&valid()){
+     let removed=false
+     if(synced){
+      try{
+       const result=await account.api('reports-withdraw',{account:owner,id:row.id,start:row.start,confirm:true})
+       removed=result.state==='removed'
+      }catch{}
+     }
+     outcome+=removed?' VP3 report withdrawn.':' VP3 withdrawal unconfirmed. Check access and retry in My account.'
+    }
+    if(valid())msg.textContent=outcome
    }catch(e){if(valid())msg.textContent=e.message}
    finally{waiting=false;if(valid()){refresh();render()}}
   }
@@ -425,7 +466,12 @@ window.fitnessProgress=(()=>{
    <details><summary>Review or exclude a workout</summary><div class=b15Flow>
    <label>All saved camera workouts<select id=history28></select></label>
    <details hidden><summary>Guide steps and outcomes</summary><p>Rep and weight targets describe the plan. Only observed movement contributes to your records.</p><ol id=guide28></ol></details>
-   <p>Exclusion removes a workout from Fitness totals, suggestions and future sharing. Past reports in VP3 stay unchanged.</p>
+   <details><summary>Correct start time</summary><div class=b15Flow>
+   <label>Local date and time<input id=start30 type=datetime-local></label>
+   <button class=outline id=saveStart30>Update time in Fitness</button>
+   <p>To update VP3, preview and send the corrected workout in My account. Older versions of Cloud need an upgrade first.</p></div></details>
+   <p>Exclusion removes a workout from Fitness totals, suggestions and future sharing. Including it again keeps it private until you send it.</p>
+   <label hidden><input type=checkbox id=excludeCloud30> Also withdraw the shared report from VP3</label>
    <div class=b15Line><button class=outline id=toggle28>Exclude from progress</button><span role=status id=result28></span></div></div></details></section>
    <section class=b15Card id=n29Progress></section>
    <div class=b15Split><div class=b15Flow>
