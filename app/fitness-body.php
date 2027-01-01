@@ -102,13 +102,29 @@ function body_profile(mixed $profile,bool $metricsOnly=false): array
 }
 function body_checkin(mixed $entry): array
 {
-    if (!is_array($entry) || array_diff_key($entry,array_flip(['date','note','metrics']))) fit_fail(422,'Invalid check-in.');
+    if (!is_array($entry) || array_diff_key($entry,array_flip(['date','note','metrics','measured','estimated']))) fit_fail(422,'Invalid check-in.');
     $d=$entry['date']??null;
     if (!is_string($d) || !preg_match('/^(\d{4})-(\d\d)-(\d\d)$/D',$d,$m)
         || !checkdate((int)$m[2],(int)$m[3],(int)$m[1]) || $d<'1900-01-01' || $d>gmdate('Y-m-d',time()+14*3600)) {
         fit_fail(422,'Choose a valid check-in date.');
     }
-    return ['date'=>$d,'note'=>body_text($entry['note']??'',1000),'metrics'=>(object)body_profile($entry['metrics']??[],true)];
+    $metrics=body_profile($entry['metrics']??[],true);
+    $out=['date'=>$d,'note'=>body_text($entry['note']??'',1000),'metrics'=>(object)$metrics];
+    // A missing list on pre-R29 records means the origin is unknown. An
+    // explicit empty list is a snapshot with no new measurements.
+    $remaining=$metrics;
+    unset($remaining['targetMass']);
+    foreach (['measured','estimated'] as $source) {
+        if (!array_key_exists($source,$entry)) continue;
+        $keys=$entry[$source];
+        if (!is_array($keys) || !array_is_list($keys) || !isset($entry['measured'])) fit_fail(422,'Check measurement sources.');
+        foreach ($keys as $key) {
+            if (!is_string($key) || !isset($remaining[$key])) fit_fail(422,'Check measurement sources.');
+            unset($remaining[$key]);
+        }
+        $out[$source]=$keys;
+    }
+    return $out;
 }
 
 // Accept the JPEGs produced by the capture canvas without requiring GD.
@@ -209,7 +225,7 @@ function fitness_body(string $action,array $data): never
     $owner=fit_user()['id'];
     if (($data['account']??null)!==$owner) fit_fail(403,'Account changed. Reopen My body.');
     $allowed=[
-        'body-list'=>[],'body-photo'=>['id','angle'],'body-save'=>['profile','entry'],
+        'body-list'=>[],'body-photo'=>['id','angle'],'body-save'=>['profile','entry'],'body-history'=>['entry'],
         'body-add'=>['id','angle','data'],'body-remove'=>['id','angle'],'body-delete'=>['id'],'body-clear'=>[]
     ];
     if (!isset($allowed[$action])) fit_fail(404,'Unknown operation.');
@@ -227,6 +243,9 @@ function fitness_body(string $action,array $data): never
     if ($action==='body-save') {
         $new=body_profile($data['profile']??null);
         if (array_key_exists('entry',$data)) $entry=body_checkin($data['entry']);
+    } elseif ($action==='body-history') {
+        $entry=body_checkin($data['entry']??null);
+        $entry['historyOnly']=true;
     }
     if ($action==='body-add') $image=body_jpeg($data['data']??null);
     $db=fit_db();
@@ -275,7 +294,7 @@ function fitness_body(string $action,array $data): never
         $extra=[];
         if ($write) {
             ++$version;
-            if ($action==='body-save' || $action==='body-clear') {
+            if ($sealed===null || $action==='body-save' || $action==='body-clear') {
                 $sealed=body_pack("profile/$owner",json_encode((object)($new??[]),JSON_THROW_ON_ERROR));
             }
             if ($row) {

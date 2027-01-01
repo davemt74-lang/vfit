@@ -60,15 +60,25 @@ window.fitnessBody=(()=>{
   if(!id||owner!==id||!store)return {active:false,offline:!!id}
   let version=store.version
   const data=()=>{if(id!==owner||id!==current()||!store)throw Error('Reopen this studio.');return store}
-  async function update(profile,log=false){
+  async function update(profile,measured=null){
    validate(profile)
-   const r=await commit('save',{profile,...(log?{entry:{date:localDay(),note:'',metrics:metrics(profile)}}:{})},version)
+   const r=await commit('save',{profile,...(measured?{entry:{date:localDay(),note:'',metrics:metrics(profile),measured}}:{})},version)
    version=r.version
   }
   return {active:true,get profile(){return {...data().profile}},get summary(){return window.fitnessProgress.week(data(),account)},
    get recommendation(){return this.summary?.recommendation||null},
    get checkins(){
-    return data().entries.map(({date,created,metrics,photos,id,calibration})=>({date,created,metrics:{...metrics},photos:[...photos],id,calibration:calibration?{...calibration}:null}))
+    return data().entries.map(e=>({
+     date:e.date,created:e.created,metrics:{...e.metrics},photos:[...e.photos],id:e.id,calibration:e.calibration?{...e.calibration}:null,
+     sources:Object.fromEntries(Object.keys(e.metrics).map(k=>[k,window.nutrition29.source(e,k)]))
+    }))
+   },
+   async comparison(keys){
+    const dates=keys.map(key=>data().entries.find(e=>e.id===key)?.date)
+    if(dates.length!==2||dates.some(d=>!d))throw Error('Choose two check-ins.')
+    const result=await window.nutrition29.compare(account,dates)
+    data()
+    return result
    },
    async photo(key,angle){
     if(!data().entries.some(e=>e.id===key&&e.photos.includes(angle)))return null
@@ -80,7 +90,7 @@ window.fitnessBody=(()=>{
     const next={...data().profile}
     if(v)next.calibration={...v}
     else delete next.calibration
-    await update(next,!!v)
+    await update(next,v?[]:null)
    },
    async saveTwin(v){
     const p={...data().profile}
@@ -90,7 +100,7 @@ window.fitnessBody=(()=>{
    async saveMass(kg,unit){
     const p={...data().profile,unit:unit==='kg'?'metric':'us'}
     if(kg)p.mass=+kg.toFixed(4);else delete p.mass
-    await update(p,!!kg)
+    await update(p,kg?['mass']:null)
    }}
  }
  const reminder=s=>{
@@ -121,6 +131,7 @@ window.fitnessBody=(()=>{
  }
  function body(c){
   const {root,s,valid,change,photo,request,toast}=c,p=s.profile,old=legacy()
+  const entered=new Set(),estimated=new Set()
   let unit=p.unit||'us',photos={},proposals={},savedId=null
   pending=()=>Object.keys(photos).length>0
   const input=k=>`<label>${fields[k]}<span class=b15Value><input id="bp-${k}" type=number step=any inputmode=decimal><small></small></span></label>`
@@ -145,7 +156,9 @@ window.fitnessBody=(()=>{
    <p>AI reviews and VP3 reports have separate sharing controls. They exclude photos and profile fields.</p></section>
    <section id=b15Checkin class=b15Card><div class=b15Line><h2>Check-in</h2><span class="mono b15Tag">${esc(reminder(s)||'Optional')}</span></div>
    <label class=b15Check><input type=checkbox id=b15Record checked>Save a dated copy of my measurements in the diary</label>
-   <div id=b15RecordFields class=b15Flow><label>Date<input id=b15Date type=date required value="${localDay()}" max="${localDay()}"></label>
+   <div id=b15RecordFields class=b15Flow><label>Date<input id=b15Date type=date required value="${localDay()}" min="1900-01-01" max="${localDay()}"></label>
+   <label class=b15Check><input type=checkbox id=b15History>Save to history only. Keep my current profile and calibration.</label>
+   <p id=b15Sources>Re-enter any measurement you took today, even if unchanged. Other values are marked as carried forward.</p>
    <label>Diary note<textarea id=b15Note maxlength=1000 rows=2 placeholder="What changed since your last workout?"></textarea></label>
    <div id=b15Stage class=b15Flow></div></div><div id=b15Result role=status></div>
    <div class=b15Line><button type=submit class=primary id=b15Save>Save profile & check-in</button><button type=button class=outline id=b15Capture>Take photos or upload</button></div>
@@ -167,13 +180,17 @@ window.fitnessBody=(()=>{
    <button class=primary id=b15StartCapture>Start guided capture</button><button class=inline data-route=diary>View diary · ${s.entries.length} saved →</button></section>
    <details class=b15Card><summary>Storage & privacy</summary><p>Your encrypted profile and photos sync to your Fitness account. Captures stay in memory until you save. Room and camera settings stay on each device.</p>
    <p>${(s.usedBytes/1048576).toFixed(1)} MB of ${Math.round(s.quotaBytes/1048576)} MB used for photos</p>
-   <button class="outline b15Danger" id=b15Erase>Delete profile and diary</button></details></aside></div>`
+   <button class="outline b15Danger" id=b15Erase>Delete body profile and body diary</button><p>Manage meals separately in Food &amp; Diet.</p></details></aside></div>`
   const field=k=>$('bp-'+k),form=$('b15Profile'),record=$('b15Record'),save=$('b15Save')
   const message=(m,error=false)=>{if(!valid())return;const el=$('b15Result');el.textContent=m;el.classList.toggle('b15Danger',error);if(error)el.scrollIntoView({block:'center'})}
   const value=k=>field(k).value===''?undefined:+(field(k).dataset.raw??(+field(k).value*factor(k,unit)).toFixed(4))
   const draw=(k,v)=>{const el=field(k);el.value=number(k,v,unit);el.nextElementSibling.textContent=suffix(k,unit);if(Number.isFinite(v))el.dataset.raw=v;else delete el.dataset.raw}
   const scale=()=>$('b15Scale').textContent=format('height',value('height'),unit)
-  for(const k of Object.keys(fields)){draw(k,p[k]);field(k).oninput=()=>{delete field(k).dataset.raw;scale()}}
+  for(const k of Object.keys(fields)){draw(k,p[k]);field(k).oninput=()=>{
+   delete field(k).dataset.raw
+   if(k!=='targetMass'){entered.add(k);estimated.delete(k)}
+   scale()
+  }}
   scale()
   field('unit').onchange=()=>{
    const data=Object.entries(fields).map(([k])=>[k,value(k)]);unit=field('unit').value
@@ -181,19 +198,25 @@ window.fitnessBody=(()=>{
    scale();stage()
   }
   if($('b15Import')){
-   $('b15Import').onclick=()=>{for(const [k,v] of Object.entries(old))if(field(k).value==='')draw(k,v);scale();toast('Review imported values before saving.')}
+   $('b15Import').onclick=()=>{
+    for(const [k,v] of Object.entries(old))if(field(k).value===''){draw(k,v);entered.delete(k);estimated.delete(k)}
+    scale();toast('Review imported values before saving.')
+   }
    $('b15Forget').onclick=()=>{if(confirm('Remove the old device calibration and weight?')){discard();$('b15Forget').closest('.b15Import').remove()}}
   }
   $('b15SaveLink').onclick=()=>$('b15Checkin').scrollIntoView()
   $('b15Erase').onclick=async()=>{
-   if(!confirm('Permanently delete your synced profile, check-ins, photos and the old calibration on this device? Your workouts and previously shared reports will stay.'))return
-   try{await change('clear',{});if(valid()){photos={};discard();request('body',true);toast('Profile and diary removed.')}}
+   if(!confirm('Delete your body profile, body check-ins, body photos and the old calibration on this device? Your food diary, workouts and shared reports will stay.'))return
+   try{await change('clear',{});if(valid()){photos={};discard();request('body',true);toast('Body profile and body diary removed. Food diary unchanged.')}}
    catch(e){toast(e.message)}
   }
-  record.onchange=()=>{
+  const historyOnly=()=>record.checked&&$('b15History').checked
+  $('b15Date').onchange=()=>{$('b15History').checked=$('b15Date').value<localDay();record.onchange()}
+  $('b15History').onchange=record.onchange=()=>{
    if(pending())record.checked=true
    $('b15RecordFields').hidden=$('b15Date').disabled=!record.checked
-   save.textContent=savedId?'Retry remaining photos':record.checked?'Save profile & check-in':'Save profile'
+   $('b15Sources').textContent=historyOnly()?'Only measurements you enter or apply here are recorded. Re-enter height for a dated 3D twin. Your current profile stays unchanged.':'Re-enter any measurement you took on this date, even if unchanged. Other values are marked as carried forward.'
+   save.textContent=savedId?'Retry remaining photos':historyOnly()?'Save to history only':record.checked?'Save profile & check-in':'Save profile'
   }
   function stage(){
    const ids=Object.keys(photos),proposed=joints.filter(k=>Number.isFinite(proposals[k]))
@@ -203,7 +226,7 @@ window.fitnessBody=(()=>{
    for(const el of root.querySelectorAll('[data-retake]'))el.onclick=()=>camera(+el.dataset.retake)
    for(const el of root.querySelectorAll('[data-drop]'))el.onclick=()=>{delete photos[el.dataset.drop];proposals={};stage()}
    if($('b15Apply'))$('b15Apply').onclick=()=>{
-    for(const k of proposed)draw(k,proposals[k])
+    for(const k of proposed){draw(k,proposals[k]);entered.delete(k);estimated.add(k)}
     $('b15Joints').open=true;$('b15Joints').scrollIntoView({block:'center'})
    }
    record.onchange()
@@ -226,16 +249,22 @@ window.fitnessBody=(()=>{
    for(const k of Object.keys(fields))if(value(k)!=null)profile[k]=value(k)
    for(const k of ['frequency','minutes','age'])if(field(k).value)profile[k]=+field(k).value
    for(const k of ['experience','equipment','goal','reminder','mobility'])if(field(k).value.trim())profile[k]=field(k).value.trim()
-   try{validate(profile)}catch(e){message(e.message,true);return}
+   const history=historyOnly()
+   if(!history)try{validate(profile)}catch(e){message(e.message,true);return}
    const ids=Object.keys(photos)
    if(ids.length&&!$('b15Consent')?.checked){message('Confirm that you want to save the selected photos.',true);return}
-   const entry={date:$('b15Date').value,note:$('b15Note').value.trim(),metrics:metrics(profile)}
-   if(!savedId&&record.checked&&entry.date!==localDay()&&!confirm('Also update your current profile with the measurements from this backdated entry?'))return
+   const values=metrics(profile),present=k=>Number.isFinite(values[k])
+   const entry={date:$('b15Date').value,note:$('b15Note').value.trim(),metrics:values,measured:[...entered].filter(present),estimated:[...estimated].filter(present)}
+   if(history){
+    for(const k of Object.keys(values))if(!entered.has(k)&&!estimated.has(k))delete values[k]
+    if(!Object.keys(values).length&&!ids.length&&!entry.note){message('Enter a measurement, note or photo for this date.',true);return}
+    if(values.height)try{validate({...values,unit})}catch(e){message(e.message,true);return}
+   }
    form.inert=save.disabled=true
    try{
     if(!savedId){
-     message('Saving profile…')
-     savedId=(await change('save',{profile,...(record.checked?{entry}:{})})).entryId
+     message(history?'Saving check-in…':'Saving profile…')
+     savedId=(history?await change('history',{entry}):await change('save',{profile,...(record.checked?{entry}:{})})).entryId
     }
     for(const [j,i] of ids.entries()){
      if(!valid())return

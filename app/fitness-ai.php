@@ -10,6 +10,13 @@ const FIT_AI_MODELS = ['openai'=>'gpt-5.4-mini', 'claude'=>'claude-haiku-5-5'];
 const FIT_AI_URLS = ['openai'=>'https://api.openai.com/v1/', 'claude'=>'https://api.anthropic.com/v1/'];
 
 function fit_ai_schema(PDO $db): void {
+    // Preserve the configured shared ceilings. Owners can reserve capacity for coaching.
+    if (!fit_mysql() || !$db->query("SHOW TABLES LIKE 'fitness_ai_food29'")->fetchColumn()) {
+        $db->exec("CREATE TABLE IF NOT EXISTS fitness_ai_food29 (
+            id INTEGER PRIMARY KEY, reserve_member INTEGER NOT NULL, reserve_site INTEGER NOT NULL,
+            vision_revision VARCHAR(32) NOT NULL)");
+    }
+    $db->exec("INSERT ".(fit_mysql()?'IGNORE':'OR IGNORE')." INTO fitness_ai_food29 VALUES(1,0,0,'')");
     if (fit_mysql()) return;
     $db->exec("CREATE TABLE IF NOT EXISTS fitness_ai_policy (
         id INTEGER PRIMARY KEY CHECK(id=1), provider TEXT NOT NULL DEFAULT 'off',
@@ -36,9 +43,15 @@ function fit_ai_row(PDO $db, string $provider): ?array {
 function fit_ai_counts(PDO $db, string $member, string $category='review'): array {
     $q = $db->prepare('SELECT COUNT(*) AS site, COUNT(CASE WHEN `member`=? THEN 1 END) AS personal,
         COALESCE(SUM(completed),0) AS completed, COALESCE(MAX(CASE WHEN `member`=? THEN sent END),0) AS `last`
-        FROM fitness_ai_attempts WHERE sent>=? AND category=?');
-    $q->execute([$member, $member, (intdiv(time(),86400)*86400), $category]);
+        FROM fitness_ai_attempts WHERE sent>=? AND '.($category==='review'?"category IN ('review','food')":'category=?'));
+    $q->execute([$member,$member,(intdiv(time(),86400)*86400),...($category==='review'?[]:[$category])]);
     return array_map('intval', $q->fetch(PDO::FETCH_ASSOC));
+}
+
+function fit_ai_food_left29(PDO $db,string $uid,array $policy,array $budget):int {
+    $used=fit_ai_counts($db,$uid,'food');
+    return max(0,min($policy['site_cap']-$budget['reserve_site']-$used['site'],
+                     $policy['user_cap']-$budget['reserve_member']-$used['personal']));
 }
 
 function fit_ai_status(PDO $db, array $user): array {
@@ -52,7 +65,12 @@ function fit_ai_status(PDO $db, array $user): array {
         'revision'=>$available ? $row['revision'] : '',
         'remaining'=>$available ? max(0,min($policy['site_cap']-$counts['site'],$policy['user_cap']-$counts['personal'])) : 0
     ];
+    $budget=$db->query('SELECT * FROM fitness_ai_food29 WHERE id=1')->fetch(PDO::FETCH_ASSOC);
+    $status['foodRemaining']=min($status['remaining'],fit_ai_food_left29($db,$user['id'],$policy,$budget));
+    $status['foodVision']=$available && $row['revision']===$budget['vision_revision'];
     if (!empty($user['admin'])) {
+        $status['reserveSite']=(int)$budget['reserve_site'];
+        $status['reserveMember']=(int)$budget['reserve_member'];
         $status['siteCap'] = (int)$policy['site_cap'];
         $status['userCap'] = (int)$policy['user_cap'];
         $status['used'] = $counts['site'];
@@ -262,6 +280,11 @@ function fit_ai_execute(PDO $db,array $user,string $action,array $data,callable 
             $row = fit_ai_row($db,$provider);
             fit_ai_require($db,$row && $row['checked'] && ($data['revision']??null)===$row['revision'],409,'Save and test this configuration before enabling it.');
         }
+        $prior=$db->query('SELECT * FROM fitness_ai_food29 WHERE id=1')->fetch(PDO::FETCH_ASSOC);
+        $rs=$data['reserveSite']??min($site,(int)$prior['reserve_site']);
+        $rm=$data['reserveMember']??min($member,(int)$prior['reserve_member']);
+        fit_ai_require($db,is_int($rs)&&$rs>=0&&$rs<=$site&&is_int($rm)&&$rm>=0&&$rm<=$member,422,'Reserve coaching requests within each daily limit.');
+        $db->prepare('UPDATE fitness_ai_food29 SET reserve_site=?,reserve_member=? WHERE id=1')->execute([$rs,$rm]);
         $db->prepare('UPDATE fitness_ai_policy SET provider=?, site_cap=?, user_cap=? WHERE id=1')->execute([$provider,$site,$member]);
         $db->commit();
         return fit_ai_status($db,$user);
@@ -322,15 +345,19 @@ function fit_ai_execute(PDO $db,array $user,string $action,array $data,callable 
     if (!$test) fit_ai_require($db,$policy['provider']===$provider && $row['checked'] && ($food || ($data['model']??null)===$row['model']),409,'AI settings changed. Reopen this review before sending data.');
     $counts = fit_ai_counts($db,$user['id'],$category);
     fit_ai_require($db,$counts['site']<($test?30:$policy['site_cap']) && $counts['personal']<($test?30:$policy['user_cap']),429,'Daily request limit reached. Limits reset at midnight UTC.');
+    if ($food) {
+        $budget=$db->query('SELECT * FROM fitness_ai_food29 WHERE id=1')->fetch(PDO::FETCH_ASSOC);
+        fit_ai_require($db,fit_ai_food_left29($db,$user['id'],$policy,$budget)>0,429,'Meal photo limit reached. Remaining requests are reserved for coaching.');
+    }
     fit_ai_require($db,$counts['last']<=time()-($test?2:8),429,'Please wait a few seconds between requests.');
     $db->prepare('DELETE FROM fitness_ai_attempts WHERE sent<?')->execute([time()-172800]);
-    $db->prepare('INSERT INTO fitness_ai_attempts(`member`,sent,category,provider) VALUES(?,?,?,?)')->execute([$user['id'],time(),$category,$provider]);
+    $db->prepare('INSERT INTO fitness_ai_attempts(`member`,sent,category,provider) VALUES(?,?,?,?)')->execute([$user['id'],time(),$food?'food':$category,$provider]);
     $id = $db->lastInsertId();
     $db->commit();
 
     $body = match (true) {
         $test => null,
-        $food => fit_food_ai_request($provider,$row['model'],$image),
+        $food => fit_food_ai_request($provider,$row['model'],$image,$data['kind']??'meal'),
         default => fit_ai_request($provider,$row['model'],$kind,$summary)
     };
     $key = fit_open($row['sealed']);
@@ -346,9 +373,13 @@ function fit_ai_execute(PDO $db,array $user,string $action,array $data,callable 
         if (str_contains($reply,$key)) fit_fail(502,'The response was withheld.');
         $result = $food ? fit_food_ai_result($reply) : ['review'=>$reply];
     }
+    if ($food) {
+        if (($data['kind']??'')==='label' && count($result['ingredients'])!==1) fit_fail(422,'Review one product label at a time.');
+        $db->prepare('UPDATE fitness_ai_food29 SET vision_revision=? WHERE id=1')->execute([$row['revision']]);
+    }
     $db->prepare('UPDATE fitness_ai_attempts SET completed=1 WHERE id=?')->execute([$id]);
     $status = fit_ai_status($db,$user);
-    return $test ? $status : $result + ['remaining'=>$status['remaining']];
+    return $test ? $status : $result + ['remaining'=>$status[$food?'foodRemaining':'remaining']];
 }
 
 function fitness_ai(string $action,array $data): never {

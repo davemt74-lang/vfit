@@ -4,11 +4,13 @@ cd "$(dirname "$0")/.."
 php_bin="${PHP_BINARY:-php}"
 export PHP_BINARY="$php_bin"
 export PYTHONDONTWRITEBYTECODE=1
-python3 scripts/build.py --verify-r28
+python3 scripts/build.py --verify-r29
 for file in dist/site/*.php; do "$php_bin" -l "$file" >/dev/null; done
 for file in dist/site/*.js dist/site/home/*.js; do node --check "$file"; done
 node tests/statsTest.cjs
 node tests/records28.cjs
+node tests/food_editor29.cjs
+node tests/nutrition29.cjs
 node tests/capture28.cjs dist/site
 node tests/adaptiveTest.cjs
 node tests/adaptivePlanTest.cjs
@@ -21,9 +23,13 @@ fi
 "$php_bin" tests/reporting.php dist/site "$cloud"
 fixture=$(mktemp -d)
 trap 'rm -rf -- "$fixture"' EXIT
-python3 -m zipfile -e dist/VP3-Fitness-R28-Full-Install.zip "$fixture/app"
+python3 -m zipfile -e dist/VP3-Fitness-R29-Full-Install.zip "$fixture/app"
 cp -R tests "$fixture/tests"
-python3 "$cloud/tests/fitness-connect-http.py" "$fixture" --meals
+"$php_bin" tests/nutrition29.php dist/site "$cloud"
+python3 "$cloud/tests/fitness-connect-http.py" "$fixture" --meals --nutrition
+python3 tests/qa_food_editor29.py "$fixture/app"
+python3 tests/qa_nutrition29.py "$fixture/app"
+python3 tests/qa_meals29.py "$fixture/app"
 python3 tests/check_gates.py
 python3 tests/check_access26.py
 python3 tests/check_shop.py

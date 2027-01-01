@@ -13,7 +13,8 @@ function fit_mysql_feature_definitions(): array
     require_once __DIR__.'/fitness-schedule.php';
     require_once __DIR__.'/fitness-clients.php';
     require_once __DIR__.'/fitness-food.php';
-    return fit_role_definitions() + fit_shop_definitions() + fit_schedule_definitions() + fit_clients_definitions() + fit_food_definitions() + [
+    require_once __DIR__.'/fitness-nutrition29.php';
+    return fit_role_definitions() + fit_shop_definitions() + fit_schedule_definitions() + fit_clients_definitions() + fit_food_definitions() + fit_nutrition_defs29() + [
         'fitness_journal' => "
             owner $member NOT NULL, collection VARCHAR(60) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
             version BIGINT UNSIGNED NOT NULL, content $sealed NOT NULL, modified BIGINT UNSIGNED NOT NULL,

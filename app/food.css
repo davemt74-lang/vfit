@@ -133,3 +133,53 @@
  .fdActions{position:static}
  .fdRight .fdTotals{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+/* R29 · meal capture and review */
+.fd .fdStack,.fd .fdPair,.fdFold{min-width:0}
+.fd .fdStack,.fd .fdPair{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.fd .fdPair{grid-template-columns:repeat(2,minmax(0,1fr));align-items:end}
+.fd .fdFold{background:#171d1a;border:1px solid #303834;border-radius:10px}
+.fd .fdFold summary{font-size:14px;line-height:1.4;font-weight:600;padding:13px;color:#e0e9e1;cursor:pointer}
+.fd .fdFold summary::marker{color:var(--accent)}
+.fd .fdFold[open] summary{color:var(--accent)}
+.fd .fdFold>.fdStack{padding:0 13px 15px}
+.fd .fdFold select,.fd .fdTools select,.fdProposal select{width:100%;text-overflow:ellipsis}
+.fd .fdFold .fdHint:empty,.fd #fdViews:empty,#fdTools29:empty{display:none}
+.fd .fdStack>*{min-width:0}
+.fd .fdStack small{overflow-wrap:anywhere}
+.fd .fdStack .outline,.fd .fdStack .primary{height:auto;min-height:44px}
+.fd .fdScroll{overflow:auto}
+.fd .fdScroll table{border-collapse:collapse;text-align:right;font-variant-numeric:tabular-nums;width:100%;margin-top:8px}
+.fd .fdScroll :is(td,th){border-bottom:1px solid var(--line);padding:7px 5px;min-width:75px}
+.fd .fdScroll tr th:first-child{text-align:left;min-width:105px}
+.fd .fdScroll .fdDiff{color:#ffca85;background:#322a21}
+.fd #fdViews{gap:6px}
+.fd #fdViews button{min-height:36px;font-size:13px;border-radius:9px;padding:7px 10px;background:#222b25}
+.fd #fdViews [aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--accent);color:var(--accent)}
+.fd #fdFeed{display:block;width:100%;height:auto;max-height:56svh;object-fit:contain;border-radius:12px;background:#090e0b}
+.fd .fdCard:has(#fdLivePanel:not([hidden])) :is(#fdPreview,#fdLive,#fdCropTools,#fdAnalysis,#fdStamp){display:none}
+.fd #fdCropTools label{flex:1;gap:0}
+.fd #fdZoom{accent-color:var(--accent);width:100%;padding:0;margin:0;height:28px}
+.fd #fdPreview img{justify-self:center;width:auto;max-width:100%;height:auto}
+.fd #fdPreview:has(img){width:fit-content;max-width:100%;justify-self:center;min-height:0;grid-template-columns:auto}
+.fd .fdItemLine{grid-template-columns:minmax(0,1fr) 92px 92px auto}
+.fd .fdProposal .fdStack{gap:7px;border-top:1px solid #394a38;padding-block:9px}
+.fd .fdProposal .fdStack select{font-size:14px}
+.fd .fdProposal .fdStack span{overflow-wrap:anywhere}
+.fd .fdTools>label{min-width:0;max-width:100%}
+.fd #fdRepeat{max-width:100%}
+@media(max-width:1030px){
+ .fd .fdItemLine{grid-template-columns:repeat(2,minmax(0,1fr)) auto}
+ .fd .fdItemLine label:first-child{grid-column:1/-1}
+ .fd .fdItemLine button{grid-column:auto;min-height:44px}
+}
+@media(max-width:440px){
+ .fd .fdPair{gap:8px}
+ .fd .fdPair :is(input,select),.fd .fdItemLine input{padding-inline:7px}
+ .fd .fdPair label{font-size:12px}
+}
+@media(max-width:355px){
+ .fd .fdPair{grid-template-columns:minmax(0,1fr)}
+ .fd .fdItemLine{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .fd .fdItemLine button{grid-column:1/-1;min-height:30px}
+}
