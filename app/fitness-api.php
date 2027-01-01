@@ -21,7 +21,7 @@ try {
     $max=match(true) {
         $action==='schedule-save' => 358400,
         $chunk => 524288,
-        $action==='body-add' => 2228224,
+        in_array($action,['body-add','food-save','ai-food'],true) => 2228224,
         str_starts_with($action,'journal-') => 2097152,
         default => 98304
     };
@@ -55,7 +55,7 @@ try {
         require __DIR__.'/fitness-phone.php';
         fitness_phone($action,$data);
     }
-    foreach (['ai','body','cloud','journal','admin','reports'] as $prefix) {
+    foreach (['ai','body','food','cloud','journal','admin','reports'] as $prefix) {
         if (!str_starts_with($action,$prefix.'-')) continue;
         if ($prefix==='admin') fit_admin(); else fit_user();
         session_write_close();

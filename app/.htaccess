@@ -20,7 +20,7 @@ DirectoryIndex index.php
   <FilesMatch "(?i)^VP3-Fitness-.*\.zip$">
     Require all denied
   </FilesMatch>
-  <FilesMatch "^(fitness-(auth|schema|shop|schedule|clients|storage|installer|body|cloud|phone|journal|admin|ai|reports)|studio-view|vp3-bridge)\.php$">
+  <FilesMatch "^(fitness-(auth|schema|shop|schedule|clients|storage|installer|body|food|food-ai|cloud|phone|journal|admin|ai|reports)|studio-view|vp3-bridge)\.php$">
     Require all denied
   </FilesMatch>
 </IfModule>

@@ -23,7 +23,7 @@ fixture=$(mktemp -d)
 trap 'rm -rf -- "$fixture"' EXIT
 python3 -m zipfile -e dist/VP3-Fitness-R28-Full-Install.zip "$fixture/app"
 cp -R tests "$fixture/tests"
-python3 "$cloud/tests/fitness-connect-http.py" "$fixture"
+python3 "$cloud/tests/fitness-connect-http.py" "$fixture" --meals
 python3 tests/check_gates.py
 python3 tests/check_access26.py
 python3 tests/check_shop.py

@@ -32,6 +32,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'HEAD') exit;
 <link rel="stylesheet" href="business.css?v=280">
 <link rel="stylesheet" href="calendar.css?v=280">
 <link rel="stylesheet" href="booking.css?v=280">
+<link rel="stylesheet" href="food.css?v=282">
 </head>
 <body>
 <section id="loader" role="status" aria-live="polite">
@@ -54,6 +55,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'HEAD') exit;
  <symbol id="i-layers" viewBox="0 0 24 24"><path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></symbol>
  <symbol id="i-scan" viewBox="0 0 24 24"><path d="M3 8V3h5m8 0h5v5m0 8v5h-5m-8 0H3v-5M2 12h20"/><circle cx="12" cy="12" r="5"/></symbol>
  <symbol id="i-camera" viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="m16 10 6-4v12l-6-4"/></symbol>
+ <symbol id="i-food" viewBox="0 0 24 24"><path d="M3 3v6q0 3 3 3t3-3V3M6 3v18M20 21V3q-6 3-6 11h6"/></symbol>
  <symbol id="i-pulse" viewBox="0 0 24 24"><path d="M1 13h5l4-10 4 18 4-11 2 3h3"/></symbol>
  <symbol id="i-team" viewBox="0 0 24 24"><circle cx="8" cy="8" r="4"/><path d="M1 21v-1a7 6 0 0 1 14 0v1m0-17a4 4 0 0 1 0 8m2 2q6 1 6 7"/></symbol>
  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></symbol>
@@ -105,7 +107,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'HEAD') exit;
  </section>
  <section id="how" class="band">
   <div class="wrap">
-   <div class="heading"><div class="eyebrow"><span class="slashes"></span> How it works</div><h2>One camera. Three ways to train.</h2></div>
+   <div class="heading"><div class="eyebrow"><span class="slashes"></span> How it works</div><h2>Your workouts, coaching and meals.</h2></div>
    <div id="modes"></div>
   </div>
  </section>
@@ -155,15 +157,17 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'HEAD') exit;
 <div id="notice" hidden role="status"></div>
 <noscript>VP3 Fitness needs JavaScript to run the studio.</noscript>
 <script src="fitness-account.js?v=280"></script>
-<script src="ai-panel.js?v=280"></script>
+<script src="ai-panel.js?v=281"></script>
 <script src="capture15.js?v=280"></script>
 <script src="progress15.js?v=280"></script>
-<script src="body15.js?v=280"></script>
-<script src="home/landing.js?v=280"></script>
+<script src="food-staples.js?v=281"></script>
+<script src="food.js?v=282"></script>
+<script src="body15.js?v=281"></script>
+<script src="home/landing.js?v=281"></script>
 <script src="store.js?v=280"></script>
 <script src="business.js?v=280"></script>
 <script src="booking.js?v=280"></script>
 <script src="calendar.js?v=280"></script>
-<script src="dashboard.js?v=280"></script>
+<script src="dashboard.js?v=282"></script>
 </body>
 </html>

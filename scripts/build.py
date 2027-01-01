@@ -18,6 +18,7 @@ vp3-vision-r14.js fitness-body.php body15.css body15.js progress15.js capture15.
 phone.html peer17.js phone17.js phone-motion.js fitness-storage.php fitness-installer.php fitness-schema.php
 install.php install.css install.js studio.php fitness-shop.php store.css store.js business.css business.js
 fitness-schedule.php fitness-clients.php booking.js booking.css calendar.js calendar.css
+food-staples.js food.js food.css fitness-food.php fitness-food-ai.php home/media/food.webp
 home/landing.js home/landing.css home/media/motion.webp home/media/workouts.webp""".split()
 for clip in ("bicycle", "chair", "free"):
     FILES.extend(f"home/media/{clip}{suffix}" for suffix in (".jpg", ".mp4", "-mobile.mp4", ".webm"))

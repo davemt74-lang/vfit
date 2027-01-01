@@ -2,10 +2,10 @@
 window.fitnessBody=(()=>{
  const account=window.fitnessAccount,$=k=>document.getElementById(k)
  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
- const names={body:'My body',diary:'Photo diary',progress:'My progress',specialist:'My specialist'}
- const paths=['M12 3a3 3 0 1 1 0 6 3 3 0 1 1 0-6M4 21v-4q0-5 8-5t8 5v4M8 17v4m8-4v4','M3 7h4l2-3h6l2 3h4v13H3zM12 10a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7','M3 3v18h18M7 15l4-5 3 2 6-7M16 5h4v4','M3 13v-1a9 9 0 0 1 18 0v4h-4v-6h4M3 10h4v6H3zM21 15v1q0 5-6 5h-3']
+ const names={body:'My body',diary:'Photo diary',progress:'My progress',specialist:'My specialist',food:'Food & Diet'}
+ const paths=['M12 3a3 3 0 1 1 0 6 3 3 0 1 1 0-6M4 21v-4q0-5 8-5t8 5v4M8 17v4m8-4v4','M3 7h4l2-3h6l2 3h4v13H3zM12 10a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7','M3 3v18h18M7 15l4-5 3 2 6-7M16 5h4v4','M3 13v-1a9 9 0 0 1 18 0v4h-4v-6h4M3 10h4v6H3zM21 15v1q0 5-6 5h-3','M3 3v6q0 3 3 3t3-3V3M6 3v18M20 21V3q-6 3-6 11h6']
  const routes=Object.keys(names),title=n=>names[n]
- const nav=key=>`<div class="b15Nav ${key?'tabs15':''}" aria-label="Personal tools">${routes.map((k,i)=>`<button data-route="${k}" aria-current="${key===k?'page':'false'}"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[i]}"/></svg><span>${title(k)}${key?'':`<small id=b15Quick${i}>${['Set up your twin','Add a check-in','Compare workouts','Weekly review'][i]}</small>`}</span></button>`).join('')}</div>`
+ const nav=key=>`<div class="b15Nav ${key?'tabs15':''}" aria-label="Personal tools">${routes.filter(k=>key||k!=='food').map((k,i)=>`<button data-route="${k}" aria-current="${key===k?'page':'false'}"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[i]}"/></svg><span>${title(k)}${key?'':`<small id=b15Quick${i}>${['Set up your twin','Add a check-in','Compare workouts','Weekly review'][i]}</small>`}</span></button>`).join('')}</div>`
  const fields={height:'Standing height',mass:'Weight',targetMass:'Target weight',waist:'Waist',chest:'Chest',hips:'Hips',arm:'Upper arm',leg:'Thigh',shoulders:'Shoulder width',upper:'Shoulder to elbow',fore:'Elbow to wrist',thigh:'Hip to knee',shin:'Knee to ankle',hipWidth:'Hip joint width'}
  const tape=['waist','chest','hips','arm','leg'],nominal={shoulders:37.4,upper:31,fore:25.4,thigh:44.596665,shin:43.597964,hipWidth:17.7},joints=Object.keys(nominal)
  const angles=['Front','Front right','Right','Rear right','Back','Rear left','Left','Front left']
@@ -34,7 +34,7 @@ window.fitnessBody=(()=>{
  let store=null,owner=null,epoch=0,page=0,clean=null,busy=0,pending=()=>false
  function offline(){store=owner=null;epoch++}
  function dispose(){page++;clean?.();clean=null;pending=()=>false;window.fitnessCapture?.close();if(owner!==current())offline()}
- function canExit(){if(busy){alert('Wait for saving to finish.');return false}return !pending()||confirm('Leave without saving the remaining photos? Unsaved photos will be discarded.')}
+ function canExit(){if(clean?.canExit)return clean.canExit();if(busy){alert('Wait for saving to finish.');return false}return !pending()||confirm('Leave without saving the remaining photos? Unsaved photos will be discarded.')}
  window.addEventListener('beforeunload',e=>{if(busy||pending()){e.preventDefault();e.returnValue=''}})
  async function refresh(){
   const id=current(),ticket=++epoch
@@ -260,6 +260,12 @@ window.fitnessBody=(()=>{
   host.innerHTML=`<div class="headline b15Title"><div><div class="mono kicker"><span></span>Personal studio</div><h1>${title(name)}</h1></div><button class=outline id=b15Refresh>Refresh</button></div>${nav(name)}<div id=b15Main><p role=status>Syncing account…</p></div>`
   const root=$('b15Main'),valid=()=>ticket===page&&id===current()&&host.isConnected
   $('b15Refresh').onclick=()=>handlers.request(name,true)
+  document.title='VP3 Fitness · '+title(name)
+  if(name==='food'){
+   clean=window.fitnessFood.mount({root,valid,account,esc,localDay,dayTitle,...handlers})
+   pending=clean.pending
+   return
+  }
   try{
    const s=await refresh()
    if(!s||!valid())return

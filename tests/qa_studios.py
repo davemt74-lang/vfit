@@ -28,6 +28,10 @@ def check(src):
             options = p.locator('select[name=mode] option').evaluate_all('rows=>rows.map(row=>row.value)')
             assert set(options)=={'workout',permitted}
             click(p,'[data-route=home]')
+            assert not p.locator('[data-route=training]').count()
+            assert p.locator('[data-mode=food]').is_visible()
+            if permitted=='training':
+                click(p,'[data-route=account]')
             studio(p, permitted)
             frame = p.locator('#room iframe').element_handle().content_frame()
             assert frame.evaluate('document.body.dataset.workspace')==permitted

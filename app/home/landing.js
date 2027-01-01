@@ -7,7 +7,7 @@ const icon = (name) => `<svg aria-hidden="true"><use href="#i-${name}"/></svg>`;
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 const join = '<a class="btn primary" href="#register" data-route="register">Create account</a>';
 const modes = [
- ['Training','scan','Build the movement library.','System trainers and admins can record slow examples, review routines alongside the 3D model and label unfamiliar moves.','Training access is assigned by an administrator.'],
+ ['Food & Diet','food','Keep a photo food diary.','Save a meal photo and the time you ate. Search ingredients or approve a photo review to get a starting list.','Edit portions and nutrients to see your meal and daily totals. Your food diary stays separate from workout reports.'],
  ['Workout','pulse','Build a routine or train freely.','Choose a routine, add time targets for individual movements or let VP3 pick the next exercise. The timer follows your tracked movement, even when you change the order.','Your dashboard brings together recent workouts and estimated muscle engagement.'],
  ['Coach','team','Move alongside a guide or a partner.','Coaches and admins can host sessions with a shared camera, two cameras or a remote guest. Members can follow a guide in Workout.','Your guest can share joint motion while their camera video stays on their own device.']
 ];
@@ -26,6 +26,7 @@ const modal=$('dialog'), box=$('.box'), area=$('#player');
 let activeFilter='All', timer, restoreVideo=false;
 // Crop each photo in the original splash artwork without the center wordmark.
 function modePhoto(i){
+ if(i===0)return '<span class="picture foodPicture"></span>';
  const crop=['845 0 760 400','0 553 818 388','160 0 665 400'][i];
  return `<span class="picture"><svg aria-hidden="true" viewBox="${crop}" preserveAspectRatio="xMidYMid slice"><image width="1672" height="941" href="vp3-splash-r12.png"/></svg></span>`;
 }
@@ -98,7 +99,7 @@ function showDemo(index,current=0,rate=1){
 function showMode(i) {
  const [name,ico,,desc,detail]=modes[i];
  show(`<div class="mode m${i}">${modePhoto(i)}<span class="mode-title" id="dialogTitle">${icon(ico)}${name}</span></div>
- <div class="home-copy"><p>${desc}</p><p>${detail}</p><div class="row">${join}<button data-demo="${[2,0,1][i]}" class="under">Watch demo</button></div></div>`,'more');
+ <div class="home-copy"><p>${desc}</p><p>${detail}</p><div class="row">${join}${i===0?'<a data-route="login" href="#login" class="under">Sign in</a>':'<button data-demo="'+(i-1)+'" class="under">Watch demo</button>'}</div></div>`,'more');
 }
 function showPlan(i) {
  const p=plans[i];

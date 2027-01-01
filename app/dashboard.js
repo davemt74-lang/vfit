@@ -1,6 +1,25 @@
 'use strict'
 ;(()=>{
  if(location.hash.startsWith('#setup/'))history.replaceState({},'',location.pathname)
+ // Strip the phone invitation from history before the account request.
+ // The fragment contains no photo, user ID, session or destination URL.
+ const mealKey='vp3.fitness.meal-return'
+ const mealPattern=/^[0-9]{10}\.[a-f0-9]{32}\.[a-f0-9]{64}$/
+ function takeMealLink(){
+  if(!location.hash.startsWith('#upload-meal/'))return ''
+  const proof=location.hash.slice('#upload-meal/'.length)
+  history.replaceState({},'',location.pathname+'#upload-meal')
+  return mealPattern.test(proof)?proof:''
+ }
+ let mealLink=takeMealLink()
+ // A VP3 sign-in leaves this tab temporarily. Consume the invitation on
+ // return even on cancellation, then let Cloud verify it for this member.
+ try{
+  const pending=sessionStorage.getItem(mealKey)
+  sessionStorage.removeItem(mealKey)
+  const status=new URLSearchParams(location.search).get('vp3')
+  if(['signed-in','activated','linked-review','linked-pending'].includes(status)&&mealPattern.test(pending))mealLink=pending
+ }catch{}
  const personal=window.fitnessBody,account=window.fitnessAccount,$=id=>document.getElementById(id)
  const guestPage=window.fitnessLanding,store=window.fitnessStore
  const shopRoutes={shop:'Equipment shop',appointment:'Book a coach',consultation:'Admin consultation',contact:'Contact Fitness',requests:'My requests'}
@@ -15,6 +34,7 @@
   camera:'M3 6h12v12H3zM15 10l6-3v10l-6-3',
   right:'M4 12h16m-7-7 7 7-7 7',up:'M5 19 19 5M6 5h13v13',back:'M20 12H4m7-7-7 7 7 7',
   phone:'M6 5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2zM10 6h4m-3 12h2',
+  food:'M3 3v6q0 3 3 3t3-3V3M6 3v18M20 21V3q-6 3-6 11h6',
   training:'M3 8V4h5m8 0h5v4M3 16v4h5m8 0h5v-4M12 8a4 4 0 1 0 .01 0Z',
   workout:'M14 2 4 14h7l-1 8 10-13h-7l1-7Z',
   coach:'M9 4a4 4 0 1 0 .01 0M2 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2M16 4a4 4 0 0 1 0 8m2 3q4 0 4 6',
@@ -245,16 +265,18 @@
  function home(){
   const u=user()
   if(!u)return sign('login')
+  const choices=studioList().filter(([key])=>key!=='training')
+  choices.push(['food',{title:'Food &amp; Diet'}])
   const day=new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})
   return `<div class="headline welcome24"><div><div class="mono day24">${esc(day)}</div>
     <h1>Welcome, ${esc(u.name.trim().split(/\s+/)[0])}</h1></div>
     <button class="primary" data-launch="workout:">${icon('workout')} Open workout</button></div>
     ${recentWorkout24()}
     <div id="calendarNotice27" hidden></div>
-    <div class="sections modes24 studios26" data-count="${studioList().length}" aria-label="Studios">${studioList().map(([key,m])=>`<button data-mode="${key}" class="choice" data-route="${key}">
+    <div class="sections modes24 studios26" data-count="${choices.length}" aria-label="Personal tools">${choices.map(([key,m])=>`<button data-mode="${key}" class="choice" data-route="${key}">
      <span class="photo"><i></i></span>
      <span class="choiceTop"><span class="emblem">${icon(key)}</span>${u.mode===key?'<span class="mono">Preferred</span>':''}</span>
-     <span class="choiceBody"><span class="modeTitle">${m.title}<span class="arrow">${icon('up')}</span></span><span class="copy">${({training:'Teach moves and fine-tune tracking.',workout:'Choose a routine or train freely.',coach:'Practice with a partner or guide.'})[key]}</span></span>
+     <span class="choiceBody"><span class="modeTitle">${m.title}<span class="arrow">${icon('up')}</span></span><span class="copy">${({food:'Log meals and review nutrients.',workout:'Choose a routine or train freely.',coach:'Practice with a partner or guide.'})[key]}</span></span>
     </button>`).join('')}</div>
     ${allowed("coach")?coachLinks():""}
     ${personal.shortcuts()}
@@ -288,7 +310,7 @@
   const heading=create?'Create account':'Sign in'
   const auth=s.error?`<h1>Can’t reach Fitness</h1><p role="alert">${esc(s.error)}</p><button class="primary" data-action="reload">Try again ${icon('right')}</button>`:
   `<div><h1>${heading}</h1>
-   ${planReferral()?'<p class="connectIntro">Sign in to review an editable routine in Fitness.</p>':connecting()?'<p class="connectIntro">Connect your Fitness account to VP3.</p>':create?'<p>Save your workouts and routines across devices.</p>':''}</div>
+   ${mealLink?'<p class="connectIntro">Sign in to the Fitness account linked to your phone to upload a meal.</p>':planReferral()?'<p class="connectIntro">Sign in to review an editable routine in Fitness.</p>':connecting()?'<p class="connectIntro">Connect your Fitness account to VP3.</p>':create?'<p>Save your workouts and routines across devices.</p>':''}</div>
    <form data-form="${kind}">
     ${create?'<label>Display name<input name="name" autocomplete="name" maxlength="64" required></label>':''}
     <label>Email<input name="email" type="email" inputmode="email" autocapitalize="none" spellcheck="false" required maxlength="254" autocomplete="username" placeholder="you@example.com"></label>
@@ -592,7 +614,7 @@
     <div id="conflictList"></div><button class="outline" data-action="sync">Sync workout data</button>
     ${allowed('training')?`<p id="cloudInfo">Checking saved recordings…</p><button class="inline" data-launch="training:cloud">Back up or restore ${icon('right')}</button>`:''}</section>
     <section class="panel"><h3>Orders and appointments</h3><button class="inline" data-route="appointments">My coach appointments ${icon("right")}</button><button class="inline" data-route="requests">My requests ${icon('right')}</button></section>
-    ${allowed('training')?`<section class="panel"><h3>Bring your R11 routines</h3><p>On the original site, open Training → Record routine → Training data → Export motion. Import the JSON here and save each reviewed routine. Video files need to be added separately.</p><button class="inline" data-launch="training:data">Import routines ${icon('right')}</button></section>`:''}
+    ${allowed('training')?`<section class="panel"><h3>Training</h3><button class=inline data-route=training>Open Training ${icon('right')}</button><p>Bring your R11 routines</p><p>On the original site, open Training → Record routine → Training data → Export motion. Import the JSON here and save each reviewed routine. Video files need to be added separately.</p><button class="inline" data-launch="training:data">Import routines ${icon('right')}</button></section>`:''}
     </div></div>`
  }
  function admin(part){
@@ -618,7 +640,7 @@
    <section class="panel"><h3>Redirect address</h3><code>${esc(s.vp3Callback)}</code><p>Use My account → Connections → Connect with VP3 to verify the live connection.</p><details><summary>Troubleshooting</summary><p>Both domains need HTTPS. Shared hosting requires both sites to read the same private folder. If the folder paths differ, set FITNESS_DATA_DIR on both sites. A VP3_FITNESS_CLIENT_SECRET environment variable takes priority on VP3. If approval succeeds but sign-in fails, check that VP3 forwards the Authorization header to <code>api/connected-site-me.php</code>.</p></details></section></div>
    </div>`
   return `${crumb('Administration')}<h1 class="pageTitle">Administration</h1><div class="tabs">
-   ${[['admin','AI providers'],['admin-users','Members'],['admin-crm','Inquiries'],['admin-calendar','Coach calendar'],['admin-shop','Shop'],['admin-vp3','Connections']].map(([r,n])=>`<button data-route="${r}" aria-pressed="${r===part}">${n}</button>`).join('')}</div>${content}`
+   ${[['admin','AI providers'],['admin-users','Members'],['admin-crm','Inquiries'],['admin-calendar','Coach calendar'],['admin-shop','Shop'],['admin-vp3','Connections'],['training','Training']].map(([r,n])=>`<button data-route="${r}" aria-pressed="${r===part}">${n}</button>`).join('')}</div>${content}`
  }
  async function members(page=0){
   const list=$('members')
@@ -670,6 +692,15 @@
   if(name!=='clients')window.fitnessCalendar.clear()
   closePreview23()
   personal.dispose()
+  let phoneProof
+  if(name==='upload-meal'){
+   if(user()){
+    phoneProof=mealLink
+    mealLink=''
+    name='food'
+    history.replaceState({},'',location.pathname+'#food')
+   }else name='login'
+  }else if(!['login','register'].includes(name))mealLink=''
   if(name==='connect-vp3')name=user()?'account':location.hash==='#connect-vp3/register'?'register':'login'
   if(name==='plan-review')name=user()?'specialist':location.hash==='#plan-review/register'?'register':'login'
   const storefront=Object.hasOwn(shopRoutes,name)&&!account.session.error&&(name!=='requests'||user())
@@ -716,7 +747,7 @@
   view.innerHTML=!user()?sign(name==='register'?'register':'login'):Object.hasOwn(calendarRoutes,name)?crumb(calendarRoutes[name])+'<div id="calendar27"></div>':personal.routes.includes(name)?crumb(personal.title(name))+'<div id=personal15></div>':name==='home'?home():Object.hasOwn(modes,name)?landing(name):name.startsWith('admin')?admin(name):
    name==='account'?profile():name==='ai'?crumb('AI review')+'<div id="assist"></div>':sign(name)
   document.title='VP3 Fitness · '+(view.querySelector('h1')?.textContent||'Dashboard')
-  if(personal.routes.includes(name))personal.mount($('personal15'),name,{request,toast})
+  if(personal.routes.includes(name))personal.mount($('personal15'),name,{request,toast,phoneProof})
   if(name==='home'&&user()){
    personal.welcome()
    window.fitnessCalendar.reminders($('calendarNotice27'),account.api)
@@ -838,6 +869,7 @@
   if(!booted||expired24)return
   if(!personal.canExit()){history.pushState({},'',location.pathname+'#'+route);return}
   if(frame&&!leave()){history.pushState({},'',location.pathname+'#'+(studiowin?.studioBridge?.mode()||'training')+'/studio');return}
+  mealLink=takeMealLink()
   render(hashRoute())
  })
  const hashRoute=()=>location.hash.slice(1).split('/')[0]||'home'
@@ -877,7 +909,7 @@
    const v=await account.auth(kind,fields)
    if(kind==='vp3-config')request('admin-vp3',true)
    else if(['preference','password','vp3-detach'].includes(kind))request('account',true)
-   else request(planReferral()?'plan-review':connecting()?'connect-vp3':'home',true)
+   else request(mealLink?'upload-meal':planReferral()?'plan-review':connecting()?'connect-vp3':'home',true)
    toast(kind==='register'?'Account created':kind==='login'?'Signed in':'Changes saved')
   }catch(ex){
    err.textContent=ex.message;err.hidden=false
@@ -915,6 +947,8 @@
     const url=new URL(v.url)
     if(url.origin!=='https://vp3.me')throw Error('Unexpected VP3 destination.')
     try{
+     if(action==='vp3-login'&&mealLink)sessionStorage.setItem(mealKey,mealLink)
+     else sessionStorage.removeItem(mealKey)
      if(action==='vp3-login'&&planReferral())sessionStorage.setItem(referralKey,String(Date.now()+15*60000))
      else sessionStorage.removeItem(referralKey)
     }catch{}
@@ -936,7 +970,7 @@
  })
  Promise.all([art,sessionReady,document.fonts.ready]).then(async()=>{
   if(expired24||account.session.installer)return
-  const target=referralReturn(params.get('vp3'))?'plan-review':params.get('vp3')==='signed-in'?'home':params.has('vp3')?'connect-vp3':params.get('session')==='changed'&&!user()?'login':hashRoute()
+  const target=mealLink?'upload-meal':referralReturn(params.get('vp3'))?'plan-review':params.get('vp3')==='signed-in'?'home':params.has('vp3')?'connect-vp3':params.get('session')==='changed'&&!user()?'login':hashRoute()
   if(location.search||target==='setup')history.replaceState({},'',location.pathname+(target==='home'?'':'#'+(target==='setup'?'login':target)))
   render(target);booted=true;block.ready=true
   const response=params.get('vp3')
