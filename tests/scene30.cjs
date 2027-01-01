@@ -69,11 +69,13 @@ for(const drill of ['Squat','Alternate']){
 assert(d.events.some(e=>e.kind==='Delayed'));assert.equal(d.alternating,1)
 const suggestion=d.events.find(e=>e.kind==='Rep')
 d.review(suggestion,'rejected');d.review(suggestion,'accepted');assert.equal(suggestion.status,'rejected')
+assert.equal(d.together,5)
+assert.equal(d.events.find(e=>e.source?.includes(suggestion.id)).status,'rejected')
 const one=d.add('Dumbbell',10),two=d.add('Dumbbell',10)
 assert.notEqual(one.id,two.id);assert.equal(d.add('Simulated',10).lb,null)
 d.assign(one,'A',t);d.assign(two,'B',t);d.assign(one,'In transit',t)
 assert.equal(one.holder,'In transit');assert.equal(two.holder,'B')
-for(const [distances,n] of [[[.55,.11,.1,.12,.56],1],[[.55,.11,null,.12,.56],0],[[.5,.28,.27,.28,.6],0]]){
+for(const [distances,n] of [[[.55,.30,.11,.1,.12,.30,.56],1],[[.55,.11,null,.12,.56],0],[[.5,.28,.27,.28,.6],0]]){
  const e=D.session('event')
  for(const distance of distances)e.frame(t+=.1,[A,B],'High five',map,[{secondary:A},{secondary:B}],distance==null?null:{distance,key:'l-r',error:.03,raised:true})
  assert.equal(e.events.filter(r=>r.kind==='High five pattern').length,n)

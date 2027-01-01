@@ -9467,11 +9467,18 @@ for(const [i,id] of ['listPrimary','listMap'].entries()){
  }
 
 }
-// Optional, single-camera silent take. Keep the actual track running across
-// changes of avatar, including walking, untracked moments and dismounts.
-window.stopUnsafeRecording30=()=>{if(sessionCamera.recording)sessionCamera.stop()}
+// A new recording waits for evidence from the next frame. Stop a live
+// take on an extra person, lost tracking or camera silence.
+window.recordingPresence30=count=>sessionCamera.presence30(count)
 const sessionCamera=(()=>{
- let active=null,armed=false,file=null,exported=false
+ let active=null,armed=false,file=null,exported=false,people=0,watch30=0
+ function presence30(count){
+  people=count
+  clearTimeout(watch30)
+  if(!armed&&!active)return
+  if(count>1||active&&count!==1){stop();return}
+  if(count===1)watch30=setTimeout(()=>{people=0;if(active)stop()},1200)
+ }
  const note=$('sessionNote'),panel=$('sessionTake'),saveBtn=$('sessionDownload')
  const say=s=>{
   if(workspaceMode==='workout'&&window.workoutRecordings){window.workoutRecordings.status(s);return}
@@ -9484,12 +9491,12 @@ const sessionCamera=(()=>{
   }
   if(active){say('Finishing the previous recording.');return false}
   if(file&&!exported&&!confirm('Replace the unsaved session video? Download it first to keep it.'))return false
-  file=null;exported=false;armed=true;saveBtn.hidden=true
-  say('Video will start after the countdown. Everyone in the camera view will be recorded.')
+  people=0;file=null;exported=false;armed=true;saveBtn.hidden=true
+  say('Video will start after the countdown. Keep everyone else out of the camera view.')
   return true
  }
  function stop(){
-  armed=false
+  clearTimeout(watch30);people=0;armed=false
   if(active&&active.rec.state!=='inactive'){
    active.end=performance.now()
    say('Finishing local video…')
@@ -9498,7 +9505,7 @@ const sessionCamera=(()=>{
   window.workoutRecordings?.paint()
  }
  function update(view){
-  if(!armed||waitUntil>performance.now()||mode!==1||document.hidden||workoutCoach.paired)return
+  if(!armed||waitUntil>performance.now()||mode!==1||document.hidden||workoutCoach.paired||workspaceMode==='workout'&&people!==1)return
   if(!active){
    try{
     const track=tracker.video.srcObject.getVideoTracks()[0]
@@ -9547,7 +9554,7 @@ const sessionCamera=(()=>{
   finally{saveBtn.disabled=false}
  }
  window.addEventListener('beforeunload',e=>{if(active||file&&!exported){e.preventDefault();e.returnValue=''}})
- return {prepare,update,stop,get recording(){return !!active||armed},
+ return {prepare,update,stop,presence30,get recording(){return !!active||armed},
   get clipStart(){return active?.start??null},get closing(){return !!active&&active.rec.state==='inactive'}}
 })()
 
@@ -11962,7 +11969,7 @@ const pairCoach=(()=>{
    if(!solo())pair30.finish()
    if(external())coachConnection.stop()
    running=false;resetTiming();window.mainCamera173?.finished(key)
-   if(!session)return
+   if(!session){controls();badges([],"Stopped");state("done","Sharing ended");return}
    if(key==='stopped'&&!sourceFile&&!guided()&&session.measured&&!session.sent27){
     session.sent27=true
     try{parent.fitnessHost?.coachInterval?.(window,session.measured)}catch{}
@@ -12004,7 +12011,7 @@ const pairCoach=(()=>{
   state('loading','Preparing tracker');show([],'Waiting for movement')
   if(!solo())pair30.begin('coach',detector,{file:!!file,keep:session.keep,ready:t=>t>=session.delay,
    gap(){pairScene.reset();resetTiming()},
-   revoke(){if(session){session.keep=false;session.frames=[]}pairScene.reset();pause();controls()},
+   revoke(){session=null;pairScene.reset();resetTiming();pause();controls();counters();show([],'Sharing ended')},
    seek(t){if(!session?.frames.length)return;pause();cursor=clamp(t-session.delay,0,session.frames.at(-1).t);review()}})
   detector.start(file)
   if(external()&&running)coachConnection.start()

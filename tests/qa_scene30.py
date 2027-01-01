@@ -66,14 +66,20 @@ def check(src):
             wait('()=>tracker.video?.currentTime>.4')
             assert not js('sessionCamera.prepare()')
             def assign():
+                # First-time shader compilation can interrupt the simulated camera.
+                # Reconfirm explicitly after startup, as the interface requires.
                 frame.wait_for_function("""()=>{
-                 document.querySelector('#confirm30').click()
-                 return !document.querySelector('#health30').textContent.includes('exactly')
+                 const text=document.querySelector('#health30').textContent
+                 if(text.includes('Video off'))return true
+                 if(!text.includes('Confirming two'))document.querySelector('#confirm30').click()
+                 return false
                 }""")
-                wait("()=>document.querySelector('#health30').textContent.includes('Video off')")
             wait("()=>waitUntil<=performance.now()")
             assign()
-            wait("()=>document.querySelector('#counts30').textContent.includes('1 s visible')",timeout=10000)
+            wait("""()=>{
+              if(document.querySelector('#health30').textContent.includes('Paused'))document.querySelector('#confirm30').click()
+              return document.querySelector('#counts30').textContent.includes('1 s visible')
+            }""",timeout=18000)
             js("window.sceneInput='down'")
             page.wait_for_timeout(600)
             js("window.sceneInput='pair'")
@@ -93,6 +99,8 @@ def check(src):
             print('PASS signed-in two-actor Workout, timed rep, overlap, explicit reassignment, bystander and recording block',flush=True)
             frame.locator('#modeHome').click()
             page.locator('#room iframe').wait_for(state='detached')
+            page.locator('[data-route=home]:visible').first.click()
+            assert page.evaluate("fitnessAccount.user.allowedModes.includes('coach')")
             studio(page,'coach')
             frame=page.locator('#room iframe').element_handle().content_frame()
             js=frame.evaluate
@@ -101,9 +109,13 @@ def check(src):
             page.on('dialog',lambda d:d.accept())
             frame.check('#keepPair')
             frame.click('#pairStart')
-            wait('()=>pairCoach.running')
+            wait("()=>pairCoach.running && document.querySelector('#pairFlag').textContent==='Waiting for both people'")
             assign()
-            wait("()=>document.querySelector('#pairFlag').textContent==='Comparing'")
+            wait("""()=>{
+              if(document.querySelector('#health30').textContent.includes('Paused'))document.querySelector('#confirm30').click()
+              return document.querySelector('#pairFlag').textContent==='Comparing'
+                && parseFloat(document.querySelector('#pairBoth').textContent)>0
+            }""")
             page.wait_for_timeout(700)
             frame.click('#pairStop')
             wait("()=>!pairCoach.running&&!document.querySelector('#pairTimeline').hidden")
@@ -112,6 +124,9 @@ def check(src):
             assert not errors,errors
             print('PASS Coach two-body renderer, explicit replay approval, timeline, clear and exit')
         except Exception:
+            print('Dashboard',page.url, page.locator("body").inner_text()[:170],errors,flush=True)
+            if frame.is_detached():
+                raise
             print('Scene state',frame.evaluate("""()=>['health30','counts30','captureState','wdCoachNote','pairFlag','setupFlag'].map(id=>document.getElementById(id)?.textContent)"""),errors,flush=True)
             raise
         finally:

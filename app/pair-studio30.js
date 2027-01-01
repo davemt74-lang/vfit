@@ -150,6 +150,7 @@ function closePause(owner,save){
 function hold(reason){
  const c=current
  if(!c?.active)return
+ clearTimeout(c.silence)
  if(!c.blocked){
   c.blocked=true;c.confirmed=false;c.drills.interrupt()
   c.gap?.()
@@ -163,7 +164,7 @@ function confirmSides(){
  if(!c?.active)return
  if(c.restore)return
  if(c.count!==2){health('Show exactly two people in the main camera, then confirm.');return}
- c.gap?.();c.drills.interrupt();c.confirmed=true;c.blocked=false
+ clearTimeout(c.silence);c.gap?.();c.drills.interrupt();c.confirmed=true;c.blocked=false
  c.reverse=$('side30').value==='right';c.api.assign30(c.reverse)
  aux?.tracker.reset()
  health('Confirming two people…')
@@ -199,7 +200,7 @@ function frame(api,ctx,result,obs,t,clock){
  const c=current
  const unknown=()=>({out:[null,null],uncertain:true,blocked:true})
  if(!c?.active||api!==c.api)return unknown()
- c.ctx=ctx;c.count=result.landmarks.length;c.out=obs.out;c.t=t
+ c.ctx=ctx;c.count=result.landmarks.length;c.t=t
  if(c.restore||!updateMembership(c))return unknown()
  if(c.map&&!c.check(ctx,obs.out)){
   c.map=c.check=c.secondary=c.lens=null;c.drills.interrupt()
@@ -210,7 +211,9 @@ function frame(api,ctx,result,obs,t,clock){
  clearTimeout(c.silence)
  c.silence=setTimeout(()=>{if(current===c&&c.active)hold('Camera paused')},700)
  const out=obs.out
- const other=secondary(c,clock)
+ let other
+ try{other=secondary(c,clock)}
+ catch{stopAux();say('prompt30','Using main angle only. Reconnect the second angle.')}
  if(c.blocked)return unknown()
  const aligned=other&&S.align({map:c.map,out,local:true,camera:api.deviceId,time:clock,uncertainty:.018},other)
  const points=out.map((v,i)=>aligned?.[i].position||S.foot(v,c.map))
@@ -224,7 +227,7 @@ function frame(api,ctx,result,obs,t,clock){
   c.started=true
   const before=c.drills.events.length
   c.drills.frame(t,out,$('pattern30').value,c.map,aligned,palms)
-  if(before!==c.drills.events.length)list()
+  if(before!==c.drills.events.length||before===500&&c.drills.events.at(-1).end===t)list()
   if(c.log&&!c.file)c.log.reps30=Math.min(1200,c.drills.actors[0].reps)
  }
  if(performance.now()-c.clock>180){
@@ -256,7 +259,7 @@ function drawFloor(map,points){
 }
 function selectMap(secondary){
  const c=current,ctx=secondary?aux?.ctx:c?.ctx
- if(!c?.active||!ctx||secondary&&!c.map){say('prompt30','Start the camera and mark the main floor first.');return}
+ if(!c?.active||c.restore||!ctx||secondary&&!c.map){say('prompt30','Start the camera and mark the main floor first.');return}
  if((secondary?aux.count:c.count)!==0){say('prompt30','Clear the camera view, then select Mark again.');return}
  const el=$('marks30')
  el.width=ctx.canvas.width;el.height=ctx.canvas.height;el.getContext('2d').drawImage(ctx.canvas,0,0)
@@ -315,7 +318,10 @@ $('aux30').onclick=async()=>{
    a.time=info.captureTime/1000
    canvas.width=video.videoWidth;canvas.height=video.videoHeight
    a.ctx.drawImage(video,0,0)
-   if(!c.confirmed)a.count=model.detectForVideo(canvas,performance.now()).landmarks.length
+   if(!c.confirmed){
+    try{a.count=model.detectForVideo(canvas,performance.now()).landmarks.length}
+    catch{stopAux();say('prompt30','Second angle stopped. Reconnect to continue.');return}
+   }
    video.requestVideoFrameCallback(read)
   }
   video.requestVideoFrameCallback(read)
@@ -336,7 +342,7 @@ function secondary(c,clock){
  return {camera:a.id,local:true,map:c.secondary.map,out:obs.out,time:a.time,uncertainty:.018}
 }
 $('add30').onclick=()=>{
- if(!current?.active)return
+ if(!current?.active||current.restore)return
  try{
   const c=current,d=c.drills,item=d.add($('kind30').value,+$('load30').value)
   const sel=document.createElement('select'),row=document.createElement('label')

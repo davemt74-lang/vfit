@@ -78,21 +78,24 @@ function session(id){
  }
  function expire(t){
   actors.forEach((a,i)=>{
-   while(a.queue.length&&t-a.queue[0]>2.2)emit('Missing match',t,{person:'AB'[i],start:a.queue.shift()})
+   while(a.queue.length&&t-a.queue[0].end>2.2){
+    const r=a.queue.shift()
+    emit('Missing match',t,{person:'AB'[i],start:r.end,source:[r.id]})
+   }
   })
  }
  function rep(i,t){
   const a=actors[i],other=actors[1-i]
   a.reps++
-  emit('Rep',t,{person:'AB'[i],start:a.bent})
+  const completed=emit('Rep',t,{person:'AB'[i],start:a.bent})
   if(drill==='Spot' || drill==='Pass')return
-  if(!other.queue.length){a.queue.push(t);return}
-  const before=other.queue.shift(),lag=t-before
+  if(!other.queue.length){a.queue.push(completed);return}
+  const partner=other.queue.shift(),before=partner.end,lag=t-before
   const alternating=drill==='Alternate'&&lag>.35
   if(lag<=.35)sync++
   if(alternating)alternate++
   emit(alternating?'Alternating':lag<=.35?'Together':'Delayed',t,
-    {start:before,leader:'AB'[1-i],lag,views:1})
+    {start:before,leader:'AB'[1-i],lag,views:1,source:[partner.id,completed.id]})
  }
  function motion(v,i,t,dt,sideView){
   const a=actors[i]
@@ -137,7 +140,9 @@ function session(id){
    near.min=Math.min(near.min??Infinity,p.distance);near.error=Math.max(near.error||0,p.error)
    near.raised=!!p.raised&&(near.raised??true)
    near.held=near.count>=3&&t-near.start>=.12
-  }else if(p.distance-p.error<.23||!near.held)near=null
+  }else if(near.start!=null&&!near.held){
+   near={key:p.key,approach:near.approach}
+  }else if(near.held&&t-near.last>.4)near=null
  }
  function frame(t,out,mode,map,aligned,p){
   if(!Number.isFinite(t)||out?.length!==2||out.some(v=>!v)||last!==null&&t<=last){interrupt();return}
@@ -163,7 +168,11 @@ function session(id){
   if(!events.includes(e)||!['accepted','rejected'].includes(status)||e.status==='rejected'||e.status==='manual')return
   e.status=status;e.revision++
   if(status==='rejected'){
-   if(e.kind==='Rep')actors[e.person==='A'?0:1].reps--
+   if(e.kind==='Rep'){
+    const a=actors[e.person==='A'?0:1]
+    a.reps--;a.queue=a.queue.filter(r=>r!==e)
+    for(const linked of events)if(linked.source?.includes(e.id))review(linked,'rejected')
+   }
    if(e.kind==='Together')sync--
    if(e.kind==='Alternating')alternate--
   }

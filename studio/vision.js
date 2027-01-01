@@ -547,7 +547,11 @@ function createTracker({canvas,onPose=()=>{},onStatus=()=>{},onPresence=()=>{},o
          catch(e){console.warn('Pose tracking',e);fail('Tracking failed. Check WebGL support and try again.');return}
          let p=result.landmarks[0],w=result.worldLandmarks[0],coach,ambiguous=false
          if(dual){
-           if(!pair&&workoutReady()&&result.landmarks.length!==1)window.stopUnsafeRecording30?.()
+           if(!pair&&workoutReady()){
+            const people=result.landmarks.length
+            const visible=people===1&&[11,12,23,24].every(i=>window.VP3Scene30.visible(result.landmarks[0]?.[i],.35))
+            window.recordingPresence30?.(visible?1:people>1?people:0)
+           }
            try{
              // Before handoff use MediaPipe's first pose, including a solo
              // participant centered in either half of the camera image.
