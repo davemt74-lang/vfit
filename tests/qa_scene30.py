@@ -63,6 +63,49 @@ def check(src):
             inject()
             js("document.querySelector('#wdAddCoach').click()")
             frame.select_option('#wdCoachMode', 'real')
+            # The lab uses a separate camera session before any workout begins.
+            history = page.evaluate('fitnessAccount.completedWorkouts().length')
+            frame.locator('#lab31').click()
+            frame.locator('#previewLab31').click()
+            assert 'agree' in frame.locator('#labState31').inner_text()
+            assert js("!pair30.running")
+            frame.check('#agreeA31')
+            frame.check('#agreeB31')
+            frame.check('#keepLab31')
+            frame.locator('#previewLab31').click()
+            wait("()=>document.getElementById('labFeed31').width>320")
+            wait("""()=>{
+             const text=document.querySelector('#health30').textContent
+             if(text.includes('Video off'))return true
+             if(!text.includes('Confirming two'))document.querySelector('#confirm30').click()
+             return false
+            }""")
+            frame.uncheck('#voice31')
+            frame.click('#startLab31')
+            wait("()=>document.getElementById('timer31').value>.5")
+            assert js("!tracker.running&&pair30.running")
+            frame.click('#finishLab31')
+            frame.locator('#review31').wait_for()
+            frame.select_option('#truth31','Missed action')
+            frame.click('#note31')
+            frame.click('#saveTrial31')
+            assert 'approve' in frame.locator('#labState31').inner_text()
+            frame.check('#exportA31')
+            frame.check('#exportB31')
+            frame.click('#saveTrial31')
+            assert 'Summary saved' in frame.locator('#labState31').inner_text()
+            with page.expect_download() as dl:
+                frame.click('#exportTrial31')
+            import json
+            body=dl.value.path().read_text()
+            result=json.loads(body)
+            assert result['labels'][0]['review']=='Missed action' and not result['complete']
+            assert result['samples'] and result['prompts'] and not any(key in body for key in ('landmarks','data:image','account','profile','cameraId','email','roomId','worldLandmarks'))
+            frame.click('#exitLab31')
+            assert js("!pair30.running&&!tracker.running")
+            assert page.evaluate('fitnessAccount.completedWorkouts().length')==history
+            assert not errors,errors
+            print('PASS guided Lab, explicit opt-in, misses, incomplete trial, independent tracking and private diagnostic export')
             frame.locator('#wdStart').click()
             wait('()=>tracker.video?.currentTime>.4')
             assert not js('sessionCamera.prepare()')
@@ -95,6 +138,22 @@ def check(src):
             }""")
             assert frame.locator('#events30').text_content().count('Together')==1
             wait("()=>document.querySelector('#health30').textContent.includes('Paused')")
+            assert js('''()=>{
+             const el=id=>document.getElementById(id)
+             const buttons=()=>Array.from(el('events30').querySelectorAll('button'))
+             if(el('learn31').checked||buttons().some(b=>b.textContent==='Learn this rep'))return false
+             el('learn31').click()
+             for(const b of Array.from(el('events30').children)){
+              if(/(A|B) Rep/.test(b.textContent))Array.from(b.querySelectorAll('button')).find(x=>x.textContent==='Accept')?.click()
+             }
+             const actions=buttons().filter(b=>b.textContent==='Learn this rep')
+             if(actions.length!==1)return false
+             actions[0].click()
+             const saved=JSON.parse(fitnessAccount.storage.getItem('pair31.examples'))
+             if(saved.length!==1||!saved[0].workout||el('samples31').children.length!==1)return false
+             el('samples31').querySelector('button').click()
+             return fitnessAccount.storage.getItem('pair31.examples')==='[]'
+            }''')
             js("window.sceneInput='pair'")
             page.wait_for_timeout(350)
             assert 'Paused' in frame.locator('#health30').inner_text()

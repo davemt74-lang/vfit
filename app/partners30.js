@@ -245,7 +245,7 @@ window.partners30=(()=>{
    const label=element('label','Completed reps'),count=element('input')
    count.type='number'
    count.required=true
-   count.min='0'
+   count.min=seconds>0?'0':'1'
    count.max='1200'
    count.value=String(reps)
    label.append(count)
@@ -254,6 +254,11 @@ window.partners30=(()=>{
     activity.add(new Option(text,value))
    }
    choice.append(activity)
+   if(seconds===0){
+    choice.hidden=true
+    activity.disabled=true
+    card.append(line('Reps only. No active time or calories will be added. Decline if no rep was completed.'))
+   }
    const approve=button('Save to my history',async()=>{
     if(!count.reportValidity())return
     await account.pull()

@@ -94,7 +94,8 @@ window.fitnessAccount=(()=>{
   for(const r of records){
    if(r?.kind!==1||r.workspace!=='workout'||r.snapshot||!r.id||
       !Number.isFinite(r.start)||r.start<0||r.start>now||
-      !Number.isFinite(r.total)||r.total<=0)continue
+      !Number.isFinite(r.total)||r.total<0||
+      (r.total===0&&!(r.partner30===true&&Number.isInteger(r.reps30)&&r.reps30>0&&r.reps30<=1200)))continue
    const key=r.start+'|'+r.id
    // If one duplicate has not finished syncing, an exclusion wins.
    if(!byId.has(key)||r.excluded28===true)byId.set(key,r)

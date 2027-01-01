@@ -1,0 +1,7 @@
+Optional MediaPipe Tasks models, float16 version 1.
+Copyright Google LLC and the MediaPipe Authors. Apache License 2.0 (model-license.txt).
+Unmodified bundles. Only the models selected during staging are included.
+Hand Landmarker Full
+https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task?generation=1682480004222387
+https://huggingface.co/litert-community/MediaPipe-HandLandmarker-Full
+fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1  hand_landmarker.task

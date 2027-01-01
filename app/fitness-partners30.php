@@ -75,6 +75,11 @@ function fit_partner_save30(PDO $db,array $row,int $reps,string $activity,string
     $owner=$row['recipient'];
     $item=fit_partner_status30($row,true);
     $seconds=$item['seconds'];
+    // Retain a reviewed rep even when the active-time estimate rounds to zero.
+    // Never fabricate seconds or estimate energy for a count-only result.
+    if ($seconds<=0 && ($reps===0 || $activity!=='none')) {
+        fit_fail(422,'Review the rep count without calories or decline the empty result.');
+    }
     $key='vp3.fitness.r4.sessions';
     $id='p30-'.substr(hash_hmac('sha256','partner-own/v1/'.$owner.'/'.$row['ticket'],fit_key()),0,32);
     $journal=fit_row('SELECT version,content FROM fitness_journal WHERE owner=? AND collection=?'.$lock,[$owner,$key]);
@@ -184,7 +189,7 @@ function fit_partner_action30(PDO $db,string $action,array $data,string $lock):a
         if ((!is_int($seconds)&&!is_float($seconds)) || !is_finite($seconds) || $seconds<0 || $seconds>43200 ||
             !is_int($reps) || $reps<0 || $reps>1200) fit_fail(422,'Check active time and completed repetitions.');
         $seconds=round($seconds,3);
-        $phase=$seconds>0?'pending':'empty';
+        $phase=$seconds>0 || $reps>0?'pending':'empty';
         $row['expires']=$now+172800;
         if ($phase==='pending') $row['proposal']=fit_seal(json_encode(['ticket'=>$ticket,'recipient'=>$row['recipient'],
             'seconds'=>$seconds,'reps'=>$reps],JSON_THROW_ON_ERROR));

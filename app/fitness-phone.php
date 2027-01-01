@@ -5,7 +5,13 @@ if (!defined('FITNESS_API')) { http_response_code(404);exit; }
 // Short-lived video signalling. The optional motion relay stores only the latest encrypted packet. Media and the tracking status channel use a
 // direct WebRTC connection. A phone receives no desktop session credentials.
 function fitness_phone(string $action,array $data): never {
-    $owner=hash_hmac('sha256','phone-host:'.session_id().':'.$_SESSION['csrf'],fit_key());
+    $desktopKey=$owner=hash_hmac('sha256','phone-host:'.session_id().':'.$_SESSION['csrf'],fit_key());
+    // Retain the existing owner for main-camera and guest calls. Each desktop
+    // can have one extra video invitation without replacing its main session.
+    $side=($data['slot']??'main')==='side';
+    if (array_key_exists('slot',$data) && (!in_array($data['slot'],['main','side'],true) ||
+        !in_array($action,['phone-new','phone-poll','phone-close'],true))) fit_fail(422,'Invalid camera slot.');
+    if ($side) $owner=hash_hmac('sha256','phone-side31:'.$desktopKey,fit_key());
     session_write_close();
     $db=fit_db();
     $now=time();
@@ -35,6 +41,7 @@ function fitness_phone(string $action,array $data): never {
         fit_rate_limit('phone-new',35,600);
         $id=bin2hex(random_bytes(12));$key=bin2hex(random_bytes(24));
         $offer=$sdp($data['offer']??null);
+        if ($side && $offer==='pose17') fit_fail(422,'A second angle requires direct video.');
         $run('DELETE FROM fit_pair17 WHERE expires<=? OR owner=?',[$now,$owner]);
         $run('INSERT INTO fit_pair17(id,owner,invite,expires,offer,motion) VALUES(?,?,?,?,?,?)',
             [$id,$owner,hash('sha256',$key),$now+150,$seal($id,'offer',$offer),(int)($offer==='pose17')]);
@@ -83,7 +90,11 @@ function fitness_phone(string $action,array $data): never {
         }
         // Before approval only the owner can see a brief, fixed progress label.
         if (!$row['answer'])fit_ok(['waiting'=>true,'stage'=>$row['guest']?'':($row['packet']??'')]);
-        fit_ok(['answer'=>$read($id,'answer',$row['answer']),'code'=>$row['code']]);
+        // Detect a second link from the same guest browser without disclosing
+        // guest identifiers. This value can only be compared in this desktop session.
+        $answer=['answer'=>$read($id,'answer',$row['answer']),'code'=>$row['code']];
+        if (!$row['motion']) $answer['sourceTag']=hash_hmac('sha256','phone-source31:'.$desktopKey.':'.$row['guest'],fit_key());
+        fit_ok($answer);
     }
     if ($action==='phone-cancel'){
         if(!$row['guest']||!hash_equals($row['guest'],$owner))fit_fail(403,'This is not the linked phone.');

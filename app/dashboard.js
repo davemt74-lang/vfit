@@ -819,9 +819,9 @@
   return true
  }
  function studioReady(win){
-  return win?.fitnessBuild===300&&!!win.studioBridge&&!!win.mainCamera173
+  return win?.fitnessBuild===310&&!!win.studioBridge&&!!win.mainCamera173
  }
- const updateError='The studio did not finish loading R30. Reopen Fitness and check that all update files were extracted.'
+ const updateError='The studio did not finish loading R31. Reopen Fitness and check that all update files were extracted.'
  async function loadStudio(mode,action){
   if(!user())return request('login',true)
   if(!personal.canExit()||frame||!Object.hasOwn(modes,mode)||!allowed(mode))return

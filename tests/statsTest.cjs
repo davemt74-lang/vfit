@@ -31,6 +31,10 @@ const stats=ctx.workoutData24(rows,7,now)
 assert.deepEqual({...stats.total},{time:123,workouts:3,reps:3,kcal:4.2,covered:77})
 assert.equal(stats.days[0].workouts,1)
 assert.equal(stats.latest.id,'chair')
+const countsOnly=ctx.workoutData24([0,3].map(reps30=>({
+ ...base,total:0,partner30:true,reps30,id:'count-only-'+reps30,moves:[['Partner movement',0]],energy:undefined
+})),7,now)
+assert.deepEqual({...countsOnly.total},{time:0,workouts:1,reps:3,kcal:0,covered:0})
 assert.equal(ctx.workoutData24(rows,30,now).total.workouts,5)
 for(const date of ['2026-03-10T09:00:00','2026-11-03T09:00:00']){
  const t=Date.parse(date)
