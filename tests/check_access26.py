@@ -63,6 +63,12 @@ def run(app):
         assert users[uid]['role'] == 'customer' and users[uid]['mode'] == 'workout'
         print('PASS R25 upgrade, owner access, registration defaults and legacy preferences')
 
+        for payload in ({}, {'package': 'report23'}):
+            assert 'archive' not in owner.api('admin-bridge', payload, code=404)
+        _, contents = owner.request('vp3-bridge.php', code=410)
+        assert not contents
+        print('PASS obsolete Cloud downloads retired for both package requests and direct access')
+
         def change(client, target, old, new, expected=200):
             result = client.api('admin-role', dict(id=target, role=new, previousRole=old), code=expected)
             if expected == 200:

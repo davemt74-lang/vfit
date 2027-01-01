@@ -1,9 +1,9 @@
 <?php
 declare(strict_types=1);
-// php tests/reporting.php [fitness-root] [companion-root]. No external calls.
+// php tests/reporting.php [fitness-root] [cloud-root]. No external calls.
 if (PHP_SAPI!=='cli') exit(1);
 define('FITNESS_API',true);
-$site=$argv[1]??'dist/site'; $cloud=($argv[2]??'dist/companion').'/includes';
+$site=$argv[1]??'dist/site'; $cloud=($argv[2]??(getenv('VP3_CLOUD_ROOT') ?: dirname(__DIR__,2).'/cloud')).'/includes';
 $h=sys_get_temp_dir().'/vfit-reports-'.bin2hex(random_bytes(6));
 mkdir("$h/www",0700,true); $_SERVER['DOCUMENT_ROOT']=realpath("$h/www");
 putenv('FITNESS_DATA_DIR='.realpath($h).'/private');

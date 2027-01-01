@@ -1,9 +1,8 @@
 // Execute the shipped planner, set decoder and random-workout controller.
 
-const gate = require('node:fs').readFileSync(require('node:path').join(process.argv[2] || 'dist/site', 'studio.php'), 'utf8')
-const payload = gate.split('__halt_compiler();')[1]
-if (!payload) throw Error('Missing studio payload')
-const source = Buffer.from(payload, 'base64').toString('utf8')
+const view = require('node:fs').readFileSync(require('node:path').join(process.argv[2] || 'dist/site', 'studio-view.php'), 'utf8')
+const source = view.slice(view.indexOf('?>\n')+3)
+if (!source.startsWith('<!doctype html>')) throw Error('Missing studio view')
 const assert=require("node:assert/strict")
 function span(a,b){
  const i=source.indexOf(a),j=source.indexOf(b,i+1)

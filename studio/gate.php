@@ -1,7 +1,6 @@
 <?php
 declare(strict_types=1);
-// Send the studio only to a current, enabled member. The payload below the
-// compiler boundary is data. Never include it as executable PHP.
+// Render the studio only after verifying membership and the requested role.
 ini_set('display_errors','0');
 header('Cache-Control: no-store, private, max-age=0');
 header('Pragma: no-cache');
@@ -52,15 +51,8 @@ try {
         exit;
     }
     if ($_SERVER['REQUEST_METHOD']==='HEAD')exit;
-    // Release the session lock before streaming. Base64 keeps a copy opened
-    // outside PHP from becoming a second runnable standalone studio.
-    $source=fopen(__FILE__,'rb');
-    if (!$source || fseek($source,__COMPILER_HALT_OFFSET__)!==0 ||
-        !stream_filter_append($source,'convert.base64-decode',STREAM_FILTER_READ)) {
-        throw new RuntimeException('Studio data unavailable.');
-    }
-    fpassthru($source);
-    fclose($source);
+    define('FITNESS_STUDIO_AUTHORIZED', true);
+    require __DIR__.'/studio-view.php';
 } catch (Throwable $error) {
     if (!headers_sent()) {
         http_response_code(503);
@@ -68,4 +60,3 @@ try {
         echo 'Fitness could not verify access. Return to the dashboard and try again.';
     }
 }
-__halt_compiler();

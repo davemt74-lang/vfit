@@ -81,11 +81,5 @@ function fitness_admin(string $action,array $data): never {
         if ($q->rowCount()!==1) fit_fail(409,'Account unavailable or already changed.');
         fit_ok();
     }
-    if ($action==='admin-bridge') {
-        $path=__DIR__.'/vp3-bridge.php';
-        if(!is_file($path)) fit_fail(404,'The VP3 registration file is unavailable.');
-        require $path;
-        fit_ok(['archive'=>($data['package']??'')==='report23'?fitness_report_update23():fitness_registration_source()]);
-    }
     fit_fail(404,'Unknown administration action.');
 }

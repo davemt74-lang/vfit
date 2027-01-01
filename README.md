@@ -6,7 +6,7 @@ VP3 Fitness uses a camera or an invited phone to animate a 3D character, follow 
 
 After the opening animation, visitors see the public homepage at `index.php`. It combines an introduction to camera tracking, three recorded 3D demonstrations, mode previews, timed sample routines and membership links. Samples use no camera, create no workout records and need no account. Both authentication links use the existing Fitness account forms. Signed-in users opening the root go directly to the dashboard.
 
-The studio stays behind the member gate. Phone and coach invitations still use their dedicated routes. An unclaimed installation opens the existing setup wizard.
+The studio controller verifies each member and mode before rendering a guarded PHP view. MediaPipe loads its model, JavaScript and WebAssembly from the local `vision/` folder on demand. Phone and coach invitations still use their dedicated routes. An unclaimed installation opens the existing setup wizard.
 
 ## Roles and business tools
 
@@ -48,15 +48,17 @@ Use Python 3.10 or newer in the repository root.
 python3 scripts/build.py --verify-r27
 ```
 
-The script writes the 76 deployment files to `dist/site/` and one installer to `dist/VP3-Fitness-R27-Full-Install.zip`. Verification compares every file against the tested release in `tests/r27.sha256`. ZIP compression may differ between systems. Run the build without the verification flag to inspect a modified version. Retain the older manifests as references when preparing a new release.
+The script writes the 81 deployment files to `dist/site/` and one installer to `dist/VP3-Fitness-R27-Full-Install.zip`. Verification compares every file against the tested release in `tests/r27.sha256`. ZIP compression may differ between systems. Run the build without the verification flag to inspect a modified version. Retain the older manifests as references when preparing a new release.
 
 ## Test locally
 
-The tests use PHP 8.1 or newer with OpenSSL, sessions and PDO SQLite, Node.js 20 or newer, Python 3.10 or newer and Chromium. Run these commands in a Python virtual environment.
+The full integration suite uses PHP 8.2 or newer with OpenSSL, sessions, mbstring, cURL and PDO SQLite, Node.js 20 or newer, Python 3.10 or newer and Chromium. Run these commands in a Python virtual environment.
 
 ```sh
 python3 -m pip install playwright==1.57.0
 python3 -m playwright install --with-deps chromium
+# Set VP3_CLOUD_ROOT if the integrated Cloud checkout is elsewhere.
+export VP3_CLOUD_ROOT="${VP3_CLOUD_ROOT:-$PWD/../cloud}"
 bash scripts/test.sh
 ```
 
@@ -65,18 +67,18 @@ Set `PHP_BINARY` or `CHROMIUM_PATH` to select an existing executable. Tests star
 ## Deploy Fitness
 
 1. Back up the current site and its private data.
-2. Extract the installer ZIP directly into the HTTPS document root for `fitness.vp3.me`. Overwrite the application files, including `.htaccess`, `index.html` and `studio.html`. Check that `index.php`, `studio.php` and the entire `home/` folder are at the document root. Apache uses `DirectoryIndex index.php`. The small `index.html` redirect keeps old bookmarks working. Keep the source checkout and tests outside the web root.
+2. Extract the installer ZIP directly into the HTTPS document root for `fitness.vp3.me`. Overwrite the application files, including `.htaccess`, `index.html` and `studio.html`. Check that `index.php`, `studio.php` and the entire `home/` and `vision/` folders are at the document root. Apache uses `DirectoryIndex index.php`. The small `index.html` redirect keeps old bookmarks working. Keep the source checkout and tests outside the web root.
 3. On first install, open `install.php` and follow its PHP, MySQL or MariaDB and private directory checks. On an existing R25 or R26 installation keep the database, private directory and keys. The app creates missing tables on first use. R27 adds five tables for schedules, bookings, appointment changes, clients and sessions. The database user needs permission to create them. No manual SQL or reinstallation is needed.
 4. As an admin open Members, Shop and Inquiries to initialize and verify the new tables. Assign staff roles and set pricing as needed.
 5. Confirm the root opens the guest page when signed out and direct studio links lead to sign-in. Test a member workout, logout and browser Back.
 
-The optional VP3 Cloud add-on is a separate installation for `vp3.me`. Fitness Admin → Connections provides the existing R23 companion and a smaller reporting update. Check shared Cloud files against the active VP3 version before replacing them. Enable the hosting connection, link the member identity and choose reporting permissions separately. This repository does not deploy or merge VP3 Cloud.
+For VP3 sign-in, install VP3 Cloud with [Fitness support](https://github.com/davemt74-lang/software/pull/1362) at `vp3.me` and run its Database Upgrade once. The old R23 companion downloads have been retired. In Fitness Admin → Connections choose **Use shared hosting** if both sites can access the same private directory. For separate servers, use a private matching client secret. Keep all secrets out of the web root. Connect an account, then activate the optional Fitness Specialist on an eligible plan and choose report permissions separately. Private coach notes stay in Fitness.
 
 ## Source layout
 
 | Path | Purpose |
 | --- | --- |
-| `app/` | Dashboard, account APIs, installer, invitations and existing VP3 companion download |
+| `app/` | Dashboard, account APIs, installer, invitations and VP3 sign-in |
 | `app/home/` | Guest page behavior, styles, local fonts and licenses, photography and rendered demonstration loops |
 | `studio/` | Editable studio template, PHP member gate and local pose runtime loader |
 | `assets/` | 3D mesh and the approved public R24 demonstration video and pose data |
@@ -88,4 +90,4 @@ The approved workout guide and three rendered avatar demos are the only tracked 
 
 ## Review workflow
 
-Review feature branches against `main` before merging. GitHub Actions builds and checks pull requests and archives the installer after the checks pass. The workflow cannot deploy to a live site.
+Review feature branches against `main`. Continuous integration tests the extracted Fitness build against the Cloud release pinned in the workflow, then checks the ZIP and its extracted contents with Microsoft Defender on a disposable Windows runner. The release job verifies every file against the manifest. Hosting and member data are outside this workflow.

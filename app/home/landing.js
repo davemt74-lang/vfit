@@ -65,9 +65,10 @@ function loadVideo(root,i){
  v.muted=true;
  const sync=()=>{toggle.innerHTML=icon(v.paused?'play':'pause');toggle.setAttribute('aria-label',v.paused?'Play':'Pause')};
  v.onplay=sync;v.onpause=sync;
- v.ontimeupdate=()=>{if(v.duration){bar.value=(100*v.currentTime/v.duration).toFixed(2);bar.style.setProperty('--pos',bar.value+'%')}};
+ const syncPosition=()=>{if(v.duration){bar.value=(100*v.currentTime/v.duration).toFixed(2);bar.style.setProperty('--pos',bar.value+'%')}};
+ v.ontimeupdate=syncPosition;
  bar.oninput=()=>{if(v.duration)v.currentTime=v.duration*bar.value/100;else {const pos=Number(bar.value);v.onloadedmetadata=()=>{v.currentTime=v.duration*pos/100;v.onloadedmetadata=null};v.preload='auto'}};
- v.onclick=toggle.onclick=()=>{v.manual=!v.paused;if(v.paused)v.play().catch(()=>{});else v.pause()};
+ v.onclick=toggle.onclick=()=>{v.manual=!v.paused;if(v.paused)v.play().catch(()=>{});else {v.pause();syncPosition()}};
  speed.onclick=()=>{v.playbackRate=v.playbackRate===1 ? 0.5 : 1;speed.textContent=v.playbackRate+'×';speed.setAttribute('aria-label',v.playbackRate===1?'Switch to half speed':'Switch to normal speed')};
  if(!expanded) {
    playerObserver.observe(v);

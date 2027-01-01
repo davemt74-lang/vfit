@@ -4,6 +4,7 @@ param(
     [Parameter(Mandatory)][ValidatePattern('^[a-fA-F0-9]{64}$')][string]$Digest
 )
 $ErrorActionPreference = 'Stop'
+if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Use a disposable GitHub-hosted Windows runner' }
 $zip = (Resolve-Path -LiteralPath $Archive).Path
 if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $Digest) { throw 'Installer hash mismatch' }
 Write-Host "Installer SHA256 $Digest"
@@ -27,7 +28,6 @@ if (!$status.AMServiceEnabled -or !$status.AntivirusEnabled -or !$status.Antivir
 $scan = Join-Path $env:ProgramFiles 'Windows Defender\MpCmdRun.exe'
 # Hosted Windows images exclude entire drives by default. Remove the exclusion
 # for the Downloads drive on this disposable VM so its contents are scanned.
-if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Use a disposable GitHub-hosted Windows runner' }
 $drive = [System.IO.Path]::GetPathRoot($env:USERPROFILE)
 if ((Get-MpPreference).ExclusionPath -contains $drive) { Remove-MpPreference -ExclusionPath $drive }
 if ((Get-MpPreference).ExclusionPath -contains $drive) { throw 'Downloads drive excluded from scanning' }
@@ -38,6 +38,7 @@ if ((Get-MpPreference).DisableRealtimeMonitoring) { Set-MpPreference -DisableRea
 # Allow the antivirus engine to reload policy before writing the scan target.
 Start-Sleep -Seconds 20
 $platform = Get-ChildItem "$env:ProgramData\Microsoft\Windows Defender\Platform" -Filter MpCmdRun.exe -Recurse -ErrorAction SilentlyContinue |
+    Where-Object { $_.Directory.Name -match '^\d+\.' } |
     Sort-Object LastWriteTime -Descending | Select-Object -First 1
 if ($platform) { $scan = $platform.FullName }
 Write-Host "Scan engine $scan"
@@ -55,9 +56,16 @@ Write-Host "Excluded paths: $($pref.ExclusionPath -join ', ')"
 Write-Host "Excluded extensions: $($pref.ExclusionExtension -join ', ')"
 $start = (Get-Date).AddMinutes(-5)
 try {
+    if (!(Get-MpComputerStatus).RealTimeProtectionEnabled) { throw 'Real-time scanning unavailable' }
+    Add-Type -Path "$PSScriptRoot/attachment-check.cs"
+    $source = "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID"
+    [FitnessAttachmentCheck]::Check($zip, $source)
+    if ((Get-FileHash -LiteralPath $zip).Hash -ne $Digest) { throw 'Attachment check changed the ZIP' }
+    Write-Host 'Windows Attachment Manager accepted the downloaded installer'
     foreach ($target in @($zip, $out)) {
         if ($target -eq $out) { Expand-Archive -LiteralPath $zip -DestinationPath $out }
         & $scan -CheckExclusion -Path $target | Write-Host
+        if ($LASTEXITCODE -ne 1) { throw "Unable to confirm scan coverage for $target" }
         Write-Host "Microsoft Defender custom scan of $target"
         $report = & $scan -Scan -ScanType 3 -File $target
         $result = $LASTEXITCODE

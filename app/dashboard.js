@@ -392,7 +392,7 @@
   $('reportOptions').hidden=!allowed
   $('future23').hidden=automatic
   $('detailHint23').hidden=detail
-  $('detailHint23').textContent=res.canDetail===true?'For sets and muscle timing, allow detailed reports in Workouts & consent.':'Detailed reports require the updated VP3 companion.'
+  $('detailHint23').textContent=res.canDetail===true?'For sets and muscle timing, allow detailed reports in Workouts & consent.':'Enable detailed reports in VP3 Cloud under Reports & consent.'
   for(const id of ['detailOnce23','detailAuto23']){
    const box=$(id)
    if(!box)continue
@@ -571,10 +571,8 @@
    <section class="panel stack"><div class="spread"><h2>VP3 sign-in</h2><small class="badge">${s.vp3Ready?(s.vp3Shared?'Shared host':'Manual'):'Off'}</small></div>
    <p>Members can sign in with VP3 and choose whether to activate the Fitness Specialist. Sharing workout reports needs separate approval.</p>
    <p><b>1. Update VP3 Cloud</b></p>
-   <p>Already using the VP3 Fitness Specialist with workout reports? Back up <b>vp3.me</b> and extract this three-file update into its document root. Keep newer custom changes when merging.</p>
-   <button class="outline" data-action="bridge23">Download reporting update ${icon('right')}</button>
-   <details><summary>First VP3 connection</summary><p>The full companion adds Fitness to Connections on VP3 main <code>6fe79d9</code> or Reliability <code>646e6c8</code>. It includes the reporting update. Compare newer VP3 files before replacing them.</p>
-   <button class="outline" data-action="bridge">Download full VP3 companion ${icon('right')}</button></details>
+   <p>The current VP3 Cloud build includes Fitness sign-in, the Fitness Specialist and workout reports. Back up <b>vp3.me</b>, install the full Cloud update there and run <a class="inline" href="https://vp3.me/upgrade.php" target="_blank" rel="noopener">Database Upgrade ${icon('up')}</a> once. Skip this step if you already updated Cloud and ran the upgrade.</p>
+   <p>Keep older Fitness companion and reporting ZIPs off the Cloud site. They can overwrite newer files.</p>
    <p><b>2. Enable the link</b></p><p>For two domains under this hosting account, choose shared hosting. Both sites must be able to read the same private folder.</p>
    <button class="primary" data-action="shared">${s.vp3Shared?'Shared hosting configured':'Use shared hosting'}</button>
    <details><summary>Separate servers</summary><p>Configure VP3_FITNESS_CLIENT_SECRET on the VP3 server and enter that same secret here.</p>
@@ -879,11 +877,6 @@
     const url=new URL(v.url)
     if(url.origin!=='https://vp3.me')throw Error('Unexpected VP3 destination.')
     location.assign(url)
-   }else if(action==='bridge'||action==='bridge23'){
-    const v=await account.api('admin-bridge',action==='bridge23'?{package:'report23'}:{})
-    const blob=new Blob([Uint8Array.from(atob(v.archive),c=>c.charCodeAt(0))],{type:'application/zip'})
-    const href=URL.createObjectURL(blob),a=document.createElement('a')
-    a.href=href;a.download=action==='bridge23'?'VP3-Fitness-R23-Reporting-Update.zip':'VP3-Fitness-R23-Connections-Cloud.zip';a.click();setTimeout(()=>URL.revokeObjectURL(href),10000)
    }else if(action==='shared'||action==='disable'){
     if(action==='disable'&&!confirm('Turn off VP3 login? Members without a Fitness password will need one.'))return
     await account.auth('vp3-config',action==='shared'?{shared:true}:{disable:true})

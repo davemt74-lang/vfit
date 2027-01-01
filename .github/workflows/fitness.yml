@@ -13,10 +13,19 @@ jobs:
   verify:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    outputs:
+      digest: ${{ steps.package.outputs.digest }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Check out the integrated VP3 Cloud release
+        uses: actions/checkout@v4
+        with:
+          repository: davemt74-lang/software
+          ref: 2fa451333f3b70193ac473fd065b38375916533d
+          persist-credentials: false
+          path: cloud-checkout
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -25,20 +34,52 @@ jobs:
           node-version: '22'
       - name: Install local test dependencies
         run: |
-          if ! php -r 'exit(extension_loaded("pdo_sqlite") && extension_loaded("openssl") ? 0 : 1);'; then
+          if ! php -r 'exit(array_diff(["pdo_sqlite","openssl","curl","mbstring"],get_loaded_extensions()) ? 1 : 0);'; then
             sudo apt-get update
-            sudo apt-get install -y php8.3-cli php8.3-sqlite3
+            sudo apt-get install -y php8.3-cli php8.3-sqlite3 php8.3-curl php8.3-mbstring
             echo "PHP_BINARY=/usr/bin/php8.3" >> "$GITHUB_ENV"
           fi
           python -m pip install playwright==1.57.0
           python -m playwright install --with-deps chromium
-      - name: Build and verify R27
-        run: bash scripts/test.sh
+      - name: Build R27 and test with Cloud, members, coaches and appointments
+        id: package
+        env:
+          VP3_CLOUD_ROOT: ${{ github.workspace }}/cloud-checkout
+        run: |
+          bash scripts/test.sh
+          hash=$(sha256sum dist/VP3-Fitness-R27-Full-Install.zip | cut -d ' ' -f1)
+          echo "digest=$hash" >> "$GITHUB_OUTPUT"
+      - name: Stage the exact tested installer for Windows
+        uses: actions/upload-artifact@v4
+        with:
+          name: fitness-scan-input
+          path: dist/VP3-Fitness-R27-Full-Install.zip
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 1
+
+  windows:
+    needs: verify
+    runs-on: windows-2022
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: fitness-scan-input
+          path: package
+      - name: Verify SHA-256 and scan ZIP and extracted files with Microsoft Defender
+        shell: powershell
+        env:
+          PACKAGE_SHA256: ${{ needs.verify.outputs.digest }}
+        run: ./scripts/defender.ps1 -Archive package/VP3-Fitness-R27-Full-Install.zip -Digest $env:PACKAGE_SHA256
       - name: Keep the verified installer
         uses: actions/upload-artifact@v4
         with:
           name: VP3-Fitness-R27
-          path: dist/VP3-Fitness-R27-Full-Install.zip
+          path: package/VP3-Fitness-R27-Full-Install.zip
           compression-level: 0
           if-no-files-found: error
           retention-days: 14

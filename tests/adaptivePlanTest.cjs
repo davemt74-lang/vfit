@@ -1,10 +1,9 @@
 // Execute the actual builder callbacks with DOM test doubles. No camera or host is required.
 const fs=require('node:fs'),assert=require('node:assert/strict')
 
-const gate = require('node:fs').readFileSync(require('node:path').join(process.argv[2] || 'dist/site', 'studio.php'), 'utf8')
-const payload = gate.split('__halt_compiler();')[1]
-if (!payload) throw Error('Missing studio payload')
-const source = Buffer.from(payload, 'base64').toString('utf8')
+const view = require('node:fs').readFileSync(require('node:path').join(process.argv[2] || 'dist/site', 'studio-view.php'), 'utf8')
+const source = view.slice(view.indexOf('?>\n')+3)
+if (!source.startsWith('<!doctype html>')) throw Error('Missing studio view')
 function span(a,b){
  const i=source.indexOf(a),j=source.indexOf(b,i+1)
  assert(i>=0&&j>i,a);return source.slice(i,j)
