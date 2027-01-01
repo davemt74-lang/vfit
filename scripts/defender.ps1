@@ -25,7 +25,14 @@ if (!$status.AMServiceEnabled -or !$status.AntivirusEnabled -or !$status.Antivir
     throw 'Defender or current security intelligence unavailable'
 }
 $scan = Join-Path $env:ProgramFiles 'Windows Defender\MpCmdRun.exe'
-# The Actions workspace may be excluded from Defender on hosted runners.
+# Hosted Windows images exclude entire drives by default. Remove the exclusion
+# for the Downloads drive on this disposable VM so its contents are scanned.
+if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Use a disposable GitHub-hosted Windows runner' }
+$drive = [System.IO.Path]::GetPathRoot($env:USERPROFILE)
+if ((Get-MpPreference).ExclusionPath -contains $drive) { Remove-MpPreference -ExclusionPath $drive }
+if ((Get-MpPreference).ExclusionPath -contains $drive) { throw 'Downloads drive excluded from scanning' }
+if ((Get-MpPreference).DisableRealtimeMonitoring) { Set-MpPreference -DisableRealtimeMonitoring $false }
+
 # Copy the release to the user Downloads folder, verify both hashes and insist
 # on a complete scan. A skipped scan may otherwise return a zero exit code.
 $root = Join-Path $env:USERPROFILE ('Downloads\Fitness-' + [guid]::NewGuid())
@@ -37,7 +44,7 @@ $out = Join-Path $root 'expanded'
 if ((Get-MpPreference).DisableArchiveScanning) { Set-MpPreference -DisableArchiveScanning $false }
 if ((Get-MpPreference).DisableArchiveScanning) { throw 'Archive scanning unavailable' }
 $pref = Get-MpPreference
-Write-Host "Archive scanning enabled. Real time protection: $($status.RealTimeProtectionEnabled)"
+Write-Host "Archive scanning enabled. Real time protection: $((Get-MpComputerStatus).RealTimeProtectionEnabled)"
 Write-Host "Excluded paths: $($pref.ExclusionPath -join ', ')"
 Write-Host "Excluded extensions: $($pref.ExclusionExtension -join ', ')"
 $start = (Get-Date).AddMinutes(-5)
