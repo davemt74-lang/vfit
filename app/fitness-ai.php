@@ -5,6 +5,7 @@ if (!defined('FITNESS_API')) { http_response_code(404); exit; }
 
 // All provider destinations and instructions are server-side. Coach requests
 // add the explicitly approved question to a bounded workout snapshot.
+// Meal analysis takes a separate, approved photo and never a journal record.
 const FIT_AI_MODELS = ['openai'=>'gpt-5.4-mini', 'claude'=>'claude-haiku-5-5'];
 const FIT_AI_URLS = ['openai'=>'https://api.openai.com/v1/', 'claude'=>'https://api.anthropic.com/v1/'];
 
@@ -172,7 +173,10 @@ function fit_ai_http(string $provider,string $model,string $key,?array $body): a
     $buffer = '';
     curl_setopt_array($ch,[
         CURLOPT_HTTPHEADER=>$headers, CURLOPT_FOLLOWLOCATION=>false, CURLOPT_CONNECTTIMEOUT=>6,
-        CURLOPT_TIMEOUT=>24, CURLOPT_SSL_VERIFYPEER=>true, CURLOPT_SSL_VERIFYHOST=>2,
+        // A meal can contain many rows. Allow schema preparation and image processing
+        // within the client's 85-second request window without retrying the upload.
+        CURLOPT_TIMEOUT=>isset($body['text']['format'],$body['input']) || isset($body['output_config']['format']) ? 65 : 24,
+        CURLOPT_SSL_VERIFYPEER=>true, CURLOPT_SSL_VERIFYHOST=>2,
         CURLOPT_WRITEFUNCTION=>static function ($ch,string $chunk) use (&$buffer): int {
             if (strlen($buffer)+strlen($chunk)>262144) return 0;
             $buffer .= $chunk;
@@ -242,7 +246,7 @@ function fit_ai_require(PDO $db,bool $condition,int $code,string $error): void {
 function fit_ai_execute(PDO $db,array $user,string $action,array $data,callable $send): array {
     fit_ai_schema($db);
     if ($action==='ai-status') return fit_ai_status($db,$user);
-    if (empty($user['admin']) && !in_array($action,['ai-review','ai-coach'],true)) fit_fail(403,'Owner access required.');
+    if (empty($user['admin']) && !in_array($action,['ai-review','ai-coach','ai-food'],true)) fit_fail(403,'Owner access required.');
     $provider = $data['provider'] ?? null;
     if (!is_string($provider) || (!isset(FIT_AI_MODELS[$provider]) && !($action==='ai-policy' && $provider==='off'))) {
         fit_fail(400,'Select a provider.');
@@ -294,8 +298,12 @@ function fit_ai_execute(PDO $db,array $user,string $action,array $data,callable 
         return fit_ai_status($db,$user);
     }
     $test = $action==='ai-test';
-    if (!$test && !in_array($action,['ai-review','ai-coach'],true)) fit_fail(404,'Unknown AI action.');
-    if (!$test) {
+    $food = $action==='ai-food';
+    if ($food) {
+        require_once __DIR__.'/fitness-food-ai.php';
+        $image = fit_food_ai_image($user,$data);
+    } elseif (!$test) {
+        if (!in_array($action,['ai-review','ai-coach'],true)) fit_fail(404,'Unknown AI action.');
         if (($data['confirm']??null)!==true) fit_fail(400,'Confirm the summary first.');
         if ($action==='ai-coach') {
             $kind='coach';$summary=fit_ai_coaching($data);
@@ -309,7 +317,9 @@ function fit_ai_execute(PDO $db,array $user,string $action,array $data,callable 
     $row = fit_ai_row($db,$provider);
     $policy = $db->query('SELECT * FROM fitness_ai_policy WHERE id=1')->fetch(PDO::FETCH_ASSOC);
     fit_ai_require($db,$row && ($data['revision']??null)===$row['revision'],409,'The AI configuration changed. Reopen the panel to continue.');
-    if (!$test) fit_ai_require($db,$policy['provider']===$provider && $row['checked'] && ($data['model']??null)===$row['model'],409,'AI settings changed. Reopen this review before sending data.');
+    // Saving a new model or key always rotates the revision. Photo requests
+    // take the model exclusively from this approved configuration.
+    if (!$test) fit_ai_require($db,$policy['provider']===$provider && $row['checked'] && ($food || ($data['model']??null)===$row['model']),409,'AI settings changed. Reopen this review before sending data.');
     $counts = fit_ai_counts($db,$user['id'],$category);
     fit_ai_require($db,$counts['site']<($test?30:$policy['site_cap']) && $counts['personal']<($test?30:$policy['user_cap']),429,'Daily request limit reached. Limits reset at midnight UTC.');
     fit_ai_require($db,$counts['last']<=time()-($test?2:8),429,'Please wait a few seconds between requests.');
@@ -318,7 +328,11 @@ function fit_ai_execute(PDO $db,array $user,string $action,array $data,callable 
     $id = $db->lastInsertId();
     $db->commit();
 
-    $body = $test ? null : fit_ai_request($provider,$row['model'],$kind,$summary);
+    $body = match (true) {
+        $test => null,
+        $food => fit_food_ai_request($provider,$row['model'],$image),
+        default => fit_ai_request($provider,$row['model'],$kind,$summary)
+    };
     $key = fit_open($row['sealed']);
     [$code,$response] = $send($provider,$row['model'],$key,$body);
     fit_ai_check_response($code);
@@ -330,13 +344,15 @@ function fit_ai_execute(PDO $db,array $user,string $action,array $data,callable 
     } else {
         $reply = fit_ai_text($provider,$response);
         if (str_contains($reply,$key)) fit_fail(502,'The response was withheld.');
+        $result = $food ? fit_food_ai_result($reply) : ['review'=>$reply];
     }
     $db->prepare('UPDATE fitness_ai_attempts SET completed=1 WHERE id=?')->execute([$id]);
-    return $test ? fit_ai_status($db,$user) : ['review'=>$reply,'remaining'=>fit_ai_status($db,$user)['remaining']];
+    $status = fit_ai_status($db,$user);
+    return $test ? $status : $result + ['remaining'=>$status['remaining']];
 }
 
 function fitness_ai(string $action,array $data): never {
-    $user = in_array($action,['ai-status','ai-review','ai-coach'],true) ? fit_user() : fit_admin();
+    $user = in_array($action,['ai-status','ai-review','ai-coach','ai-food'],true) ? fit_user() : fit_admin();
     $db = fit_db();
     try {
         $result = fit_ai_execute($db,$user,$action,$data,'fit_ai_http');

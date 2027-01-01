@@ -19,11 +19,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Check out the integrated VP3 Cloud release
+      - name: Check out the matching VP3 Cloud phone and Fitness integration
         uses: actions/checkout@v4
         with:
           repository: davemt74-lang/software
-          ref: eb6780aedec9d939a6ca4d490bebe5a0c11764b2
+          ref: 192885af3522861472ba098a195b0b8e39411629
           persist-credentials: false
           path: cloud-checkout
       - uses: actions/setup-python@v5

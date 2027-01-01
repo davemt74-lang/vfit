@@ -125,7 +125,7 @@
    }
    const used=el('div',undefined,'row')
    used.append(el('p',config.used+' / '+config.siteCap+' requests today · '+config.completed+' completed'),submit)
-   policy.append(row,limits,el('p','Coaching questions and reviews share this quota. Each requires approval before sending. Provider fees may apply, including on failed attempts. Totals reset at midnight UTC. Set a billing limit with the provider separately.'),used)
+   policy.append(row,limits,el('p','Food photo analysis, coaching questions and reviews share this quota. Each requires approval before sending. Provider fees may apply, including on failed attempts. Totals reset at midnight UTC. Set a billing limit with the provider separately.'),used)
    body.append(policy)
   }
   try{draw(await api('status'));status()}

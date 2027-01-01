@@ -2,8 +2,8 @@
 declare(strict_types=1);
 if (!defined('FITNESS_API')) { http_response_code(404); exit; }
 
-// InnoDB tables are created during installation, never in individual API
-// requests. Scope keys use exactly the same character set as fit_users.id.
+// Install all current features. Existing sites add new features on first use.
+// Scope keys use exactly the same character set as fit_users.id.
 function fit_mysql_feature_definitions(): array
 {
     $member = 'CHAR(32) CHARACTER SET ascii COLLATE ascii_bin';
@@ -12,7 +12,8 @@ function fit_mysql_feature_definitions(): array
     require_once __DIR__.'/fitness-shop.php';
     require_once __DIR__.'/fitness-schedule.php';
     require_once __DIR__.'/fitness-clients.php';
-    return fit_role_definitions() + fit_shop_definitions() + fit_schedule_definitions() + fit_clients_definitions() + [
+    require_once __DIR__.'/fitness-food.php';
+    return fit_role_definitions() + fit_shop_definitions() + fit_schedule_definitions() + fit_clients_definitions() + fit_food_definitions() + [
         'fitness_journal' => "
             owner $member NOT NULL, collection VARCHAR(60) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
             version BIGINT UNSIGNED NOT NULL, content $sealed NOT NULL, modified BIGINT UNSIGNED NOT NULL,
