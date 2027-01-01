@@ -35,6 +35,12 @@ if ((Get-MpPreference).DisableRealtimeMonitoring) { Set-MpPreference -DisableRea
 
 # Copy the release to the user Downloads folder, verify both hashes and insist
 # on a complete scan. A skipped scan may otherwise return a zero exit code.
+# Allow the antivirus engine to reload policy before writing the scan target.
+Start-Sleep -Seconds 20
+$platform = Get-ChildItem "$env:ProgramData\Microsoft\Windows Defender\Platform" -Filter MpCmdRun.exe -Recurse -ErrorAction SilentlyContinue |
+    Sort-Object LastWriteTime -Descending | Select-Object -First 1
+if ($platform) { $scan = $platform.FullName }
+Write-Host "Scan engine $scan"
 $root = Join-Path $env:USERPROFILE ('Downloads\Fitness-' + [guid]::NewGuid())
 New-Item -ItemType Directory -Path $root -Force | Out-Null
 Copy-Item -LiteralPath $zip -Destination $root
@@ -51,6 +57,7 @@ $start = (Get-Date).AddMinutes(-5)
 try {
     foreach ($target in @($zip, $out)) {
         if ($target -eq $out) { Expand-Archive -LiteralPath $zip -DestinationPath $out }
+        & $scan -CheckExclusion -Path $target | Write-Host
         Write-Host "Microsoft Defender custom scan of $target"
         $report = & $scan -Scan -ScanType 3 -File $target
         $result = $LASTEXITCODE
