@@ -1,6 +1,18 @@
-# VP3 Fitness · R27
+# VP3 Fitness · R28
 
 VP3 Fitness uses a camera or an invited phone to animate a 3D character, follow workouts and review movement. Training, Workout and Coach require a signed-in Fitness member. The dashboard shows recent workouts over 7 or 30 days. Muscle activity, effort and calorie values are estimates.
+
+## What changes in R28
+
+* Select a webcam, HDMI capture device, preview window or paired phone before Start. Cancel a pending camera request, reselect a preview window or rescan after disconnect. Workout locks the input while active. Reconfirm a room map after the view changes.
+* Pause workout, switch tabs or recover from a camera error. Resume the local checkpoint with the same identity, finish it once, or discard it. A checkpoint is specific to the signed-in member and browser. Each recorded segment stays in Recordings. Pause guide only pauses instructions.
+* My progress shows comparable records by equipment and load, a workload history, optional private check-ins and reversible exclusions. An unrecognized load remains unknown. Choose No weight for an explicit unweighted set. Excluding a session affects new summaries. Use the Cloud report controls to clear previously shared reports.
+* Review an editable routine before saving. Add optional per-side weight, rep and rest targets. Targets never assign a weight to the camera or contribute to credited time. Fixed random mode stays independent of the history preference in the planner.
+* The existing Cloud integration supports signed reports. Deploy [Cloud PR #1363](https://github.com/davemt74-lang/software/pull/1363) for dated private Chat replies, reviewed reminders and optional private Main Feed reports. On the Cloud Fitness Specialist page, enable proactive review and Initiative on your own Main Feed before opting into a schedule. Delivery uses the existing worker. Nothing is sent merely by upgrading.
+
+### Release checks
+
+The browser checks run on disposable accounts and simulated media inputs. For hardware acceptance, try the laptop webcam, each HDMI adapter, a shared preview window, phone motion and direct phone video. Run ten restart cycles per input, including a recording and a canceled connection. Check chair, standing and frame transitions with both knees visible, then blocked. Verify no time during loss, correct mesh and scale on return, only one saved workout and only the approved report. Check timing, speech and Main Feed with the target browsers before relying on hardware behavior.
 
 ## Homepage and member access
 
@@ -45,10 +57,10 @@ Members see their own coached workouts and session summaries in **My appointment
 Use Python 3.10 or newer in the repository root.
 
 ```sh
-python3 scripts/build.py --verify-r27
+python3 scripts/build.py --verify-r28
 ```
 
-The script writes the 81 deployment files to `dist/site/` and one installer to `dist/VP3-Fitness-R27-Full-Install.zip`. Verification compares every file against the tested release in `tests/r27.sha256`. ZIP compression may differ between systems. Run the build without the verification flag to inspect a modified version. Retain the older manifests as references when preparing a new release.
+The script writes the 81 deployment files to `dist/site/` and one installer to `dist/VP3-Fitness-R28-Full-Install.zip`. Verification compares every file against the tested release in `tests/r28.sha256`. ZIP compression may differ between systems. Run the build without the verification flag to inspect a modified version. Retain the older manifests as references when preparing a new release.
 
 ## Test locally
 
@@ -68,7 +80,7 @@ Set `PHP_BINARY` or `CHROMIUM_PATH` to select an existing executable. Tests star
 
 1. Back up the current site and its private data.
 2. Extract the installer ZIP directly into the HTTPS document root for `fitness.vp3.me`. Overwrite the application files, including `.htaccess`, `index.html` and `studio.html`. Check that `index.php`, `studio.php` and the entire `home/` and `vision/` folders are at the document root. Apache uses `DirectoryIndex index.php`. The small `index.html` redirect keeps old bookmarks working. Keep the source checkout and tests outside the web root.
-3. On first install, open `install.php` and follow its PHP, MySQL or MariaDB and private directory checks. On an existing R25 or R26 installation keep the database, private directory and keys. The app creates missing tables on first use. R27 adds five tables for schedules, bookings, appointment changes, clients and sessions. The database user needs permission to create them. No manual SQL or reinstallation is needed.
+3. On first install, open `install.php` and follow its PHP, MySQL or MariaDB and private directory checks. On an existing R25, R26 or R27 installation keep the database, private directory and keys. The app creates missing tables on first use. R27 introduced five tables for schedules, bookings, appointment changes, clients and sessions. The database user needs permission to create any missing tables. R28 uses the existing Fitness database schema. No manual SQL or reinstallation is needed.
 4. As an admin open Members, Shop and Inquiries to initialize and verify the new tables. Assign staff roles and set pricing as needed.
 5. Confirm the root opens the guest page when signed out and direct studio links lead to sign-in. Test a member workout, logout and browser Back.
 

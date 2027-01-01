@@ -66,6 +66,7 @@ window.fitnessBody=(()=>{
    version=r.version
   }
   return {active:true,get profile(){return {...data().profile}},get summary(){return window.fitnessProgress.week(data(),account)},
+   get recommendation(){return this.summary?.recommendation||null},
    get checkins(){
     return data().entries.map(({date,created,metrics,photos,id,calibration})=>({date,created,metrics:{...metrics},photos:[...photos],id,calibration:calibration?{...calibration}:null}))
    },

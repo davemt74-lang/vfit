@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>VP3 Fitness R27 · Movement studio</title>
+<title>VP3 Fitness R28 · Movement studio</title>
 <meta name=referrer content=no-referrer><meta name=theme-color content="#090a09">
 <link rel=preload as=image href="vp3-splash-r12.png">
 <style>
@@ -1230,7 +1230,20 @@ dialog.r14Pane{box-sizing:border-box;color:#f0f2ef;background:#12171b;border:1px
 .r14Pane summary{margin-top:18px;cursor:pointer}
 .r14Fields{display:grid;grid-template-columns:1fr 1fr .54fr;gap:10px}
 #r14Steps>div{display:grid;grid-template-columns:minmax(0,1fr) 68px 8px 35px 35px;align-items:center;gap:5px;border-top:1px solid #2b343b;padding:10px 0}
-#r14Steps small{grid-column:1/-1}
+#r14Steps small,.guideTargets28{grid-column:1/-1}
+.r14Pane .guideTargets28 summary{margin:4px 0;font-size:12px}
+.guideTargets28>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:6px;margin:6px 0}
+.guideTargets28 button{font-size:12px}
+#checkpoint28:not([hidden]){display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:center;padding:10px 12px;background:#17221f;color:#e0efea}
+#checkpoint28 button,#pauseWorkout28{font:inherit;font-size:12px;color:#e0efea;border:1px solid #557068;border-radius:8px;background:#203630;padding:9px 10px}
+#checkpoint28 #continue28{background:var(--green);color:#132518;font-weight:700}
+#pauseWorkout28[hidden],#checkpoint28[hidden],
+#checkpoint28:not([hidden])~#playbar #wdStart{display:none!important}
+@media(max-width:450px){
+ #pauseWorkout28{padding:7px 8px;font-size:11px}
+ #checkpoint28:not([hidden]){gap:6px}
+}
+body[data-workspace=workout].tracking #playbar{flex-wrap:wrap}
 #r14Steps{margin:8px 0}
 #r14Msg{color:#ffc198}
 .r14Metrics,.r14Cells{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:16px}
@@ -2091,7 +2104,7 @@ const intro=(()=>{
 @media(max-width:650px){#kit{gap:6px}#kit .row{margin:0}#kit small{font-size:10px}#kit button,#kit select{font-size:12px;padding:9px 7px}#kit label{margin-left:auto}#kit .row{width:100%;justify-content:space-between}}
 </style>
 <div id=kit hidden aria-label="Studio menu">
-<div class=between><small>Studio &nbsp; / &nbsp; R27</small><button id=kitClose aria-label="Close menu">×</button></div>
+<div class=between><small>Studio &nbsp; / &nbsp; R28</small><button id=kitClose aria-label="Close menu">×</button></div>
 <button id=toDashboard>← &nbsp; Dashboard</button><button id=toAccount>My account</button>
 <div id=kitEquipment><label for=equipment>Preview model</label>
 <select id=equipment aria-label="Preview model"><option>Frame + ball</option><option>Incline chair</option></select></div>
@@ -2172,7 +2185,7 @@ const intro=(()=>{
 <p>For the bar, select Mark bar ends and tap the two joints where the bar meets the uprights, in either order. Keep the same camera position for tracking.</p><p>Draw a box from floor to top. Save area replaces all samples for that piece. Save angle adds a second or third view of it and keeps the two newest extra angles.</p>
 <p>This browser stores small grayscale samples of marked areas. The full snapshot is discarded when you close this window.</p>
 </div>
-<p id=roomMsg role=status></p>
+<p id=roomMsg role=status></p><button hidden id=confirmView28 type=button>Use this view for this camera</button>
 </dialog>
 <div id=coachConnection hidden>
  <div id=sourceCamera class=row hidden>
@@ -2503,7 +2516,7 @@ THE SOFTWARE.
  */
 @@THREE@@
 </script><script>intro.stage("Loading motion tools")</script>
-<script src="vp3-vision-r14.js?v=240"></script>
+<script src="vp3-vision-r14.js?v=280"></script>
 <script>intro.stage("Preparing your room")</script><script>const studioStorage=window.fitnessAccount.storage,studioDatabase=window.fitnessAccount.database;
     const skin=@@BODY@@;
 'use strict';
@@ -5724,7 +5737,7 @@ function presence(view){
    // Retain the last fitted pose on either station. Do not log or animate
    // a synthetic rep while the camera cannot see the user.
    const fallback=lastMounted18||(chair&&view.landmarks?.[24]?previewSeat(view):cycle(0,0,chair))
-   chairPreview={...fallback,phase:'Station locked · Timer paused',seen:performance.now()}
+   chairPreview={...fallback,phase:stationDetector.phase19==='rising'?'Leaving station · Timer paused':gear[+chair]+' · Waiting for a clear pose',seen:performance.now()}
   }else{
    chairPreview=null
    if(view.state!=='ready'||waitUntil>performance.now())roomBody.update(view)
@@ -5979,7 +5992,11 @@ function got(p){
   label='Personal match';$('title').textContent=person19.name;$('match').textContent=label;highlight(autoId)
  }
  if(!recognitionTest.active){
-  const ws21=chair?dumbbells18.read():{lb:[0,0],source:['none','none']}
+  // Both hands can grip the frame. Never carry a dumbbell assignment onto
+  // the bar, but retain the user's explicit choice of an unweighted hand.
+  const hands28=dumbbells18.read()
+  const ws21=chair?hands28:{lb:[0,0],source:['none','none'],
+   phase:hands28.phase.map(x=>x==='none'?'none':'unknown')}
   const reps21=[...(arms21?.reps||[]),...phase21.reps]
   if(chair&&arms21&&!phase21.hint&&(arms21.reps.length||arms21.phase21&&arms21.name!=='Seated')){
    exercise21.arm(p.t,arms21)
@@ -5993,6 +6010,8 @@ function got(p){
  coach.tick(p,hit,label)
 }
 function trackStatus(text,state){
+ const interrupted=workspaceMode==='workout'&&mode===1&&
+  (state==='error'||window.session28?.interrupting||document.hidden)
  if(state==='stopped'||state==='error'){
   window.teach19?.stop()
   chairPreview=lastMounted18=null;freeWorkout.reset();floor18.reset()
@@ -6008,12 +6027,13 @@ function trackStatus(text,state){
    if(live)window.motionReview?.finish()
    if(live){
     closeHolds(logs[mode])
-    finishMotionLog(mode)
+    if(!interrupted)finishMotionLog(mode)
     recognitionTest.finish(logs[mode],state==='stopped'&&text==='Video complete')
-    saveWorkout(logs[mode],true)
-    window.fitnessMentor?.finish(logs[mode])
-    if(state==='stopped'&&mode===1&&workspaceMode==='workout'&&logs[mode].total>=1&&hostedStudio)
-     window.parent.fitnessHost?.workoutComplete?.(window,logs[mode].id,logs[mode].start)
+    const current=logs[mode]
+    window.session28?.capture(current,interrupted)
+    const saved=saveWorkout(current,!interrupted)
+    if(!interrupted)window.fitnessMentor?.finish(current)
+    if(state==='stopped'&&!interrupted&&saved)window.session28?.report(current)
     $('origin').value=mode;pickedSession=''
    }
    roomBody.clear();live=false;window.counter21?.update();activeStation='free';switchGear(homeChair)
@@ -6021,7 +6041,7 @@ function trackStatus(text,state){
    $('stationMode').disabled=editing;$('equipment').disabled=false
    waitUntil=0;breakTrack();pinned=-1;$('preview').hidden=true;message('');play(false);window.liveMovePreview?.close();source(library[index][2]?3:0)
    $('title').textContent=library[index][0];$('logChoice').selectedIndex=lastSource;highlight(index)
-   $('captureState').textContent=text;coach.finish()
+   $('captureState').textContent=text;coach.finish(interrupted)
    if(window.trainingRoutine?.active)window.trainingRoutine.finish(logs[lastSource],text,state)
    else if(wasFree){freeMoves.finish();tab(1)}
    else if(wasTeaching){finishTake();if(!draft)source(mode)}
@@ -6047,7 +6067,7 @@ function trackStatus(text,state){
     catch(error){console.warn('Workout guide cleanup failed',error)}
    }
    try{window.mainCamera173?.finished(state)}
-   finally{if(workout){tab(1);workoutDesk.refresh()}}
+   finally{if(workout){tab(1);workoutDesk.refresh();window.session28?.paint()}}
   }
   return
  }
@@ -6067,6 +6087,7 @@ const tracker=window.createCoreTracker({
  canvas:$('preview'),onPose:got,onStatus:trackStatus,onPresence:presence,onClassify:classifyStation,onFrame:(canvas,view,p)=>{cameraHealth.observe(canvas,view,p);mapFrame(canvas,view,p)}})
 function begin(file){
  if(live||cut||draft||workspaceMode==='coach')return
+ if(!file&&workspaceMode==='workout'&&!window.session28?.canStart())return
  if(!file&&window.mainCamera173&&!window.mainCamera173.canStart())return
  if(workspaceMode==='workout'&&!workoutCoach.before(!!file))return
  if(!file&&!recording&&!freeMoves.recording&&$('recordSession').checked&&!window.fitnessPhone17?.poseSelected()){
@@ -6092,7 +6113,7 @@ function begin(file){
  }catch(error){
   if(workspaceMode!=='workout')throw error
   console.error('Workout startup failed',error)
-  if(tracker.running)tracker.stop()
+  if(tracker.running)window.session28.interrupt()
   else trackStatus('Camera could not start. Check the selected input and try again.','error')
   window.workoutRecordings?.status('Camera could not start. Check the selected input and try again.')
  }
@@ -6102,7 +6123,7 @@ $('file').onchange=e=>{let f=e.target.files[0];if(f)begin(f);e.target.value=''}
 $('goTrack').onclick=()=>{tab(1);document.querySelector('aside').scrollIntoView({block:'start'})}
 $('direction').onchange=e=>{tracker.direction=e.target.value;tracker.resetPresence();if(live)breakTrack()}
 $('center').onclick=()=>{tracker.recenter();if(live)breakTrack()}
-document.addEventListener('visibilitychange',()=>{if(document.hidden){if(live)tracker.stop();study.pause();play(false)}})
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(live)window.session28.interrupt();study.pause();play(false)}})
 // Render the space between two accepted measurements. Valid poses, not
 // rendered intermediates, feed the personal library, session and coach.
 const liveMesh17=(()=>{
@@ -6233,7 +6254,7 @@ function frame(now){
   if(freeMoves.recording)$('timerName').textContent='Captured'
   const hInfo=stationDetector.height
   const heightText=hInfo?' · '+(hInfo.estimated?'~':'')+Math.round(hInfo.ratio*100)+'% standing height':''
-  $('phase').textContent=previewSeatNow?pose.phase:standby?.effortLine&&(!nearby||freeWorkout.current?.active)?standby.effortLine:nearFrame?'Frame + ball nearby':nearby?'Incline chair nearby'+(hInfo?heightText:' · Show both knees'):freeMoves.playing?pose.phase:standby?freeMoves.recording?'Freestanding · '+seconds(freeMoves.elapsed):$('stationMode').value==='free'?(workspaceMode==='workout'?'Freestanding · Workout':'Freestanding · Live mesh'):'Room preview · Timer paused':unloaded?'Unloaded rig':live&&!hasPose?'Waiting for pose':(pose.drive&&$('solver').value==='classic'?'R5 · Angle playback':pose.phase)+(fitAdjusted?' · Grip adjusted':'')
+  $('phase').textContent=previewSeatNow?pose.phase:standby?.effortLine&&(!nearby||freeWorkout.current?.active)?standby.effortLine:live&&stationDetector.rechecking?'Rechecking station · Show the empty equipment or stand fully in view':nearFrame?'Frame + ball nearby':nearby?'Incline chair nearby'+(hInfo?heightText:' · Show both knees'):freeMoves.playing?pose.phase:standby?freeMoves.recording?'Freestanding · '+seconds(freeMoves.elapsed):$('stationMode').value==='free'?(workspaceMode==='workout'?'Freestanding · Workout':'Freestanding · Live mesh'):'Room preview · Timer paused':unloaded?'Unloaded rig':live&&!hasPose?'Waiting for pose':(pose.drive&&$('solver').value==='classic'?'R5 · Angle playback':pose.phase)+(fitAdjusted?' · Grip adjusted':'')
   $('readout').textContent=studying?clock(study.currentTime):live?'Tracking':(time*duration).toFixed(1)+' s';$('scrub').value=time*1000
   const paint=recognitionTest.active?now-paintAt>=160:!live||!hasPose||now-paintAt>=(liveMesh17.active?15:30)
   if(paint){
@@ -6295,9 +6316,11 @@ function finishMotionLog(n){
  recalculate(n,true)
 }
 function recalculate(n,finishing=false){
+ if(logs[n]?.resumed28||logs[n]?.paused28){window.workoutRecordings?.status('Timeline edits require a single uninterrupted recording.');return}
  const {id,kind,start,plan,segments,bounds,workspace,test,autoBounds,energyProfile}=logs[n]
  const replacement=Object.assign(log(),{id,kind,start,plan,bounds,workspace,test,autoBounds,energyProfile})
  replacement.segments=segments;replacement.auto18=logs[n].auto18;replacement.strength19=logs[n].strength19
+ replacement.station28=logs[n].station28;replacement.steps28=logs[n].steps28
  for(const span of segments){
   if(span.gap||!span.name)closeHolds(replacement)
   if(replacement.effort14&&(span.gap||!span.name||span.free))replacement.effort14.prev=null
@@ -6830,6 +6853,8 @@ function savePlan(){
  const original=plans.find(p=>p.id===saved.id)
  if(original?.sequence&&JSON.stringify(original.rules)===JSON.stringify(saved.rules))
   saved.sequence=original.sequence.map(r=>({...r}))
+ const moveBudget=(saved.sequence||saved.rules).filter(r=>r.kind==='move').reduce((sum,r)=>sum+r.seconds,0)
+ if(total&&moveBudget>total)return reason('The ordered moves need '+moveBudget+' seconds. Increase the duration or reduce the move targets.')
  const station=planDraft.station||($('stationMode').value==='free'&&!saved.rules.length?'free':null)
  if(station)saved.station=station==='free'&&saved.rules.length?'auto':station
  const i=plans.findIndex(p=>p.id===saved.id)
@@ -6856,6 +6881,12 @@ refreshPlans();editPlan(planId||plans[0]?.id)
 let ledger=readLocal('sessions',[]),pickedSession='',lastHistoryTick=0
 const roundSec=n=>Math.round(n*1000)/1000
 function startLog(n){
+ const resume=n===1&&workspaceMode==='workout'&&window.session28?.resumeLog()
+ if(resume){
+  logs[n]=resume;lastHistoryTick=resume.total
+  window.randomWorkout?.attach(resume)
+  return resume
+ }
  const l=logs[n]=log()
  l.workspace=workspaceMode;l.id=makeId();l.start=Date.now();l.kind=n
  l.plan=workspaceMode==='workout'?plans.find(p=>p.id===planId)||null:null
@@ -6864,7 +6895,9 @@ function startLog(n){
  return l
 }
 function saveWorkout(l,final=false){
+ // An interrupted review must never publish a partial session through an edit.
  if(!l?.id||!l.kind)return
+ if(l.paused28)final=false
  // Training has a reviewable session in memory. It cannot create a workout
  // checkpoint or edit an earlier summary, even after a mode change.
  if(l.workspace!=='workout'){lastHistoryTick=l.total;return}
@@ -6881,16 +6914,31 @@ function saveWorkout(l,final=false){
   const detected=reps18.list(l);if(detected.length)entry.auto18=detected
   const strength=window.strength19?.snapshot(l,detected)
   if(strength)entry.strength19=strength
+  if(detected.length&&l.station28){
+   const accepted=new Set(detected)
+   entry.station28=l.auto18.flatMap((r,i)=>accepted.has(r)?[l.station28[i]||'unknown']:[])
+  }
+  const guide=window.session28?.outcome(l,final)
+  if(guide)entry.guide28=guide
+  // Only a local checkpoint contains resumable guide state. The account adapter
+  // filters snapshots before syncing the journal, even on a forced flush.
+  if(!final&&l.kind===1)entry.resume28=window.session28?.checkpoint(l)
   ledger.push(entry)
  }
  ledger.sort((a,b)=>b.start-a.start)
- writeLocal('sessions',ledger);lastHistoryTick=l.total
+ const saved=writeLocal('sessions',ledger);lastHistoryTick=l.total
+ if(!saved&&l.kind===1){
+  const row=ledger.find(r=>r.id===l.id)
+  if(row){row.snapshot=true;row.resume28=window.session28?.checkpoint(l)}
+  window.workoutRecordings?.status('Workout unsaved. Free browser storage and choose Finish again.')
+ }
  if(!articles[5].hidden)showHistory()
+ return saved
 }
 const dateKey=t=>{const d=new Date(t);return d.getFullYear()+'-'+digits(d.getMonth()+1)+'-'+digits(d.getDate())}
-// Keep older untagged sessions visible. Preserve R8 Training data on disk
-// without ever exposing it in the Workout view, totals or CSV export.
-const workoutRows=()=>ledger.filter(r=>!r.workspace||r.workspace==='workout')
+// Keep untagged legacy rows on disk. They cannot prove they were Workout sessions.
+const workoutRows=()=>ledger.filter(r=>!r.excluded28&&!r.snapshot&&r.workspace==='workout')
+const planningRows28=()=>window.fitnessAccount?.completedWorkouts?.()||workoutRows()
 function historyPeriod(){
  const source=+$('origin').value,span=+$('period').value
  let start=new Date();start.setHours(0,0,0,0);start.setDate(start.getDate()+1-span)
@@ -6948,6 +6996,14 @@ function showHistory(){
   const row=nodeOf('div',undefined,'between');row.append(nodeOf('span',name),nodeOf('output',seconds(v)));$('moveHistory').append(row)
  }
  progressRows($('historyTargets'),chosen?.plan,chosen?.goals||[])
+ $('review28')?.remove()
+ if(chosen?.guide28?.steps.length){
+  const details=nodeOf('details');details.id='review28'
+  details.append(nodeOf('summary','Guide history · '+chosen.guide28.steps.length+' intervals'))
+  for(const [i,s] of chosen.guide28.steps.entries())
+   details.append(nodeOf('p',(i+1)+'. '+s.move+' · '+s.station+' · '+s.reason+' · '+s.state+' · '+roundSec(s.seconds)+' / '+s.target+' s'))
+  $('historyTargets').after(details)
+ }
  $('sessionList').replaceChildren()
  for(const row of rows){
   const item=nodeOf('div',undefined,'row')
@@ -7390,11 +7446,33 @@ const coach=(()=>{
   try{return (synth?.getVoices()||[]).filter(v=>v.localService&&/^en([-_]|$)/i.test(v.lang))}
   catch{return []}
  }
- function hush(){try{synth?.cancel()}catch{}}
+ // Priorities are local to one studio. Only the latest unspoken count
+ // can wait behind another short count. It expires before becoming stale.
+ let speaking=null,queuedCount=null,expiry=0
+ function hush(){
+  speaking=queuedCount=null;clearTimeout(expiry)
+  try{synth?.cancel()}catch{}
+ }
+ function ended(cue){
+  if(speaking?.cue!==cue)return
+  speaking=null
+  const next=queuedCount
+  queuedCount=null;clearTimeout(expiry)
+  if(next&&live&&mode===1&&next.log===logs[mode]&&performance.now()<next.until)
+   say(next.text,{priority:3})
+ }
  const voiceKey=v=>v.voiceURI||v.name
- function say(text,{direct=false,preview=false,opts=speech,interrupt=true}={}){
-  if((!voiceOption.checked&&!preview)||document.hidden||!synth||mutedForConversation&&!direct&&!preview||
-     (!interrupt&&(synth.speaking||synth.pending)))return false
+ function say(text,{direct=false,preview=false,opts=speech,interrupt=true,priority=1}={}){
+  if((!voiceOption.checked&&!preview)||document.hidden||!synth||mutedForConversation&&!direct&&!preview)return false
+  if(direct||preview)priority=4
+  else if(workspaceMode==='workout'&&document.body.classList.contains('withCoach')&&$('wdCoachMode').value!=='auto')return false
+  if(speaking&&performance.now()-speaking.at>15000)hush()
+  if(priority===3&&speaking?.priority===3&&performance.now()-speaking.at<1100){
+   queuedCount={text,until:performance.now()+1000,log:logs[mode]}
+   clearTimeout(expiry);expiry=setTimeout(()=>{queuedCount=null},1000)
+   return true
+  }
+  if(speaking?.priority>priority||(!interrupt&&(synth.speaking||synth.pending||speaking)&&priority<=(speaking?.priority??1)))return false
   const available=voices(),voice=available.find(v=>voiceKey(v)===opts.voice)||available[0]
   const note=$('voiceHint')
   note.hidden=false
@@ -7402,16 +7480,20 @@ const coach=(()=>{
   try{
    const cue=new SpeechSynthesisUtterance(String(text));cue.voice=voice;cue.lang=voice.lang
    cue.rate=Math.min(1.35,Math.max(.75,Number(opts.rate)||1))
+   cue.onend=()=>ended(cue)
    cue.onerror=e=>{
+    if(speaking?.cue!==cue)return
+    ended(cue)
     if(!['interrupted','canceled'].includes(e.error)){
      note.textContent='Spoken cues unavailable. Follow the display.'
      window.fitnessMentor?.voiceError()
     }
    }
-   if(interrupt)hush()
+   if(interrupt||speaking||synth.speaking||synth.pending)hush()
+   speaking={cue,priority,at:performance.now()}
    synth.speak(cue);note.textContent='On-device voice · '+voice.name
    return true
-  }catch{note.textContent='Speech unavailable. Follow the captions.';return false}
+  }catch{hush();note.textContent='Speech unavailable. Follow the captions.';return false}
  }
  if(!synth||!window.SpeechSynthesisUtterance){
   voiceOption.checked=false;voiceOption.disabled=true;$('voiceHint').hidden=false;$('voiceHint').textContent='This browser only supports visual cues.'
@@ -7446,6 +7528,7 @@ const coach=(()=>{
   if(!running)$('activeTargets').hidden=true
  }
  function start(file){
+  hush()
   pending=said='';since=achieved=0;lastSpoken=-Infinity
   if(workspaceMode==='workout')window.fitnessMentor?.begin(logs[mode])
   if(!file)say(workspaceMode==='workout'?'Camera starting. Step into view when you’re ready.':'Camera starting')
@@ -7460,12 +7543,12 @@ const coach=(()=>{
    if(live&&epoch===n)lock=token;else token.release()
   }).catch(()=>{})
  }
- function finish(){
-  cameraHealth.stop()
-  const workout=workspaceMode==='workout'&&logs[lastSource]?.total>=1
+ function finish(interrupted=false){
+  hush();cameraHealth.stop()
+  const workout=!interrupted&&workspaceMode==='workout'&&logs[lastSource]?.total>=1
   const recap=workout&&lastSource===1&&voiceOption.checked&&!document.hidden?
    window.fitnessMentor?.finishNote22?.(logs[lastSource]):''
-  if((armed||workout)&&lastSource===1&&voiceOption.checked&&!document.hidden)say(workout?
+  if(!interrupted&&(armed||workout)&&lastSource===1&&voiceOption.checked&&!document.hidden)say(workout?
     'Workout finished. '+Math.round(logs[lastSource].total)+' seconds tracked. '+(recap||'Review your exercise times in History.'):'Session finished')
   else if(voiceOption.checked&&window.speechSynthesis)speechSynthesis.cancel()
   epoch++;lock?.release().catch(()=>{});lock=null;up=null;stopPending=false
@@ -7899,17 +7982,26 @@ const stationCandidates18=(()=>{
 const stationDetector=(()=>{
  let mounted=null,last=-Infinity,lastMode,standingAt,frames,credit=false
  let visible=[null,null],frozen=null,seatY=null,verifiedAt=-Infinity
+ let confirmed=-Infinity,aspect=null,returning=null
  function reset(){
   stationCandidates18.reset();mounted=null;last=-Infinity;lastMode=null
   standingAt=null;frames=0;credit=false;verifiedAt=-Infinity;visible=[null,null];frozen=null;seatY=null
+  confirmed=-Infinity;aspect=null;returning=null
  }
  const copy=r=>Array.isArray(r)?r.slice(0,4):null
  function update(v,W,H,areas,found,mode,home){
   const t=v?.t
   if(!Number.isFinite(t)||!(W>0&&H>0)){reset();return 'free'}
-  if(t<last||lastMode!==mode)reset()
+  if(t<last||lastMode!==mode||aspect&&Math.abs(aspect*H/W-1)>.08)reset()
   const gap=t-last
-  last=t;lastMode=mode
+  // A brief obstruction pauses timing. A long gap invalidates the last
+  // seated pose and image evidence, even if the next person sits in place.
+  if(mounted&&t-confirmed>2){
+   const previous=mounted,marked=!!frozen
+   reset()
+   returning={previous,marked,standing:null}
+  }
+  last=t;lastMode=mode;aspect=W/H
   const raw=stationCandidates18.update(v,W,H,areas,found,mode,home)
   const a=v.landmarks
   const seen=i=>a?.[i]&&(a[i].visibility??1)>=.43&&a[i].x>=0&&a[i].x<=1&&a[i].y>=0&&a[i].y<=1
@@ -7924,8 +8016,22 @@ const stationDetector=(()=>{
    if(rect)visible[i]=copy(rect)
    else if(!areas?.[i]||!mounted)visible[i]=null
   }
+  if(returning){
+   const upright=torso&&knees&&seen(27)&&seen(28)&&height>.075&&!v.seated&&
+    !['empty','ready','seated'].includes(v.state)&&[0,1].every(k=>a[25+k].y-a[23+k].y>.56*height&&a[27+k].y-a[25+k].y>.38*height)
+   if(!upright||gap>.55)returning.standing=null
+   if(upright){
+    returning.standing??=t
+    if(t-returning.standing>=.48)returning=null
+   }
+   // Previously image-confirmed equipment cannot fall back to an
+   // unmarked inference after its image vanishes.
+   if(returning&&raw===returning.previous&&returning.marked&&!visible[+(raw==='chair')]){
+    credit=false;return 'free'
+   }
+  }
   if(!mounted&&raw!=='free'){
-   mounted=raw;seatY=hips?mid(23):null
+   mounted=raw;seatY=hips?mid(23):null;confirmed=t;returning=null
    frozen=copy(visible[+(mounted==='chair')])
   }
   if(!mounted){credit=false;return 'free'}
@@ -7970,16 +8076,20 @@ const stationDetector=(()=>{
   credit=!!(!stationCandidates18.conflict19&&inZone&&(raw==='free'||raw===mounted)&&handsAtBar&&torso&&knees&&feet.length===2&&!straight&&!upright&&
    !['empty','walking'].includes(v.state)&&!v.handsUp&&
    (raw===mounted||v.seated||[0,1].every(k=>a[25+k].y-a[23+k].y<.61*height)))
+  // A missing knee pauses credit, but a still-visible seated person has
+  // not left. Long full-body loss requires fresh station confirmation.
+  if(credit||torso&&inZone&&v.seated&&!upright&&v.state!=='empty')confirmed=t
   return mounted
  }
- return {update,reset,get phase19(){
+ return {update,reset,get rechecking(){return !!returning},get phase19(){
+   if(returning)return 'rechecking'
    if(stationCandidates18.conflict19)return 'conflict'
    if(!mounted)return stationCandidates18.acquiring?'acquiring':'free'
    return standingAt!==null?'rising':credit?'locked':'paused'
   },get locked(){return mounted},get canMeasure(){return credit},
   get frameRect(){return visible[0]},get chairRect(){return visible[1]},
   get nearFrame(){return stationCandidates18.nearFrame},get nearChair(){return stationCandidates18.nearChair},
-  get height(){return stationCandidates18.height},get acquiring(){return !mounted&&(stationCandidates18.acquiring||stationCandidates18.conflict19)}}
+  get height(){return stationCandidates18.height},get acquiring(){return !mounted&&(!!returning||stationCandidates18.acquiring||stationCandidates18.conflict19)}}
 })()
 
 // Separate from seated matching and workout credit. A clip contains a local
@@ -8345,6 +8455,48 @@ const roomKey='vp3.fitness.r5.views'
 let rooms={i:0,list:[{name:'My room · View 1',areas:[null,null]}]}
 try{rooms=JSON.parse(studioStorage.getItem(roomKey))||rooms}catch{notifyStorage()}
 const room=()=>rooms.list[rooms.i],mapDialog=$('roomDialog'),snap=$('snap'),cg=snap.getContext('2d')
+// Named room views persist. Device identities and camera bindings never do.
+// Changes of source or framing must not inherit saved pins, bars or templates.
+const cameraView28=(()=>{
+ const automatic={name:'Auto map',areas:[null,null]}
+ let use=null,key='',physical='',aspect=0,motion=false
+ const marked=()=>room().areas.some(Boolean)||room().bar||room().floor19?.pins?.some(Boolean)
+ const confirm=$('confirmView28')
+ function paint(){
+  confirm.hidden=!marked()||use===room()
+  if(!confirm.hidden)confirm.textContent='Use “'+room().name+'” for this camera'
+  const prompt=$('useMap28')
+  if(prompt){
+   prompt.hidden=confirm.hidden||key==='vp3-phone-pose-17'||workspaceMode==='coach'
+   if(!prompt.hidden)prompt.textContent=confirm.textContent
+  }
+ }
+ function invalidate(){
+  use=null;aspect=0;physical='';paint()
+  found=[];lastScan=-Infinity;barReverse=null
+  stationScan20.reset();stationDetector.reset()
+ }
+ function select(id){
+  if(id!==key){key=id;invalidate()}
+ }
+ function frame(W,H,phone){
+  const source=tracker.deviceId||key
+  motion=!!phone
+  if((physical&&source!==physical)||(aspect&&Math.abs(aspect*H/W-1)>.08)){
+   invalidate();calibration.reset();roomBody.clear();floor18.reset()
+   chairPreview=lastMounted18=null;freeWorkout.reset();reps18.pause();breakTrack()
+   $('fitBadge').textContent='View changed · Checking station'
+  }
+  physical=source;aspect=W/H
+ }
+ confirm.onclick=()=>{
+  if(live)return
+  use=room();paint();refreshRoom()
+  $('roomMsg').textContent='View confirmed for this camera. Recheck after moving or rotating it.'
+ }
+ return {paint,select,frame,invalidate,bind(){use=room();paint()},
+  view(){return motion||use!==room()&&marked()?automatic:room()}}
+})()
 const sampleCanvas=document.createElement('canvas'),sampleCtx=sampleCanvas.getContext('2d',{willReadFrequently:true})
 sampleCanvas.width=144;sampleCanvas.height=96
 let barMark=null,barReverse=null
@@ -8749,34 +8901,39 @@ $('stationMode').onchange=()=>{
  if($('stationMode').value==='free')$('freeLibrary').open=true
 }
 function classifyStation(c,v,W,H){
- const mapped=!v.phoneMotion&&!analyzingGuide&&(room().scan20!==false||room().areas.some(Boolean))
+ if(!analyzingGuide)cameraView28.frame(W,H,v.phoneMotion)
+ const viewRoom=cameraView28.view()
+ const mapped=!v.phoneMotion&&!analyzingGuide&&(viewRoom.scan20!==false||viewRoom.areas.some(Boolean))
  if(v.phoneMotion){
   dumbbells18.observe(null,v)
   $('roomStatus').textContent='Phone motion · Room scan unavailable. Auto uses posture and your chosen equipment.'
   $('fitBadge').textContent='Phone motion · No image calibration'
  }
  if(mapped){
-  if(v.t<lastScan||v.t-lastScan>.65){
+  if(v.t<lastScan||v.t-lastScan>.65||stationDetector.rechecking&&v.t-lastScan>.3){
    const {gray,rgba}=sample20(c)
-   const reset20=!Number.isFinite(lastScan)||v.t<lastScan
+   const reset20=!Number.isFinite(lastScan)||v.t<lastScan||v.t-lastScan>2
    const old=stationScan20.matches[0]
-   found=stationScan20.update(gray,rgba,room(),c.width/c.height,v.t,v,reset20,stationDetector.locked)
+   found=stationScan20.update(gray,rgba,viewRoom,c.width/c.height,v.t,v,reset20,stationDetector.locked)
    const hit=stationScan20.matches[0]
    if(!!old?.reverse!==!!hit?.reverse||!!old?.alternate!==!!hit?.alternate)barReverse=null
    lastScan=v.t
-   const labels=stationScan20.map(room()).map((a,i)=>{
+   const labels=stationScan20.map(viewRoom).map((a,i)=>{
     if(!a)return ''
     const match=stationScan20.matches[i]
     const angle=Number.isFinite(match?.facing)?' · '+Math.round(match.facing)+'°':''
     const scale=found[i]&&a.box?.[3]?Math.round(100*found[i][3]/a.box[3]):100
     return gear[i]+' · '+(found[i]?match.type+angle+(Math.abs(scale-100)>4?' · '+scale+'% image size':''):stationDetector.locked===(i?'chair':'frame')?'locked':a.auto20?'last seen':'unverified')
    }).filter(Boolean)
-   $('roomStatus').textContent=room().name+' · '+(labels.join(' / ')||'Scanning for equipment')
+   $('roomStatus').textContent=viewRoom.name+' · '+(labels.join(' / ')||'Scanning for equipment')
   }
  }
  const home=homeChair?'chair':'frame'
  const lock=analyzingGuide?'frame':recording?home:freeMoves.recording?'free':workspaceMode==='workout'?'auto':$('stationMode').value
- const next=stationDetector.update(v,W,H,mapped?stationScan20.map(room()):[],mapped?found:[],lock,home)
+ const next=stationDetector.update(v,W,H,mapped?stationScan20.map(viewRoom):[],mapped?found:[],lock,home)
+ if(stationDetector.rechecking&&activeStation!=='free'){
+  stationScan20.reset();lastScan=-Infinity;found=[];barReverse=null
+ }
  v.pauseStation18=next!=='free'&&(!stationDetector.canMeasure||dumbbells18.capturing)&&!analyzingGuide
  if(next!==activeStation){
   // End the old sample interval before switching pose coordinates.
@@ -8787,6 +8944,11 @@ function classifyStation(c,v,W,H){
   tracker.resetOrigin()
   activeStation=next;stationUI()
  }
+ const stationLabel=stationDetector.rechecking?'Rechecking station · Stand clear or show the equipment':
+  stationDetector.phase19==='conflict'?'Station unclear · Show one station':
+  stationDetector.acquiring?'Checking seated posture':
+  next==='free'?'Freestanding':gear[+chair]+' · '+(stationDetector.phase19==='rising'?'Leaving':stationDetector.canMeasure?'Locked':'Paused')
+ if($('stationTag').textContent!==stationLabel)$('stationTag').textContent=stationLabel
  return next
 }
 function mapFrame(c,v,p){
@@ -8798,7 +8960,7 @@ function mapFrame(c,v,p){
  }
  if(!chair&&$('stationMode').value!=='free')calibration.sample(c,v,p)
  else $('fitBadge').textContent=$('stationMode').value==='free'?'Free movement':found[1]?'Chair matched':'Seated mode'
- if(!analyzingGuide&&!v.phoneMotion)stationScan20.map(room()).forEach((a,i)=>{
+ if(!analyzingGuide&&!v.phoneMotion)stationScan20.map(cameraView28.view()).forEach((a,i)=>{
   if(!a)return
   const kept=i?stationDetector.chairRect:stationDetector.frameRect
   const tag=found[i]?' · '+stationScan20.matches[i].type:kept?' · last seen':' · saved'
@@ -8951,6 +9113,7 @@ const planControls19=(()=>{
  }
  function save(){
   const plan=floor()
+  cameraView28.bind()
   const {rows}=plan19.layout(room(),room().areas.map(a=>a?.box),F,true)
   rows.forEach((p,i)=>{if(p.fixed)Object.assign(plan.pins[i],{x:p.cx,z:p.cz})})
   try{studioStorage.setItem(roomKey,JSON.stringify(rooms))}catch{notifyStorage();$('roomMsg').textContent='Storage unavailable · This visit only'}
@@ -9071,6 +9234,7 @@ $('facing18').onchange=()=>{
  if(a||plan19.pinned(room(),i))refreshRoom(true)
 }
 function refreshRoom(save=false){
+ cameraView28.paint()
  stationScan20.reset()
  $('scan20').checked=room().scan20!==false
  syncFacing18()
@@ -9136,7 +9300,7 @@ $('markBar').onclick=()=>{
 }
 $('clearBar').onclick=()=>{barMark=barReverse=null;delete room().bar;refreshRoom(true)}
 function mappedBar(p){
- const data=room().bar
+ const data=cameraView28.view().bar
  if(!data||abs(data.aspect/p.aspect-1)>.07)return null
  let [l,r]=data.points
  // Keep the saved bar aligned with a moved frame during short occlusions.
@@ -9144,7 +9308,7 @@ function mappedBar(p){
  // A different angle needs fresh hand evidence. Do not carry the
  // endpoints or their previous left/right order into that view.
  if(track?.alternate)return null
- const saved=room().areas[0]?.box,b=stationDetector.frameRect
+ const saved=cameraView28.view().areas[0]?.box,b=stationDetector.frameRect
  if(saved&&b&&(track?.reverse||b.some((v,k)=>Math.abs(v-saved[k])>(k<2?.045:.001)))){
   const align=point=>point.map((v,k)=>{
    const f=(v-saved[k])/saved[k+2]
@@ -9170,7 +9334,7 @@ snap.onpointerdown=e=>{
    if(Math.hypot((c-a)*snap.width/snap.height,d-b)<.11){
     barMark.pop();$('roomMsg').textContent='The points are too close. Tap the opposite end of the bar.';return
    }
-   room().bar={points:barMark,aspect:snap.width/snap.height}
+   room().bar={points:barMark,aspect:snap.width/snap.height};cameraView28.bind()
    barMark=barReverse=null;refreshRoom(true)
   }else{$('roomMsg').textContent='Tap the opposite end to save this bar.';paintMap()}
   return
@@ -9183,7 +9347,7 @@ $('mapType').onchange=()=>{box=null;syncFacing18();paintMap()}
 $('remember').onclick=()=>{
  const ref=patch(pixels(snapshot),box)
  if(!ref){$('roomMsg').textContent='Too little detail. Include more edges.';return}
- room().areas[$('mapType').selectedIndex]={box,ref,aspect:snap.width/snap.height,facing:Number($('facing18').value)};refreshRoom(true)
+ room().areas[$('mapType').selectedIndex]={box,ref,aspect:snap.width/snap.height,facing:Number($('facing18').value)};cameraView28.bind();refreshRoom(true)
 }
 $('forget').onclick=()=>{room().areas[$('mapType').selectedIndex]=null;refreshRoom(true)}
 refreshRoom()
@@ -9258,6 +9422,32 @@ function trackingCamera(){
  const id=window.mainCamera173?.locked?window.mainCamera173.id:$('primaryCamera').value
  return {video:{...(id?{deviceId:{exact:id}}:{facingMode:'user'}),width:{ideal:960},height:{ideal:540}},audio:false}
 }
+// One device inventory for main, map, training angles and two-camera coaching.
+// Explicitly selected inputs never fall back to a different camera.
+const cameraInventory28={
+ videos:all=>all.filter(d=>d.kind==='videoinput'&&d.deviceId),
+ label:(item,i)=>(i+1)+' · '+(item.label||'Camera '+(i+1)),
+ // Permission prompts cannot be dismissed by script. Abandon the request and
+ // release its eventual stream without letting it replace the user's next one.
+ async wait(request,signal,ms=15000){
+  let timer,abort,abandoned=false
+  const stream=Promise.resolve(request).then(value=>{
+   if(abandoned)value?.getTracks?.().forEach(t=>t.stop())
+   return value
+  })
+  try{
+   return await Promise.race([stream,new Promise((_,reject)=>{
+    abort=()=>reject(Error('Camera request canceled.'))
+    if(signal?.aborted)return abort()
+    signal?.addEventListener('abort',abort,{once:true})
+    timer=setTimeout(()=>reject(Error('Camera request timed out. Check permissions and retry.')),ms)
+   })])
+  }finally{
+   abandoned=true;clearTimeout(timer)
+   signal?.removeEventListener('abort',abort)
+  }
+ }
+}
 const inputs=[$('primaryCamera'),$('mapCamera')]
 for(const [i,id] of ['listPrimary','listMap'].entries()){
  const status=()=>i?'roomMsg':workspaceMode==='coach'?'pairStatus':'captureState'
@@ -9268,23 +9458,7 @@ for(const [i,id] of ['listPrimary','listMap'].entries()){
   refreshRoom()
   $(status()).textContent=workspaceMode==='coach'?'Camera selected. Start when both sides are ready.':'Use the room view saved for this camera angle.'
  }
- $(id).onclick=async()=>{
-  const pick=inputs[i].value
-  $(id).disabled=true
-  try{
-   const stream=await navigator.mediaDevices.getUserMedia({video:true,audio:false})
-   stream.getTracks().forEach(t=>t.stop())
-   const list=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput'&&d.deviceId)
-   if(window.fitnessPhone17?.motion)list.unshift({deviceId:'vp3-phone-pose-17',label:'Phone motion'})
-   if(window.fitnessPhone17?.online)list.unshift({deviceId:fitnessPhone17.id,label:fitnessPhone17.label})
-   for(const sel of inputs){
-    sel.replaceChildren(new Option('Default camera',''),...list.map(({label,deviceId},k)=>new Option((k+1)+' · '+(label||'Camera'),deviceId)))
-    if(list.some(d=>d.deviceId===pick))sel.value=pick
-   }
-   $(status()).textContent=workspaceMode==='coach'?'Choose a camera and start when ready.':'Select the same camera for mapping and tracking.'
-  }catch{$(status()).textContent='Allow camera access on HTTPS to show available inputs.'}
-  finally{$(id).disabled=false}
- }
+
 }
 // Optional, single-camera silent take. Keep the actual track running across
 // changes of avatar, including walking, untracked moments and dismounts.
@@ -9380,7 +9554,7 @@ function makeCameraDeck(videos,onEvent=()=>{}){
   return d
  }
  async function list(){
-  return (await devices().enumerateDevices()).filter(d=>d.kind==='videoinput').map((d,i)=>({deviceId:d.deviceId,label:d.label||'Camera '+(i+1)}))
+  return cameraInventory28.videos(await devices().enumerateDevices()).map((d,i)=>({deviceId:d.deviceId,label:d.label||'Camera '+(i+1)}))
  }
  function explain(e){
   const messages={
@@ -9398,7 +9572,7 @@ function makeCameraDeck(videos,onEvent=()=>{}){
   if(requesting||pending.some(Boolean))throw Error('Please wait for camera setup to finish.')
   requesting=true
   try{
-   const stream=await devices().getUserMedia({audio:false,video:true})
+   const stream=await cameraInventory28.wait(devices().getUserMedia({audio:false,video:true}))
    release(stream)
    return await list()
   }catch(e){throw explain(e)}
@@ -9431,15 +9605,15 @@ function makeCameraDeck(videos,onEvent=()=>{}){
   try{
    // getDisplayMedia rejects max/exact in the chooser. Bound the chosen
    // track with applyConstraints before attaching it to a preview.
-   if(display)stream=await navigator.mediaDevices.getDisplayMedia({
+   if(display)stream=await cameraInventory28.wait(navigator.mediaDevices.getDisplayMedia({
     audio:false,monitorTypeSurfaces:'exclude',selfBrowserSurface:'exclude',surfaceSwitching:'exclude',
     video:{displaySurface:'window',frameRate:{ideal:24},height:{ideal:height}}
-   })
+   }),null,30000)
    else if(deviceId===window.fitnessPhone17?.id)stream=window.fitnessPhone17.stream()
-   else stream=await devices().getUserMedia({audio:false,video:{
+   else stream=await cameraInventory28.wait(devices().getUserMedia({audio:false,video:{
     deviceId:{exact:deviceId},width:{ideal:Math.round(height*16/9),max:1280},
     height:{ideal:height,max:720},frameRate:{ideal:24,max:30}
-   }})
+   }}))
    if(token!==epochs[i])throw Error('Camera setup canceled.')
    for(const audio of stream.getAudioTracks()){audio.stop();stream.removeTrack(audio)}
    const track=stream.getVideoTracks()[0]
@@ -10198,9 +10372,12 @@ function fusionSampler(v,track,row,main){
    rows=ui.handoff().map(x=>({...x,lag:+lags[x.slot-1].value,name:itemName(x.slot)}))
    rows.sort((a,b)=>Number(b.slot===main)-Number(a.slot===main))
    const cam=rows[0]
+   // A window handoff has no device ID. Preserve window selection for
+   // restart so a second Start cannot silently open the default webcam.
+   const source=cam.display?'vp3-hdmi-window':cam.id||''
    for(const input of [$('primaryCamera'),$('mapCamera')]){
-    if(cam.id&&!Array.from(input.options).some(o=>o.value===cam.id))input.add(new Option(cam.track.label||cam.name,cam.id))
-    input.value=cam.id||''
+    if(source&&!Array.from(input.options).some(o=>o.value===source))input.add(new Option(cam.track.label||cam.name,source))
+    input.value=source
    }
    $('primaryCamera').onchange()
    $('delay').value=$('camDelay').value
@@ -10761,7 +10938,8 @@ const workoutDesk=(()=>{
   root.classList.toggle('wdLive',live)
   $('wdMode').textContent=live?(mode===2?'Analyzing video':'Camera session'):'Workout setup'
   start.textContent=live?(mode===2?'Stop video':'Stop workout'):'Start workout'
-  start.disabled=!live&&!!(editing||cut||draft)
+  window.session28?.paint()
+  start.disabled=!live&&!!(editing||cut||draft||window.mainCamera173?.blocked)
   $('wdRecord').checked=record.checked
   $('wdRecord').disabled=busy||record.disabled
   $('wdGoals').disabled=busy
@@ -11118,7 +11296,7 @@ const coachConnection=(()=>{
   if(!other.value){other.add(new Option('No second camera',''));say('Connect a second camera or use Shared camera.')}
   else say('One person per camera. Check your input numbers before starting.')
  }
- own.onchange=()=>{setUser(own.value);adjust()}
+ own.onchange=()=>{if(own.value){setUser(own.value);adjust()}}
  primary.addEventListener('change',()=>{
   if(kind==='duo'&&!active&&available.some(d=>d.id===primary.value)){own.value=primary.value;adjust()}
  })
@@ -11127,15 +11305,21 @@ const coachConnection=(()=>{
   scan.disabled=true
   try{
    if(!active){
-    const permission=await navigator.mediaDevices.getUserMedia({video:true,audio:false})
+    const permission=await cameraInventory28.wait(navigator.mediaDevices.getUserMedia({video:true,audio:false}))
     permission.getTracks().forEach(t=>t.stop())
    }
    const devices=await navigator.mediaDevices.enumerateDevices()
    if(epoch!==id||kind!=='duo')return
-   available=devices.filter(d=>d.kind==='videoinput'&&d.deviceId).map((d,i)=>({id:d.deviceId,label:(i+1)+' · '+(d.label||'Camera')}))
+   available=cameraInventory28.videos(devices).map((d,i)=>({id:d.deviceId,label:cameraInventory28.label(d,i)}))
    const first=active?tracker.deviceId||primary.value:primary.value
    own.replaceChildren(...available.map(d=>new Option(d.label,d.id)))
-   if(available.some(d=>d.id===first))own.value=first
+   if(first&&!available.some(d=>d.id===first)){
+    own.add(new Option('Selected input unavailable',''),0);own.value=''
+    other.replaceChildren(new Option('Select your camera first',''))
+    say('Select your camera before assigning the coach camera.')
+    return
+   }
+   if(first)own.value=first
    if(own.value)setUser(own.value)
    adjust()
    if(active)again.hidden=false
@@ -11973,8 +12157,20 @@ const workoutSequence=(()=>{
    const move=named(r.move,r.station||kind)
    // A removed recording has no valid instruction. Never show an unrelated
    // pose under its label or assign the missing seconds to another target.
-   if(move)steps.push({...move,seconds:r.seconds})
+   if(move)steps.push({...move,seconds:r.seconds,targets28:r.targets28})
    budget-=r.seconds
+  }
+  // R27 could store an impossible shorter total. Preserve order and repeated
+  // moves on read and allocate the exact total, without mutating the saved plan.
+  if(total&&budget<0&&steps.length){
+   if(total<steps.length)return []
+   const sum=steps.reduce((n,x)=>n+x.seconds,0)
+   let used=0,prior=0
+   for(const step of steps){
+    used+=step.seconds
+    const end=Math.round((total-steps.length)*used/sum)
+    step.seconds=1+end-prior;prior=end
+   }
   }
   if(moves.length&&(!steps.length||budget<=0))return steps
   let demos=goals.length?examples(kind,goals,plan?.id==='wd-mix'&&station==='auto'):steps.slice()
@@ -12514,7 +12710,16 @@ const workoutCoach=(()=>{
  const real=()=>type.value!=='auto'
  const external=()=>coachConnection.external(type.value)
  let independent=false
+ function compatible(){
+  if(!real())return ''
+  if(window.fitnessPhone17?.poseSelected())return 'Phone motion tracks one person. Choose Automated or switch to video for a live coach.'
+  if(tracker.multiple&&['real','duo'].includes(type.value))return 'Multiple angles are for one person. Use Automated or a remote coach.'
+  return ''
+ }
  function before(file){
+  if(visible&&compatible()){
+   $('wdCoachNote').hidden=false;text('wdCoachNote',compatible());return false
+  }
   if(!visible||!external())return true
   return coachConnection.canStart(file)
  }
@@ -12576,7 +12781,7 @@ const workoutCoach=(()=>{
  }
  function pause(b){
   paused=b;window.randomWorkout?.pause(b)
-  if(b){clearFocus();dirty=true}
+  if(b){clearFocus();if(live)coach.hush();dirty=true}
   playButton.textContent=b?'Play guide':'Pause guide'
   lastNow=performance.now();lastSeconds=total();pending=true
  }
@@ -12606,14 +12811,20 @@ const workoutCoach=(()=>{
    text('wdCoachNote',paired?'Keep your position on the left until you stop the workout.':missing?'A recorded move is missing. Showing available exercises only.':note)
   }
  }
+ function resetParticipant(shared=false,separate=false){
+  paired=shared;independent=separate
+  resetFocus();coach.hush()
+  if(!live)return
+  // Break all intervals before the next participant assignment. In
+  // particular, never finish a rep or hold begun in another lane.
+  tracker.resetPresence();breakTrack();roomBody.clear()
+  stationDetector.reset();stationScan20.reset();found=[];lastScan=-Infinity
+  lastMounted18=chairPreview=null;reps18.pause();dumbbells18.reset()
+  activeStation='free';freeWorkout.reset();floor18.reset();stationUI()
+  dirty=true
+ }
  function resetPair(){
-  resetFocus()
-  if(live){
-   paired=!external();independent=external()
-   tracker.resetPresence();breakTrack();roomBody.clear()
-   stationDetector.reset();activeStation='free';freeWorkout.reset()
-   dirty=true
-  }
+  resetParticipant(live&&!external(),live&&external())
   lastCoach=-Infinity
   workoutFigure.update(null);workoutFigure.draw()
   text('wdCoachSource','Real-time coach')
@@ -12623,6 +12834,9 @@ const workoutCoach=(()=>{
  }
  function setup(){
   if(!visible)return
+  const reason=compatible()
+  if(reason){type.value=previousType='auto'}
+  if(!real()&&(paired||independent))resetParticipant()
   resetFocus()
   $('wdAutoNav').hidden=$('wdRemaining').hidden=$('wdGuideLine').hidden=real()
   coachConnection.set('wd',type.value)
@@ -12638,6 +12852,7 @@ const workoutCoach=(()=>{
    if(external()&&live)coachConnection.start(v=>person(v,null,false))
   }else{
    build();pause(false);tick(performance.now())
+   if(reason)text('wdCoachNote',reason)
   }
  }
  function show(enable){
@@ -12651,6 +12866,8 @@ const workoutCoach=(()=>{
    $('wdCoachViews').append(tools);setup()
   }else{
    coachConnection.set('wd','')
+   if(paired||independent)resetParticipant()
+   else coach.hush()
    $('stage').append(tools)
    workoutFigure.dispose()
    steps=[];settings=''
@@ -12666,6 +12883,10 @@ const workoutCoach=(()=>{
   resetFocus();workoutPace.start()
   paired=independent=false
   if(visible)setup()
+  const g=logs[mode].guide28
+  if(visible&&!real()&&g&&!g.random&&steps[g.step]){
+   step=g.step;elapsed=phase=g.elapsed;pause(!!g.paused)
+  }
  }
  function finish(){
   const wasRandom=window.randomWorkout?.finish()
@@ -12693,8 +12914,13 @@ const workoutCoach=(()=>{
   text('wdFollowing',uncertain?'Return to your original sides':external()?type.value==='duo'?'Second camera':'Remote session':'Coach on the right')
   text('wdCoachState',uncertain?'Tracking paused':following?'Live mesh':'Waiting for coach')
  }
+ function checkpoint(){
+  if(!visible||real()||!steps[step])return null
+  return {step,elapsed,paused}
+ }
  function jump(n){
   if(!steps.length)return
+  if(live&&!window.randomWorkout?.active)window.session28?.step(logs[mode],steps[step],elapsed,'skipped')
   step=(step+n+steps.length)%steps.length
   resetTime();pause(false)
  }
@@ -12724,6 +12950,7 @@ const workoutCoach=(()=>{
   }else if(!paused&&delta){
    elapsed+=delta;phase+=delta*Number($('wdTempo').value);pending=true
    while(elapsed>=steps[step].seconds){
+    if(live)window.session28?.step(logs[mode],steps[step],steps[step].seconds,'complete')
     elapsed-=steps[step].seconds
     clearFocus();step=(step+1)%steps.length
     phase=elapsed*Number($('wdTempo').value)
@@ -12731,6 +12958,7 @@ const workoutCoach=(()=>{
   }
   lastPaint=now
   const s=steps[step]
+  if(live&&!rolling&&!paused)window.session28?.step(logs[mode],s,elapsed,'active')
   const waiting=live&&(waitUntil>performance.now()||(station()==='free'?!roomBody.preview:!hasPose))
   text('wdCoachState',paused?'Guide paused':waiting?'Waiting for you':live?'Following your time':'Guide preview')
   if(!pending)return
@@ -12739,7 +12967,10 @@ const workoutCoach=(()=>{
   workoutFigure.draw()
   pending=false
   text('wdCoachSource',rolling?'Random · Move '+rolling.number:'Coach · '+(step+1)+' / '+steps.length)
-  text('wdExercise',s.name)
+  const target=s.targets28
+  const hints=target?[target.reps?target.reps+' reps':'',target.left!=null?'L '+target.left+' lb':'',
+   target.right!=null?'R '+target.right+' lb':'',target.rest?target.rest+' s rest':''].filter(Boolean):[]
+  text('wdExercise',[s.name,...hints].join(' · '))
   text('wdFollowing',rolling?.next?'Next · '+rolling.next:steps.length>1?'Next · '+steps[(step+1)%steps.length].name:s.free?'Freestanding':s.chair?'Incline chair':'Frame + ball')
   text('wdRemaining',clock(Math.ceil(s.seconds-elapsed)))
   $('wdGuideLine').firstElementChild.style.width=100*clamp(elapsed/s.seconds)+'%'
@@ -12747,6 +12978,12 @@ const workoutCoach=(()=>{
  button.onclick=()=>{show(!visible);window.scrollTo(0,0)}
  let previousType=type.value
  type.onchange=()=>{
+  const reason=compatible()
+  if(reason){
+   type.value=previousType
+   $('wdCoachNote').hidden=false;text('wdCoachNote',reason)
+   return
+  }
   if(live&&mode===2&&external()){
    type.value=previousType
    text('wdCoachNote','Live coach inputs require a camera workout.')
@@ -12770,7 +13007,7 @@ const workoutCoach=(()=>{
   return {name:steps[step].name,remaining:Math.ceil(steps[step].seconds-elapsed),index:step,
    next:window.randomWorkout?.current?.next||(steps.length>1?steps[(step+1)%steps.length].name:null)}
  }
- return {guide,workspace,start,finish,show,person,tick,before,observe,compare,get independent(){return independent},get visible(){return visible},get paired(){return paired}}
+ return {guide,checkpoint,workspace,start,finish,show,person,tick,before,observe,compare,get independent(){return independent},get visible(){return visible},get paired(){return paired}}
 })()
 
 // Compare intervals by time overlap. Labels are read only after detection stops.
@@ -15502,7 +15739,7 @@ const floor18=(()=>{
  function boundary19(show){
   shell19.visible=show
   if(!show)return
-  const [width,depth]=plan19.bounds(room()),key=[width,depth].join('/')
+  const [width,depth]=plan19.bounds(cameraView28.view()),key=[width,depth].join('/')
   if(stamp19===key)return
   stamp19=key
   for(const o of [...shell19.children]){
@@ -15557,12 +15794,12 @@ const floor18=(()=>{
     else if(p)person.position.set(-(p.x||0)*(1-exit),0,-(p.z||0)*(1-exit))
    }
    const rects=[stationDetector.frameRect,stationDetector.chairRect]
-   if(!p&&!rects.some(Boolean)&&!pos.some(Boolean)&&!room().floor19){
+   if(!p&&!rects.some(Boolean)&&!pos.some(Boolean)&&!cameraView28.view().floor19){
     if(!hasPose)rack.visible=deck.visible=ball.visible=contact.visible=seatRig.visible=false
     return
    }
-   const want=plan19.layout(stationScan20.scene(room(),rects),rects,F).rows.map(a=>a&&({x:a.ox,z:a.oz,a:a.a}))
-   boundary19(!!room().floor19||want.some(Boolean))
+   const want=plan19.layout(stationScan20.scene(cameraView28.view(),rects),rects,F).rows.map(a=>a&&({x:a.ox,z:a.oz,a:a.a}))
+   boundary19(!!cameraView28.view().floor19||want.some(Boolean))
    for(let i=0;i<2;i++){
     const target=want[i]
     if(!target){pos[i]=null;resetTransform(rigs[i]);continue}
@@ -15600,11 +15837,11 @@ const floor18=(()=>{
   const scale=max(.90,window.fitnessTwin?.scale??1)
   if(focus<0){
    r=max(508*scale,(pos.every(Boolean)?752:pos.some(Boolean)?672:456)/cam.aspect)/zoom;cy=101*scale
-   if(room().floor19){
-    const [width,depth]=plan19.bounds(room())
+   if(cameraView28.view().floor19){
+    const [width,depth]=plan19.bounds(cameraView28.view())
     r=max(r,(width*1.82/cam.aspect+depth*.44)/zoom)
    }
-   if(matched){a=0;b=room().floor19 ? .19 : .08}
+   if(matched){a=0;b=cameraView28.view().floor19 ? .19 : .08}
   }else{
    r=max(400,414/cam.aspect)*scale/zoom;cy=75*scale
   }
@@ -17021,7 +17258,10 @@ const strength19=window.strength19=(()=>{
    const lb=r[3]?w.lb[k]:0
    hand[k]=lb
    if(arm(r)||lb>0)hand[k+2]=speed(rows,k,span,scale)
-   if(!lb)continue
+   if(!lb){
+    if(w.phase?.[k]==='none')hand[7+k]=3
+    continue
+   }
    const matched=w.source[k]==='matched'
    hand[7+k]=matched?2:1
    if(matched){
@@ -17130,10 +17370,13 @@ const sets21=(()=>{
    for(const [i,r] of (l.auto18||[]).entries()){
     const h=l.strength19?.reps?.[i],d=l.strength19?.sets21?.[i]
     const lb=loads(r,h)
-    if(d?.[0]||split(s,r,lb)){
+    const rig=l.station28?.[i]
+    if(d?.[0]||split(s,r,lb)||s?.station28!==rig){
      s=fresh(s?s.index+1:1,r[1],l.start)
+     s.station28=rig
      out.push(s)
     }
+    if(!rig||rig==='unknown'||sides.some(k=>(!arm(r)||activeSide(r,k))&&!h?.[7+k]))s.unknown28=true
     append(s,r,h,d,lb)
    }
   }
@@ -17143,7 +17386,7 @@ const sets21=(()=>{
   const current=history[index]
   for(let i=index-1;i>=0;i--){
    const s=history[i]
-   if(s.name===current.name&&s.pattern===current.pattern&&s.lb.every((v,k)=>v===current.lb[k])&&
+   if(routine23.usable(s)&&routine23.usable(current)&&s.station28===current.station28&&s.name===current.name&&s.pattern===current.pattern&&s.lb.every((v,k)=>v===current.lb[k])&&
        (s.volume===0||s.lb.some(v=>v>0)))return s
   }
  }
@@ -17152,6 +17395,8 @@ const sets21=(()=>{
  function add(l,row,rows,w,span,continuous,arcs){
   const hand=analyze(row,continuous?l.auto18.at(-2):null,rows,w,span,window.fitnessTwin?.scale??1)
   const record=l.strength19??={reps:[]}
+  ;(l.station28??=[])[l.auto18.length-1]=activeStation
+  if(l.break28){continuous=false;l.break28=false;if(hand)hand[6]=0}
   record.reps[l.auto18.length-1]=hand
   known.set(row,hand)
   const set21=sets21.add(l,row,hand,rows,continuous,arcs)
@@ -17404,7 +17649,7 @@ muscle21.onchange=paintMuscle21
  const sessionBtn=launch('strengthSession19','sideTotals',()=>{
   if(!liveLog)return
   const selected=reps18.list(liveLog)
-  open([{start:liveLog.start,active:Array.from(liveLog.active),auto18:selected,strength19:snapshot(liveLog,selected)}])
+  open([{start:liveLog.start,station28:selected.map(r=>liveLog.station28?.[liveLog.auto18.indexOf(r)]),active:Array.from(liveLog.active),auto18:selected,strength19:snapshot(liveLog,selected)}])
  })
  function history(rows){
   historyData=rows.filter(l=>l.total>0)
@@ -17419,16 +17664,16 @@ muscle21.onchange=paintMuscle21
   open(logs.map(l=>{
    if(Array.isArray(l.active)&&!l.bounds)return l
    const selected=reps18.list(l)
-   return {start:l.start,active:Array.from(l.active||[]),auto18:selected,strength19:snapshot(l,selected)}
+   return {start:l.start,station28:selected.map(r=>l.station28?.[l.auto18.indexOf(r)]),active:Array.from(l.active||[]),auto18:selected,strength19:snapshot(l,selected)}
   }))
  }
  // Use the same set boundaries in the coach, live inspector and history.
  function reviewSets22(log){
   if(!log?.auto18?.length)return []
   const detail=log.strength19
-  if(detail?.sets21)return sets21.unpack([log])
-  const sets=log.auto18.map(row=>sets21.summary.get(row)||null)
-  return sets21.unpack([{start:log.start,auto18:log.auto18,strength19:{...detail,sets21:sets}}])
+  if(detail?.sets21&&detail.sets21.length===log.auto18.length)return sets21.unpack([log])
+  const sets=log.auto18.map((row,i)=>sets21.summary.get(row)||detail?.sets21?.[i]||null)
+  return sets21.unpack([{start:log.start,station28:log.station28,auto18:log.auto18,strength19:{...detail,sets21:sets}}])
  }
  return {add,snapshot,session,history,info,analyze,summarize,inspect21,reviewSets22}
 })()
@@ -17455,11 +17700,18 @@ const reps18=window.reps18=(()=>{
  $('sideTotals').before(session)
  const round=x=>Math.round(x*10)/10
  const list=l=>(l?.auto18||[]).filter(r=>!l.bounds||(r[0]-r[4]>=l.bounds[0]-.001&&r[0]<=l.bounds[1]+.001))
- const weight=r=>r[3]>0?round(r[3])+' lb':'Bodyweight'
+ const origins28=new WeakMap()
+ const weight=r=>{
+  const h=origins28.get(r),arm=/curl|press|raise/i.test(r[1])
+  const sides=arm&&r[2]!=='both'?[+(r[2]==='right')]:[0,1]
+  const unknown=sides.some(k=>!h?.[7+k])
+  return r[3]>0?round(r[3])+' lb'+(unknown?' · partial':''):unknown?'Load unknown':'Bodyweight'
+ }
  const work=r=>r[7]===null?'':round(r[7])+' J'
  const label=r=>r[1]+' · '+(r[2]==='both'?'Both':r[2]==='left'?'Left':'Right')
  function show(rows,logs){
   if(!rows.length)return
+  for(const l of logs)l.auto18?.forEach((r,i)=>origins28.set(r,l.strength19?.reps?.[i]))
   $('setsFromReps21').onclick=()=>{desk.close();strength19.inspect21(logs)}
   const total=rows.reduce((n,r)=>n+r[3],0)
   $('r18Volume').textContent=rows.length+' detected · '+round(total)+' lb total load lifted'
@@ -17468,7 +17720,7 @@ const reps18=window.reps18=(()=>{
   const seen=new Map()
   rows.forEach((r,i)=>{
    const el=nodeOf('div'),prev=seen.get(label(r))
-   const delta=prev?round(r[3]-prev[3]):0
+   const delta=prev&&![r,prev].some(v=>/unknown|partial/.test(weight(v)))?round(r[3]-prev[3]):0
    const diff=delta?' · '+(delta>0?'+':'')+delta+' lb vs prior rep':''
    el.append(nodeOf('b',String(i+1).padStart(2,'0')+'   '+label(r)),
     nodeOf('strong',weight(r)),nodeOf('small',r[4].toFixed(1)+' s · '+r[5]+'° range · Est. effort '+r[6]+'%'+(r[7]!=null?' · Lift ≈ '+work(r):'')+diff+
@@ -17531,7 +17783,8 @@ const reps18=window.reps18=(()=>{
    if(stored.length>=1200)continue
    stored.push(row)
    strength19.add(l,row,rows,w,span,samples[0]?.t<=stored.at(-2)?.[0]+.001,rep.arcs)
-   last.textContent=stored.length+' auto · '+round(lb)+' lb · '+(joules===null?effort+'%':work(row))+'  ›'
+   origins28.set(row,l.strength19?.reps?.at(-1))
+   last.textContent=stored.length+' auto · '+weight(row)+' · '+(joules===null?effort+'%':work(row))+'  ›'
    last.hidden=false;last.onclick=()=>show(list(l),[l])
    if(l.total>0&&t-(l.repSaved??-Infinity)>3){saveWorkout(l);l.repSaved=t}
   }
@@ -19199,17 +19452,16 @@ const setCoach22=(()=>{
  const volume=s=>s.volume>0?' '+units(round(s.volume),'pound')+' of total volume.':''
  const estimated=n=>round(n)>0?time(n):'under a tenth of a second'
  function matching(a,b){
-  return !!b&&a.name===b.name&&a.pattern===b.pattern&&
-   a.lb.every((v,k)=>v===b.lb[k])&&(a.volume===0||a.lb.some(v=>v>0))&&
-   (b.volume===0||b.lb.some(v=>v>0))
+  return !!b&&a.name===b.name&&a.pattern===b.pattern&&a.station28===b.station28&&
+   !!a.station28&&a.lb.every((v,k)=>v===b.lb[k])&&routine23.usable(a)&&routine23.usable(b)
  }
  function context(l,prior=false){
   const list=strength19.reviewSets22(l)
   const active=list.at(-1)
-  if(!prior||!active)return {list,active}
+  if(!prior||!active||!active.station28||!routine23.usable(active))return {list,active}
   for(let i=list.length-2;i>=0;i--)if(matching(active,list[i]))
    return {list,active,previous:list[i],when:'set '+list[i].index}
-  const past=workoutRows().filter(p=>p.kind===1&&!p.snapshot&&p.id!==l.id&&p.start<l.start&&p.auto18?.some(row=>row[1]===active.name))
+  const past=planningRows28().filter(p=>p.kind===1&&!p.snapshot&&p.id!==l.id&&p.start<l.start&&p.auto18?.some(row=>row[1]===active.name))
    .sort((a,b)=>b.start-a.start).slice(0,15)
   for(const old of past){
    const prev=strength19.reviewSets22(old).reverse().find(x=>matching(active,x))
@@ -19245,10 +19497,10 @@ const setCoach22=(()=>{
   return intro+volume({volume:total})+' About '+round(points)+' effort points. '+(list.length>1?'Latest set. ':'')+title(active)
  }
  function versus(a,b,when){
-  if(!b)return 'I don’t have an earlier set with the same move, sides and assigned weights yet.'
+  if(!a.station28||!routine23.usable(a))return 'I need three clear reps with confirmed equipment, sides and weights to compare these sets.'
+  if(!b)return 'I don’t have an earlier clear set with the same move, station, sides and assigned weights yet.'
   const diff=a.count-b.count
   const count=!diff?'the same number of reps':units(Math.abs(diff),'rep')+(diff>0?' more':' fewer')
-  if(a.count<3||b.count<3)return 'Compared with '+when+', '+count+'. I need three reps in both sets to compare pace and range.'
   const dt=round(rate(a)-rate(b)),arc=Math.round(a.range-b.range)
   const pace=dt?time(Math.abs(dt))+(dt>0?' longer':' less')+' per rep':'a similar pace'
   const range=arc?units(Math.abs(arc),'degree')+(arc>0?' more':' less')+' average range':'similar range'
@@ -19266,6 +19518,7 @@ const setCoach22=(()=>{
   if(compare)return title(s)+' '+versus(s,previous,when)
   if(/\b(muscles?|engagement|activation)\b/.test(text))return title(s)+' '+muscle(s)
   if(/\b(effort|load|weights?|volume|pounds)\b/.test(text)){
+   if(s.unknown28)return title(s)+' Load is unconfirmed. Check both hands or assign the weights.'
    const hands=s.lb.map((n,i)=>n>0?(i?'Right':'Left')+' hand, '+units(n,'pound')+'.':'').filter(Boolean).join(' ')
    return title(s)+(hands?' '+hands:'')+volume(s)+' About '+round(s.points)+' effort points.'
   }
@@ -19275,6 +19528,8 @@ const setCoach22=(()=>{
   const {active:s,previous,when}=context(log,true)
   if(!s)return ''
   const prefix='Set '+s.index+'. '+counts(s)+'. '
+  if(s.unknown28)return prefix+'Check the assigned weights.'
+  if(!routine23.usable(s))return prefix+'Keep both sides in view to compare form.'
   const n=s.count
   if(s.pattern===4&&s.lb[0]>0&&s.lb[0]===s.lb[1]&&n>=3){
    const hands=log.strength19?.reps?.slice(-3)||[]
@@ -19345,7 +19600,7 @@ const voice19=(()=>{
   const cue=each?count:setCoach22.milestone(l,l.auto18.slice(-n))
   if(!cue)return
   s.last=t
-  notice(cue,t,each?1.2:5)
+  notice(cue,t,each?1.2:5,each?3:2)
  }
  window.addEventListener('vp3-rep19',completed)
  function weightLine20(autoOnly=false){
@@ -19409,12 +19664,12 @@ const voice19=(()=>{
   if($('callout19')&&$('callout19').textContent!==text)$('callout19').textContent=text
   if($('mentorCue').textContent!==text)$('mentorCue').textContent=text
  }
- function notice(text,now,delay=7){
+ function notice(text,now,delay=7,priority=1){
   if(!text)return
   lastCue=text
   next=now+delay
   caption(text)
-  if(!document.hidden&&!chat.open&&!panel.open)coach.say(text,{interrupt:false})
+  if(!document.hidden&&!chat.open&&!panel.open)coach.say(text,{interrupt:false,priority})
  }
  function sayTime(value){
   const n=Math.max(0,Math.round(value)),m=Math.floor(n/60),s=n%60
@@ -19520,7 +19775,7 @@ const voice19=(()=>{
   const text='Check the timing of your '+side+' '+joint+'. I see a '+diff+' degree difference from the guide.'
   lastComparison={text,time:performance.now()}
   if((settings.style||'teach')!=='teach'||t<compareAt||t<next||chat.open||panel.open||voice.checked&&window.speechSynthesis?.speaking)return
-  notice(text,t);compareAt=t+30
+  notice(text,t,7,2);compareAt=t+30
  }
  function refresh(){
   strip.hidden=workspaceMode!=='workout'
@@ -19534,9 +19789,9 @@ const voice19=(()=>{
   const l=logs[mode]
   if(l?.kind!==1)return
   if(!noView&&Number.isFinite(lastSeen)&&performance.now()-lastSeen>1500){
-   noView=true;lastComparison=null;choice=pending=spoken=''
+   noView=true;lastComparison=null;choice=pending=spoken='';coach.hush()
    const pause='Clock paused. Move back into view for a fresh match.'
-   if((settings.style||'teach')!=='quiet'&&window.pacing16?.gap('lost')&&!chat.open&&!panel.open)notice(pause,l.total,1)
+   if((settings.style||'teach')!=='quiet'&&window.pacing16?.gap('lost')&&!chat.open&&!panel.open)notice(pause,l.total,1,4)
    else caption(pause)
   }
   const stats=energy.combine([current(l)])
@@ -20020,7 +20275,7 @@ const voice19=(()=>{
  function prior(l,name){
   const link=window.fitnessBodyLink
   if(!l||!link?.active||!link.profile?.specialist)return null
-  const rows=window.fitnessAccount?.rows?.('sessions')||[]
+  const rows=planningRows28()
   let best=null
   for(const r of rows){
    if(r.kind!==1||r.snapshot||r.workspace!=='workout'||r.id===l.id||r.start>=l.start||r.start<l.start-30*864e5)continue
@@ -20104,9 +20359,9 @@ const routine23=(()=>{
  const day=86400000
  const limit=(n,min,max)=>Math.max(min,Math.min(max,n))
  const group=(name,family)=>name==='Seated hold'?0:family.get(name)
- const signature=s=>JSON.stringify([s.name,s.pattern,...s.lb])
+ const signature=s=>JSON.stringify([s.name,s.pattern,...s.lb,s.station28])
  function usable(s){
-  return s.count>=3&&s.tracked===s.count&&s.seconds>0&&s.observed>=.80*s.seconds&&
+  return !!s.station28&&!s.unknown28&&s.pattern<=4&&s.count>=3&&s.tracked===s.count&&s.seconds>0&&s.observed>=.80*s.seconds&&
    s.observed<=s.seconds+.002*s.count&&s.pattern>0&&s.range>=12&&s.range<=180&&
    (s.volume===0||s.lb.some(v=>v>0))
  }
@@ -20203,7 +20458,7 @@ const routine23=(()=>{
   }
   return steps
  }
- return {history,feedback,score,pick,allocate}
+ return {history,feedback,score,pick,allocate,usable}
 })()
 
 // Recommendation inputs stay with this member's own workout journal.
@@ -20277,10 +20532,12 @@ const routine23=(()=>{
    <label>Minutes<input type=number min=1 max=180 step=1 id=r14Minutes></label>
   </div>
   <label id=profile23><input type=checkbox id=intervals23>Use my workouts to choose moves and intervals</label>
-  <p id=r14Why></p>
+  <p id=reason28></p><p id=r14Why></p>
+  <div class=r14Between><label>Difficulty<select id=level28><option value=easy>Easy</option><option value=moderate>Moderate</option><option value=difficult>Difficult</option></select></label>
+  <button id=undo28 type=button disabled>Undo changes</button></div>
   <div class=r14Between><strong>Guide sequence</strong><button id=r14Rotate>New mix</button></div>
   <div id=r14Steps></div><div class=r14Between><button id=r14Add>+ Step</button><output id=r14Sum></output></div>
-  <p>Follow at your own pace. Repeated moves share a time target. Freestanding plans track total time only. Saving selects the routine and equipment. Start when ready.</p>
+  <p>The total updates as you edit. Rep, weight and rest targets are suggestions only. Use Pause workout to rest. Actual loads come from Dumbbells. Saving selects this version without changing other routines.</p>
   <label>Routine name<input id=r14Name maxlength=36></label>
   <p role=status id=r14Msg></p>
   <div class=r14Between><button id=r14Save class=r14Primary>Save and select</button><button id=r14Cancel>Cancel</button></div>`)
@@ -20294,11 +20551,59 @@ const routine23=(()=>{
    (h.time.has(r.move)?seconds(h.time.get(r.move))+' tracked':'No tracked time')+' · last 30 days'
  }
  const station=()=>$('r14Station').value,choices=()=>workoutSequence.choices(station())
+ let undo=null
+ function remember(){
+  if(!steps?.length)return
+  undo={steps:structuredClone(steps),station:steps[0].station,level:$('level28').value}
+  $('undo28').disabled=false
+ }
+ $('undo28').onclick=()=>{
+  if(!undo)return
+  steps=undo.steps;$('r14Station').value=undo.station;$('level28').value=undo.level
+  $('r14Minutes').value=Math.min(180,Math.max(1,Math.round(total()/60)))
+  undo=null;$('undo28').disabled=true;draw()
+ }
+ function targetValid(t){
+  return !t||Number.isInteger(t.reps)&&t.reps>=0&&t.reps<=999&&Number.isInteger(t.rest)&&t.rest>=0&&t.rest<=3600&&
+   [t.left,t.right].every(v=>v===null||Number.isFinite(v)&&v>=0&&v<=500)
+ }
+ function targetFields(r,i){
+  const box=nodeOf('details'),head=nodeOf('summary','Targets · reps, lb per hand and rest')
+  box.className='guideTargets28';box.append(head)
+  const fields=nodeOf('div')
+  for(const [key,label,cap] of [['reps','Reps',999],['left','Left lb',500],['right','Right lb',500],['rest','Rest (s)',3600]]){
+   const el=nodeOf('input'),title=nodeOf('label',label)
+   el.type='number';el.min=0;el.max=cap;el.step=cap===500?'0.1':'1';el.value=r.targets28?.[key]??''
+   el.setAttribute('aria-label',label+' for step '+(i+1))
+   el.onfocus=remember
+   el.oninput=()=>{
+    r.targets28??={reps:0,left:null,right:null,rest:0}
+    r.targets28[key]=el.value===''&&cap===500?null:+el.value
+    sum()
+   }
+   title.append(el);fields.append(title)
+  }
+  box.append(fields)
+  const previous=$('intervals23').checked&&[...model23.baseline.values()].find(({s})=>s.station28===station()&&s.name===r.move&&!s.unknown28)
+  if(previous){
+   const a=previous.s
+   const targets={reps:a.count,left:a.lb[0],right:a.lb[1],rest:0}
+   const decline=model23.signal.get(a.name)
+   if(decline){targets.reps=Math.max(1,a.count-1);targets.rest=30}
+   if(targetValid(targets)){
+    const use=makeAction('Use '+targets.reps+' reps · '+[targets.left,targets.right].map(v=>v==null?'—':v).join(' / ')+' lb'+(decline?' · '+decline:' · last load'),()=>{
+     remember();r.targets28=targets;draw()
+    })
+    box.append(use)
+   }
+  }
+  return box
+ }
  const total=()=>steps.reduce((v,r)=>v+r.seconds,0)
  function sum(){
   $('r14Sum').textContent=seconds(total())+' · '+steps.length+' steps'
   $('r14Add').disabled=steps.length>=24
-  $('r14Save').disabled=!$('r14Minutes').value||!$('r14Minutes').validity.valid||!steps.length||steps.some(r=>!Number.isInteger(r.seconds)||r.seconds<1||r.seconds>3600)||total()>86400
+  $('r14Save').disabled=steps.some(r=>!targetValid(r.targets28))||!$('r14Minutes').value||!$('r14Minutes').validity.valid||!steps.length||steps.some(r=>!Number.isInteger(r.seconds)||r.seconds<1||r.seconds>3600)||total()>86400
  }
  function draw(){
   $('r14Steps').replaceChildren()
@@ -20308,14 +20613,14 @@ const routine23=(()=>{
    for(const c of options)s.add(new Option(c.name,c.name))
    s.value=r.move
    const update=()=>{r.move=s.value;note23(meta,r)}
-   update();s.onchange=update
+   update();s.onchange=()=>{remember();delete r.targets28;update();draw()}
    t.type='number';t.min=1;t.max=3600;t.value=r.seconds
-   t.oninput=()=>{r.seconds=+t.value;sum()}
-   const up=makeAction('↑',()=>{steps.splice(i-1,0,steps.splice(i,1)[0]);draw()})
+   t.onfocus=remember;t.oninput=()=>{r.seconds=+t.value;sum()}
+   const up=makeAction('↑',()=>{remember();steps.splice(i-1,0,steps.splice(i,1)[0]);draw()})
    up.disabled=i===0
-   const remove=makeAction('×',()=>{steps.splice(i,1);draw()})
+   const remove=makeAction('×',()=>{remember();steps.splice(i,1);draw()})
    ;[s,t,up,remove].forEach((el,j)=>el.setAttribute('aria-label',['Move','Seconds for step','Move up step','Remove step'][j]+' '+(i+1)))
-   row.append(s,t,nodeOf('span','s'),up,remove,meta);$('r14Steps').append(row)
+   row.append(s,t,nodeOf('span','s'),up,remove,meta,targetFields(r,i));$('r14Steps').append(row)
   })
   sum()
  }
@@ -20325,7 +20630,9 @@ const routine23=(()=>{
   if(!Number.isInteger(minutes)||minutes<1||minutes>180){$('r14Msg').textContent='Choose 1–180 whole minutes.';$('r14Save').disabled=true;return}
   const fit=$('intervals23').checked
   h=fit?{...savedHistory23,fit23:model23}:planner.history([])
+  remember()
   steps=planner.draft(h,choices(),station(),goal,minutes*60,rotation)
+  $('level28').value=!fit?'moderate':!h.sessions||steps.some(r=>model23.signal.get(r.move))?'easy':'moderate'
   const base=planner.goals[goal]+' '+minutes+' min'
   let name=base
   for(let i=2;plans.some(p=>p.name.toLowerCase()===name.toLowerCase());i++)name=base+' '+i
@@ -20343,7 +20650,7 @@ const routine23=(()=>{
  }
  function open(){
   if(live||editing){$('wdSetInfo').textContent='Finish the session before planning.';return}
-  const rows=workoutRows()
+  const rows=planningRows28()
   $('intervals23').checked=readLocal('intervals23',true)!==false
   savedHistory23=planner.history(rows)
   model23=routine23.history(rows,Date.now())
@@ -20351,11 +20658,15 @@ const routine23=(()=>{
   rotation=0
   $('r14Station').value=$('stationMode').value==='auto'?(chair?'chair':'frame'):$('stationMode').value
   const saved=window.fitnessBodyLink?.active&&window.fitnessBodyLink.profile
-  const personal=saved?.specialist?saved:null
+  const suggested=window.fitnessBodyLink?.recommendation
+  const personal=saved?.specialist?(suggested||saved):null
+  $('reason28').textContent=personal?.reason||''
+  $('level28').value='moderate'
   if(personal?.equipment)$('r14Station').value=personal.equipment
   if(personal?.goal)$('r14Goal').value=personal.goal
   $('r14Minutes').value=personal?.minutes||h.minutes;$('r14Name').value=''
   generate();if(!plan.open)plan.showModal()
+  undo=null;$('undo28').disabled=true
  }
  for(const id of ['r14Minutes','r14Goal','r14Station'])$(id).onchange=()=>{rotation=0;generate()}
  $('intervals23').onchange=()=>{
@@ -20364,12 +20675,14 @@ const routine23=(()=>{
  }
  $('r14Rotate').onclick=()=>{rotation++;generate()}
  $('r14Cancel').onclick=()=>plan.close()
- $('r14Add').onclick=()=>{steps.push({station:station(),kind:'move',move:choices()[0].name,seconds:30});draw()}
+ $('r14Add').onclick=()=>{remember();steps.push({station:station(),kind:'move',move:choices()[0].name,seconds:30});draw()}
  $('r14Save').onclick=()=>{
   const name=$('r14Name').value.trim()
   if(live||editing)return
   if(!safeName(name)||plans.some(p=>p.name.toLowerCase()===name.toLowerCase())){$('r14Msg').textContent='Choose a unique routine name.';return}
+  if($('r14Save').disabled||!steps.length)return
   const saved=planner.make(steps,station(),makeId(),name)
+  saved.difficulty=$('level28').value
   if(!writeLocal('plans',[...plans,saved])){$('r14Msg').textContent='Storage full. Your draft is still here.';return}
   plans.push(saved);refreshPlans();editPlan(saved.id);workoutDesk.refresh()
   $('wdRoutine').value=saved.id;$('wdRoutine').dispatchEvent(new Event('change'))
@@ -20503,6 +20816,7 @@ const routine23=(()=>{
   return ''
  }
  async function open(action){
+  window.session28?.paint()
   if(!canUseStudio(workspaceMode))return
   if(['teach','sync17'].includes(action)&&workspaceMode!=='training')return
   if(action==='calibrate'){window.fitnessCalibration.open();return}
@@ -20547,7 +20861,7 @@ const routine23=(()=>{
  }
  window.studioBridge={open,warn,summary,mode:()=>workspaceMode,
   status(msg){$('studioSync').textContent=msg||''},
-  stop(){window.mainCamera173?.close();window.fitnessCalibration?.stop();if(live)tracker.stop();window.motionReview?.dispose();window.fitnessPhone17?.reset();if(workspaceMode==='coach')pairCoach.close()}}
+  stop(){window.mainCamera173?.close();window.fitnessCalibration?.stop();if(live)window.session28.interrupt();window.motionReview?.dispose();window.fitnessPhone17?.reset();if(workspaceMode==='coach')pairCoach.close()}}
  routineStore.ready.then(summary)
  if(hostedStudio){
   window.addEventListener('pagehide',summary)
@@ -20978,7 +21292,7 @@ const routine23=(()=>{
    }
    for(const [k,label] of Object.entries({standKnee:'Standing knee',standLean:'Standing lean',walkKnee:'Walking knee',armRaise:'Arm raise',bendLean:'Bend',seatKnee:'Seated knee',seatHip:'Seated hip',cadence:'Steps / min'}))row($('chNumbers'),label,a.calibration?.[k],b.calibration?.[k],k==='cadence'?'':'°',1,0)
    if($('chNumbers').childElementCount===1)$('chNumbers').textContent='No measurements for these entries.'
-   const records=window.fitnessAccount.rows('sessions').filter(r=>r.kind===1&&!r.snapshot&&r.workspace==='workout')
+   const records=planningRows28()
    function stats(e){
     const end=new Date(e.date+'T00:00:00');end.setDate(end.getDate()+1)
     const start=new Date(end);start.setDate(start.getDate()-7)
@@ -21033,7 +21347,7 @@ const routine23=(()=>{
   section=null;lastSpoken='';history=new Map();lastGap=-Infinity;segmentId=0
   const link=window.fitnessBodyLink
   if(log?.kind!==1||!link?.active||!link.profile.specialist)return
-  const rows=window.fitnessAccount.rows('sessions').filter(r=>r.kind===1&&!r.snapshot&&r.workspace==='workout'&&r.id!==log.id&&r.start>=Date.now()-30*86400000).sort((a,b)=>b.start-a.start)
+  const rows=planningRows28().filter(r=>r.kind===1&&!r.snapshot&&r.workspace==='workout'&&r.id!==log.id&&r.start>=Date.now()-30*86400000).sort((a,b)=>b.start-a.start)
   for(const r of rows)for(const [i,,cycles,,,seconds] of r.effort?.details||[]){
    const name=r.moves?.[i]?.[0]
    if(name&&cycles>=3&&seconds>=6&&!history.has(name))history.set(name,60*cycles/seconds)
@@ -23551,6 +23865,10 @@ window.motionKey17=async function(id,hex){
       receiving=true;handoff()
       setPhone(true,true)
       choices()
+      if(workspaceMode==='workout'&&!live&&panel.open&&poseSelected()){
+       tab(1);panel.close()
+       $('mainSources').scrollIntoView({block:'nearest'})
+      }
      }
      if(panel.open||poseSelected()&&!live)drawSkeleton(frame)
      for(const observer of observers)observer.sample(frame)
@@ -24318,16 +24636,20 @@ window.randomWorkout=(()=>{
   s.spoken=false
  }
  function attach(log){
-  if(!pending||log.workspace!=='workout'||log.kind!==1)return
-  const level=levels[pending]
-  const plan={id:'random-'+log.id,name:'Random · '+level.label,rules:[],sequence:[],total:0}
+  const saved=log.guide28?.random?log.guide28:null
+  if((!pending&&!saved)||log.workspace!=='workout'||log.kind!==1)return
+  const level=levels[saved?.level||pending]
+  const plan=saved?log.plan:{id:'random-'+log.id,name:'Random · '+level.label,rules:[],sequence:[],total:0}
   log.plan=plan
-  const adapt=$('adjust20').checked
-  const past=adapt?routine23.history(workoutRows(),log.start||Date.now()):null
+  const adapt=saved?saved.adapt:$('adjust20').checked
+  const past=adapt?routine23.history(window.fitnessAccount?.completedWorkouts?.()||workoutRows(),log.start||Date.now()):null
   $('wdNext').textContent='Skip'
   $('wdNext').setAttribute('aria-label','Skip exercise')
   session={log,plan,level,adapt,past,deck:new Map(),current:null,next:null,autoAdded:false,paused:false}
-  add(station(),0)
+  if(saved){
+   Object.assign(session,{current:saved.current,number:plan.sequence.length,
+    start:log.total-saved.elapsed,elapsed:saved.elapsed,paused:saved.paused,from:log.auto18?.length||0,reviewed:log.auto18?.length||0})
+  }else add(station(),0)
   document.body.classList.add('randomActive')
  }
  function paint(){
@@ -24348,17 +24670,22 @@ window.randomWorkout=(()=>{
   const room=station()
   // Only accepted pose time advances a segment. Camera setup, hidden tabs,
   // signal loss and recovery do not spend exercise time.
-  if(room!==s.current.station){
-   if(!s.elapsed)s.plan.sequence.pop()
-   add(room,log.total)
-  }
   if(s.paused){
    s.start=log.total-s.elapsed
    paint()
    return true
   }
-  if(log.total-s.start+1e-6>=s.current.seconds)add(room,s.start+s.current.seconds)
+  const record=(elapsed,state)=>window.session28?.step(log,s.current,elapsed,state,s.adapt?'adaptive':'random')
+  if(room!==s.current.station){
+   if(!s.elapsed)s.plan.sequence.pop()
+   else record(s.elapsed,'changed')
+   add(room,log.total)
+  }
+  if(log.total-s.start+1e-6>=s.current.seconds){
+   record(s.current.seconds,'complete');add(room,s.start+s.current.seconds)
+  }
   s.elapsed=Math.max(0,log.total-s.start)
+  if(s.elapsed)record(s.elapsed,'active')
   if(!s.next&&s.current.seconds-s.elapsed<=5){
    // Commit the next move once, before the coach announces it. Recent
    // feedback can shape future moves but never moves the current timer.
@@ -24382,6 +24709,7 @@ window.randomWorkout=(()=>{
  }
  function skip(){
   if(!session||!live)return
+  window.session28?.step(session.log,session.current,session.elapsed,'skipped',session.adapt?'adaptive':'random')
   add(station(),session.log.total)
   paint()
  }
@@ -24419,7 +24747,12 @@ window.randomWorkout=(()=>{
  }
  $('skip23').onclick=skip
  $('stationMode').addEventListener('change',()=>{if(session)update(session.log)})
- return {start,attach,update,skip,pause,finish,
+ function checkpoint(){
+  if(!session)return null
+  const {level,adapt,elapsed,current,paused}=session
+  return {random:true,level:level.label.toLowerCase(),adapt,elapsed,current,paused}
+ }
+ return {start,attach,update,skip,pause,finish,checkpoint,
   get active(){return !!session},
   get current(){return session&&{...session.current,number:session.number,elapsed:session.elapsed,next:session.next?.move||''}},
   get guidePlan(){return session&&{station:session.current.station,rules:[session.current],total:0}}
@@ -24840,8 +25173,8 @@ window.workoutRecordings=(()=>{
  const phone=window.fitnessPhone17, PHONE=phone.id, MOTION='vp3-phone-pose-17', WINDOW='vp3-hdmi-window'
  const devices=navigator.mediaDevices, panel=document.createElement('section')
  panel.id='mainSources'
- panel.innerHTML=`<div class=mainHeading><label for=primaryCamera>Main camera<span class=buildTag aria-hidden=true>R27</span></label><button id=mainToggle type=button>Preview</button><span id=mainOn hidden>Live</span></div>
-  <div id=mainSelect></div>
+ panel.innerHTML=`<div class=mainHeading><label for=primaryCamera>Main camera<span class=buildTag aria-hidden=true>R28</span></label><button id=mainToggle type=button>Preview</button><span id=mainOn hidden>Live</span></div>
+  <div id=mainSelect></div><button type=button id=useMap28 hidden></button>
   <p id=mainScan role=status hidden></p>
   <p id=mainHint role=status hidden></p>
   <video id=mainView muted playsinline hidden aria-label="Main camera preview"></video>
@@ -24849,15 +25182,31 @@ window.workoutRecordings=(()=>{
  $('cameraFeed').before(panel)
  if(workspaceMode==='coach')$('pairCameraControls').append(panel)
  $('mainSelect').append(row)
+ $('useMap28').onclick=()=>$('confirmView28').click()
+ cameraView28.paint()
  const toggle=$('mainToggle'), on=$('mainOn'), notice=$('mainHint'), motionView=$('mainMotion')
  const refreshIcon=find.innerHTML
  select.setAttribute('aria-label','Main camera')
  let preview=$('mainView'), chosen=select.value, pending=false, intent=0, discovery=0, searching=false
- let startingWorkout=false,previewRequest=null
+ let startingWorkout=false,previewRequest=null,request=null,looking=null,enumerated=false
  const lockedSession=()=>workspaceMode==='workout'&&(startingWorkout||live)
  let releaseMotion=null, sourceList=[], message='', current=null, currentName='', detached=false
  const isPhone=id=>id===PHONE||id===MOTION
- const available=id=>id===PHONE?phone.online:id===MOTION?phone.motion:true
+ const missing=id=>!!(id&&id!==WINDOW&&!isPhone(id)&&enumerated&&!sourceList.some(d=>d.deviceId===id))
+ const available=id=>id===PHONE?phone.online:id===MOTION?phone.motion:!missing(id)
+ const blocked=()=>pending||searching||!available(chosen)
+ const cancel=()=>{
+  if(searching){
+   looking?.abort();looking=null;searching=false;discovery++;clearScan()
+  }
+  if(pending){
+   ++intent;request?.abort();request=null;pending=false;previewRequest=null
+   if(current){stop(current.srcObject);current.srcObject=null;current=null}
+   sync(chosen)
+  }
+  tell('Camera request canceled. Retry Preview or select a camera.')
+  discover()
+ }
  const sourceName=id=>id===PHONE?'Phone camera':id===MOTION?'Phone · motion only':id===WINDOW?'HDMI window':sourceList.find(x=>x.deviceId===id)?.label||'Camera'
  const stop=s=>s?.getTracks().forEach(t=>{t.onended=null;t.stop()})
  function clearPreview(){
@@ -24865,7 +25214,8 @@ window.workoutRecordings=(()=>{
   preview.pause();stop(preview.srcObject);preview.srcObject=null;preview.hidden=true
  }
  function close(){
-  ++intent;pending=false;previewRequest=null;clearPreview()
+  if(looking){looking.abort();looking=null;searching=false;discovery++;clearScan()}
+  ++intent;request?.abort();request=null;pending=false;previewRequest=null;clearPreview()
   if(current){stop(current.srcObject);current.srcObject=null;current=null}
   message=''
   if(!chosen)for(const el of inputs){if(el.options[0]?.value==='')el.options[0].text='Default camera'}
@@ -24888,19 +25238,25 @@ window.workoutRecordings=(()=>{
   if(detached)return
   const frozen=lockedSession()
   panel.hidden=frozen
-  map.disabled=frozen
-  $('listMap').disabled=frozen||searching
+  map.disabled=frozen||pending||searching
+  $('useMap28').disabled=map.disabled
+  $('listMap').disabled=frozen||pending
   $('phoneSettings').hidden=workspaceMode==='workout'
   const detail=lock(), locked=!canSwitch()
   const active=!preview.hidden||!motionView.hidden
-  const text=message||detail
+  const text=missing(chosen)&&!pending&&!searching?'Selected camera unavailable. Reconnect and rescan or choose a different camera.':message||detail
+  const start=$('wdStart')
+  if(start&&!live&&workspaceMode==='workout'){
+   start.disabled=!!(editing||cut||draft||blocked())
+   start.title=blocked()?(text||'Select a connected camera before starting.'):'Start or stop the camera workout'
+  }
   if(notice.textContent!==text)notice.textContent=text
   notice.hidden=!text
   const unavailable=chosen&&isPhone(chosen)&&!available(chosen)
-  const label=active?'Close preview':unavailable?'Reconnect':'Preview'
+  const label=pending||searching?'Cancel':active?'Close preview':unavailable?'Reconnect':'Preview'
   if(toggle.textContent!==label)toggle.textContent=label
   toggle.hidden=live||pairCoach.running||phone.pairing
-  toggle.disabled=frozen||!!detail||pending
+  toggle.disabled=frozen||!!detail||(!pending&&!searching&&!active&&missing(chosen))
   $('p17Start').disabled=frozen||pending||searching||!isPhone(chosen)||!available(chosen)
   toggle.setAttribute('aria-pressed',String(active))
   on.hidden=!live||mode!==1
@@ -24923,7 +25279,7 @@ window.workoutRecordings=(()=>{
  function tell(text){message=text;paint()}
  function render(){
   if(lockedSession()){paint();return}
-  const list=sourceList.map((item,i)=>[item.deviceId,(i+1)+' · '+(item.label||'Camera '+(i+1))])
+  const list=sourceList.map((item,i)=>[item.deviceId,cameraInventory28.label(item,i)])
   if(phone.online)list.unshift([PHONE,'Phone camera · Connected'])
   if(phone.motion)list.unshift([MOTION,'Phone · Motion only'])
   if(chosen&&!list.some(([id])=>id===chosen)){
@@ -24954,7 +25310,7 @@ window.workoutRecordings=(()=>{
  // The first pass runs on the click. Later passes only enumerate devices.
  const scan=$('mainScan')
  let followups=[],wave=0,hideScan,missedChange=false
- const listVideo=all=>all.filter(d=>d.kind==='videoinput'&&d.deviceId)
+ const listVideo=cameraInventory28.videos
  const sameList=items=>items.length===sourceList.length&&items.every((d,i)=>
   d.deviceId===sourceList[i].deviceId&&d.label===sourceList[i].label)
  function clearScan(){
@@ -24979,11 +25335,12 @@ window.workoutRecordings=(()=>{
   if(searching||pending){missedChange=true;return}
   const ticket=++discovery,stamp=wave
   const valid=()=>ticket===discovery&&stamp===wave&&!detached&&!lockedSession()
-  let permitted,accessIssue='',releaseLate=false,deadline
-  if(ask){searching=true;paint();$('listMap').disabled=true}
+  const probeTask=new AbortController()
+  let permitted,accessIssue=''
+  if(ask){looking=probeTask;searching=true;paint();if(fromMap)$('listMap').textContent='Cancel'}
   try{
    if(!devices?.enumerateDevices)throw Error('Camera access requires HTTPS.')
-   let all=await devices.enumerateDevices()
+   let all=await cameraInventory28.wait(devices.enumerateDevices(),probeTask.signal)
    if(!valid())return
    const visible=listVideo(all)
    // Refresh a limited grant only on an explicit user request. No audio,
@@ -24993,20 +25350,15 @@ window.workoutRecordings=(()=>{
    if(ask&&probe&&!live&&!preview.srcObject?.active&&!pairCoach.running&&devices.getUserMedia){
     try{
      if(report)scan.textContent='Checking camera access. The camera may turn on briefly.'
-     const attempt=devices.getUserMedia({video:true,audio:false}).then(stream=>{
-      if(releaseLate){stop(stream);return null}
-      return stream
-     })
-     permitted=await Promise.race([attempt,new Promise((_,reject)=>{
-      deadline=setTimeout(()=>reject(Error('Camera access timed out. Check permissions and try Refresh again.')),limited?20000:5500)
-     })])
+     permitted=await cameraInventory28.wait(devices.getUserMedia({video:true,audio:false}),probeTask.signal,limited?15000:5500)
      if(!valid())return
-     all=await devices.enumerateDevices()
+     all=await cameraInventory28.wait(devices.enumerateDevices(),probeTask.signal)
     }catch(e){accessIssue=problem(e)}
    }
    if(!valid())return
    const items=listVideo(all)
-   const changed=!sameList(items)
+   const changed=!enumerated||!sameList(items)
+   enumerated=true
    if(changed||ask){
     sourceList=items
     if(!pending)render()
@@ -25024,8 +25376,9 @@ window.workoutRecordings=(()=>{
     if(final)scan.hidden=true
    }
   }finally{
-   clearTimeout(deadline);releaseLate=true;stop(permitted)
-   if(ask){searching=false;paint()}
+   stop(permitted)
+   if(ask&&looking===probeTask){looking=null;searching=false;paint()}
+   if(fromMap&&!searching)$('listMap').textContent='Find inputs'
    if(missedChange&&!pending&&!searching&&!lockedSession()&&!detached){
     missedChange=false;queueMicrotask(()=>rescan(false))
    }
@@ -25073,6 +25426,7 @@ window.workoutRecordings=(()=>{
   }finally{clearTimeout(timer)}
  }
  function sync(id){
+  cameraView28.select(id)
   chosen=id
   currentName=sourceName(id)
   for(const el of inputs){
@@ -25111,12 +25465,17 @@ window.workoutRecordings=(()=>{
    return
   }
   if(phone.pairing)phone.reset()
-  if(id==='__window__')id=WINDOW
+  if(id==='__window__'){id=WINDOW;force=true}
   clearScan()
   const old=chosen,running=live,n=++intent
   if(id===MOTION){
    if(live){sync(old);tell('Stop tracking before using motion only.');return}
-   clearPreview();sync(id);render();motionPreview();return
+   clearPreview();sync(id);render();motionPreview()
+   if(workspaceMode==='workout'&&workoutCoach.visible&&$('wdCoachMode').value!=='auto'){
+    $('wdCoachMode').value='auto';$('wdCoachMode').dispatchEvent(new Event('change'))
+    tell('Motion only · Automated coach selected. Use video for a live coach.')
+   }
+   return
   }
   if(!force&&id===old&&(live||preview.srcObject)){sync(id);paint();return}
   // Keep the previous input selected until the new source supplies a frame.
@@ -25124,7 +25483,8 @@ window.workoutRecordings=(()=>{
   pending=true;previewRequest=id;tell('Connecting camera…')
   let candidate=null,stream=null
   try{
-   stream=await get(id)
+   request=new AbortController()
+   stream=await cameraInventory28.wait(get(id),request.signal,id===WINDOW?30000:15000)
    if(n!==intent||running!==live)return
    const t=stream.getVideoTracks()[0]
    if(t?.readyState!=='live'||(id&&id!==PHONE&&id!==WINDOW&&t.getSettings().deviceId&&t.getSettings().deviceId!==id))throw Error('The selected camera did not respond.')
@@ -25148,7 +25508,8 @@ window.workoutRecordings=(()=>{
      discover()
     }
     sync(id)
-    if(old!==id){clearSnap();refreshRoom()}
+    if(id===WINDOW)cameraView28.invalidate()
+    if(old!==id||id===WINDOW){clearSnap();refreshRoom()}
     $('captureState').textContent='Ready · Camera off'
    }
    message=''
@@ -25166,7 +25527,7 @@ window.workoutRecordings=(()=>{
    stop(stream)
    if(current===candidate)current=null
    if(n===intent){
-    pending=false;previewRequest=null;paint()
+    pending=false;previewRequest=null;request=null;paint()
     if(missedChange){missedChange=false;rescan()}
     else if(id===chosen&&!isPhone(id)&&id!==WINDOW)discover()
    }
@@ -25180,8 +25541,8 @@ window.workoutRecordings=(()=>{
    if(workspaceMode==='workout')window.workoutRecordings?.status('Connecting camera. Start when the preview is ready.')
    return false
   }
-  if(!available(chosen)){
-   tell(phone.pairing?'Finish pairing your phone before starting.':'Pair your phone or choose another camera.')
+  if(!window.fitnessFusion?.queued&&!available(chosen)){
+   tell(missing(chosen)?'Reconnect the selected camera or choose another.':phone.pairing?'Finish pairing your phone before starting.':'Pair your phone or choose another camera.')
    tab(1);return false
   }
   return true
@@ -25198,7 +25559,7 @@ window.workoutRecordings=(()=>{
   else{message='';preview.hidden=true}
   paint()
  }
- function acquire(id,constraints){
+ async function acquire(id,constraints){
   if(id===chosen&&preview.srcObject?.active){
    const stream=preview.srcObject
    stream.getVideoTracks()[0].onended=null
@@ -25206,7 +25567,23 @@ window.workoutRecordings=(()=>{
    return stream
   }
   clearPreview()
-  return get(id,constraints)
+  // Screen capture must be requested synchronously within a user gesture.
+  // Physical cameras get a fresh exact-ID preflight, even if devicechange
+  // was delayed or the browser was inactive while a USB device was removed.
+  const ticket=intent
+  if(id===WINDOW)cameraView28.invalidate()
+  if(id&&id!==WINDOW&&!isPhone(id)&&devices?.enumerateDevices){
+   const listed=listVideo(await cameraInventory28.wait(devices.enumerateDevices(),null,5000))
+   if(ticket!==intent)throw Error('Camera request canceled.')
+   sourceList=listed;enumerated=true
+   if(missing(id))throw new DOMException('Selected camera unavailable','NotFoundError')
+  }
+  const stream=await cameraInventory28.wait(get(id,constraints),null,id===WINDOW?30000:15000)
+  const actual=stream.getVideoTracks()[0]?.getSettings?.().deviceId
+  if(id&&actual&&id!==WINDOW&&!isPhone(id)&&id!==actual){
+   stop(stream);throw new DOMException('Selected camera unavailable','NotFoundError')
+  }
+  return stream
  }
  function ready(){
   if(!lockedSession()&&!searching)discover()
@@ -25216,7 +25593,10 @@ window.workoutRecordings=(()=>{
   const wasWorkout=startingWorkout
   startingWorkout=false
   close()
-  if(wasWorkout&&!detached)discover()
+  if(wasWorkout&&!detached){
+   $('setupFlag').textContent=state==='error'?'Check camera':'Ready'
+   missedChange=false;rescan()
+  }
   if(state!=='error'&&isPhone(chosen)&&available(chosen)&&!document.hidden){
    // The companion stays paired across workouts until explicitly disconnected.
    queueMicrotask(()=>{if(!detached&&!live&&!pending&&!releaseMotion&&!preview.srcObject&&available(chosen)&&isPhone(chosen)&&!document.hidden)choose(chosen,true)})
@@ -25225,14 +25605,14 @@ window.workoutRecordings=(()=>{
  }
  function phoneOff(){
   if(isPhone(chosen)){
-   close()
+   cameraView28.invalidate();close()
    message='Phone disconnected. Reconnect or choose another camera.'
   }
   render()
  }
  function snapshot(){
   if(preview.srcObject?.active)return preview.srcObject.clone()
-  return get(chosen)
+  return cameraInventory28.wait(get(chosen),null,chosen===WINDOW?30000:15000)
  }
  const update=select.onchange,updateMap=map.onchange
  select.onchange=e=>{
@@ -25262,8 +25642,8 @@ window.workoutRecordings=(()=>{
   paint()
  }
  find.onclick=()=>rescan(true)
- $('listMap').onclick=()=>rescan(true,true)
- toggle.onclick=()=>{if(!preview.hidden||releaseMotion)close();else choose(chosen,true)}
+ $('listMap').onclick=()=>searching?cancel():rescan(true,true)
+ toggle.onclick=()=>{if(pending||searching)cancel();else if(!preview.hidden||releaseMotion)close();else choose(chosen,true)}
  devices?.addEventListener?.('devicechange',()=>rescan())
  window.addEventListener('focus',()=>{if(!document.hidden&&!live&&!pending&&!searching&&scan.hidden)discover()})
  let resumePhone=false
@@ -25288,7 +25668,7 @@ window.workoutRecordings=(()=>{
   if(!$('trackingPanel').hidden&&isPhone(chosen)&&available(chosen)&&!releaseMotion&&!preview.srcObject&&!pending)choose(chosen,true)
  }).observe($('trackingPanel'),{attributes:true,attributeFilter:['hidden']})
  window.mainCamera173={acquire,starting,ready,canStart,finished,close,snapshot,phoneOff,
-  get locked(){return lockedSession()},allowLink:()=>canSwitch()&&!pending, refresh:()=>rescan(),get id(){return chosen}}
+  get blocked(){return blocked()},get locked(){return lockedSession()},allowLink:()=>canSwitch()&&!pending, refresh:()=>rescan(),get id(){return chosen}}
  render();discover()
 })()
 if(!canUseStudio('training')){
@@ -25297,7 +25677,130 @@ if(!canUseStudio('training')){
    if(item){item.disabled=true;item.style.setProperty('display','none','important')}
   }
 }
-window.fitnessBuild=270
+// A camera interruption is a local checkpoint. Only Finish can promote it.
+window.session28=(()=>{
+ let interrupting=false,resuming=null
+ const holder=nodeOf('section'),pause=makeAction('Pause workout',interrupt)
+ pause.id='pauseWorkout28';pause.className='workoutOnly'
+ $('wdStart').after(pause)
+ holder.id='checkpoint28';holder.setAttribute('aria-label','Paused workout')
+ $('playbar').before(holder)
+ const row=()=>ledger.find(r=>r.workspace==='workout'&&r.kind===1&&r.snapshot&&r.resume28&&r.total>0)
+ function interrupt(){
+  if(!live)return
+  interrupting=true
+  try{tracker.stop()}finally{interrupting=false}
+ }
+ function report(l){
+  if(l.kind===1&&l.workspace==='workout'&&l.total>=1&&hostedStudio)
+   parent.fitnessHost?.workoutComplete?.(window,l.id,l.start)
+ }
+ function capture(l,failed){
+  if(l?.workspace!=='workout'||l.kind!==1)return
+  l.paused28=!!(interrupting||document.hidden||failed)
+  l.guide28=window.randomWorkout?.checkpoint?.()||workoutCoach.checkpoint?.()||l.guide28
+ }
+ function checkpoint(l){
+  const guide=window.randomWorkout?.checkpoint?.()||workoutCoach.checkpoint?.()||l.guide28
+  return {plan:l.plan||null,guide:guide||null,either:l.either,
+   station:$('stationMode').value,withCoach:workoutCoach.visible}
+ }
+ function resumeLog(){
+  const r=resuming
+  if(!r)return null
+  const meta=r.resume28
+  const inMemory=workoutLogs[1]?.id===r.id
+  const l=inMemory?workoutLogs[1]:Object.assign(log(),{
+   kind:1,workspace:'workout',id:r.id,start:r.start,total:r.total,
+   plan:meta.plan,guide28:meta.guide,active:r.active.slice(),either:meta.either.slice(),
+   longest:r.longest.slice(),sustained:r.sustained.slice(),streak:blank(),
+   auto18:r.auto18?.slice()||[],station28:r.station28?.slice()||[],
+   byMove:new Map(r.moves.map(([name,time])=>[name,{time,dur:blank()}])),
+   strength19:r.strength19?structuredClone(r.strength19):undefined,steps28:r.guide28?.steps?.map(v=>({...v}))||[]
+  })
+  if(!inMemory&&r.effort){
+   const {points,details,phase}=r.effort
+   l.effort14={points:points.slice(),total:points.reduce((a,b)=>a+b,0),time:0,byMove:new Map(),prev:null}
+   for(const [i,pts,cycles,range,weight,time] of details){
+    l.effort14.time+=time
+    l.effort14.byMove.set(r.moves[i][0],{time,points:pts,cycles,weighted:weight*time,range,travel:0})
+   }
+   if(phase)l.effort14.phase={hold:phase[0],moving:phase[1],unclear:phase[2]}
+  }
+  if(l.effort14)l.effort14.prev=null
+  // Camera clocks begin again. Preserve credited totals, separate all sets
+  // and prevent a later trim from erasing the earlier camera segment.
+  l.keepRange=true;l.gap=true;l.paused28=false;l.break28=true;l.resumed28=true
+  l.guide28=meta.guide
+  delete l.bounds;delete l.autoBounds
+  return l
+ }
+ function canStart(){
+  if(window.workoutRecordings?.busy){
+   window.workoutRecordings.status('Finishing the previous recording. Try again once saved.');return false
+  }
+  if(resuming||!row())return true
+  holder.scrollIntoView({block:'nearest'});$('continue28')?.focus();return false
+ }
+ function decide(r,choice){
+  if(live||r!==row()||workspaceMode!=='workout')return
+  if(choice==='resume'){
+   if(window.workoutRecordings?.busy)return canStart()
+   $('stationMode').value=r.resume28.station||'auto'
+   if(r.resume28.withCoach&&!workoutCoach.visible)workoutCoach.show(true)
+   resuming=r
+   try{begin()}finally{resuming=null;paint()}
+   return
+  }
+  if(choice==='discard'&&!confirm('Discard this paused workout? Saved videos will remain in Recordings.'))return
+  const next=ledger.filter(x=>x!==r)
+  let entry
+  if(choice==='finish'){
+   const {resume28,...completed}=r
+   entry={...completed,snapshot:false}
+   if(entry.guide28)entry.guide28={...entry.guide28,steps:entry.guide28.steps.map(x=>x.state==='active'?{...x,state:'partial'}:x)}
+   next.unshift(entry)
+  }
+  if(!writeLocal('sessions',next))return
+  ledger=next
+  if(workoutLogs[1]?.id===r.id)workoutLogs[1]=log()
+  paint();workoutDesk.refresh();if(!articles[5].hidden)showHistory()
+  if(entry)report(entry)
+ }
+ function paint(){
+  pause.hidden=workspaceMode!=='workout'||!live||mode!==1
+  const r=workspaceMode==='workout'&&!live&&row()
+  holder.hidden=!r
+  if(holder.dataset.key===(r?.id||''))return
+  holder.dataset.key=r?.id||'';holder.replaceChildren()
+  if(!r)return
+  const go=makeAction('Resume',()=>decide(r,'resume'));go.id='continue28'
+  holder.append(nodeOf('strong','Paused · '+clock(r.total)),go,
+   makeAction('Finish',()=>decide(r,'finish')),makeAction('Discard',()=>decide(r,'discard')))
+ }
+ function step(l,m,elapsed,state,reason='routine'){
+  if(!l?.plan||l.workspace!=='workout'||l.kind!==1)return
+  const move=m.move||m.name,station=m.station||(m.free?'free':m.chair?'chair':'frame')
+  const rows=l.steps28??=[]
+  let last=rows.at(-1)
+  if(last?.state==='active'&&(last.move!==move||last.station!==station))last.state='changed'
+  if(last?.state!=='active'){
+   if(rows.length>=1200)return
+   last={move,station,target:Math.max(1,Math.round(m.seconds)),reason}
+   if(m.targets28)last.targets28=m.targets28
+   rows.push(last)
+  }
+  last.seconds=Math.min(l.total,Math.max(0,elapsed));last.state=state
+ }
+ function outcome(l,final){
+  if(!l.steps28?.length)return
+  return {version:1,steps:l.steps28.slice(0,1200).map(x=>({...x,seconds:roundSec(Math.min(l.total,x.seconds)),state:final&&x.state==='active'?'partial':x.state}))}
+ }
+ addEventListener('pagehide',interrupt,{capture:true})
+ paint()
+ return {interrupt,checkpoint,canStart,capture,paint,resumeLog,report,outcome,step,get interrupting(){return interrupting}}
+})()
+window.fitnessBuild=280
 intro.finish()
 
 </script></body></html>

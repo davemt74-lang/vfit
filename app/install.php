@@ -32,16 +32,16 @@ if ($_SERVER['REQUEST_METHOD']!=='GET' && $_SERVER['REQUEST_METHOD']!=='HEAD') {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
-<title>Set up VP3 Fitness · R27</title>
+<title>Set up VP3 Fitness · R28</title>
 <link rel="icon" href="vp3-splash-r12.png">
 </head>
 <body>
-<link rel="stylesheet" href="install.css?v=270">
-<script src="install.js?v=270" defer></script>
+<link rel="stylesheet" href="install.css?v=280">
+<script src="install.js?v=280" defer></script>
 <header class="setupHeader">
   <div class="wordmark"><strong>VP3</strong> FITNESS</div>
   <span class="setupLabel">Site setup</span>
-  <span class="setupVersion">R27</span>
+  <span class="setupVersion">R28</span>
 </header>
 <main id="installer">
   <aside class="setupRail" aria-label="Installation progress">

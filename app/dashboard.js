@@ -65,7 +65,7 @@
    ['guide','book','Follow an example','Practice against a saved freestanding move.']]}
  }
  const user=()=>account.user
- const sessions=()=>account.rows('sessions').filter(x=>x.workspace==='workout'&&!x.snapshot).sort((a,b)=>b.start-a.start)
+ const sessions=()=>account.completedWorkouts()
  const metrics=()=>account.read('training.stats',{stats:[],count:0,latest:[]})
  const fmtTime=t=>t>=3600?Math.floor(t/3600)+'h '+Math.floor(t%3600/60)+'m':t>=60?Math.floor(t/60)+'m '+Math.floor(t%60)+'s':Math.round(t)+'s'
  const date=t=>new Date(t).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})
@@ -139,12 +139,12 @@
   return `<div class="crumb"><button data-route="${back}">${icon('back')}${label}</button><i>/</i><span>${text}</span></div>`
  }
  function activity(){
-  const rows=sessions().filter(x=>x.kind===1&&x.total>0&&x.start<=Date.now())
+  const rows=sessions()
   const days=Array.from({length:7},(_,i)=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()+i-6);return d})
   const times=days.map((d,i)=>sum(rows.filter(r=>r.start>=d.getTime()&&r.start<(days[i+1]?.getTime()||Date.now()+1)),'total'))
   const maximum=Math.max(60,...times),total=times.reduce((v,b)=>v+b,0),recent=rows.filter(r=>r.start>=+days[0])
-  const estimates=recent.filter(x=>x.kind===1&&x.energy?.length).flatMap(x=>x.energy)
-  const kcal=estimates.reduce((n,x)=>n+x[1],0)
+  const estimates=recent.map(account.energyCoverage).filter(x=>x.covered)
+  const kcal=sum(estimates,'kcal')
   return `<section class="panel activity"><div class="spread"><h3>Last 7 days</h3><button class="inline" data-launch="workout:history">History ${icon('right')}</button></div>
   <div class="activityRow"><div><b>${esc(fmtTime(total))}</b><p>${count(recent.length,'workout')}</p>${estimates.length?`<p>≈ ${kcal.toFixed(1)} kcal · camera estimates</p>`:''}</div><div class="bars" role="img" aria-label="Tracked time each day from ${date(days[0])} through today">
    ${days.map((d,i)=>`<div title="${date(d)} · ${fmtTime(times[i])}"><i style="height:${2+times[i]/maximum*43}px" class="${times[i]?'filled':''}"></i>${d.toLocaleDateString(undefined,{weekday:'short'})}</div>`).join('')}
@@ -160,7 +160,7 @@
  // completed live workout once. Manual logs may contain the same reps.
  function workoutData24(rows,span,now=Date.now()){
   const fields=()=>({time:0,workouts:0,reps:0,kcal:0,covered:0})
-  const total=fields(),byDay=new Map(),seen=new Set()
+  const total=fields(),byDay=new Map()
   const days=Array.from({length:span},(_,i)=>{
    const day=new Date(now)
    day.setDate(day.getDate()+1-span+i)
@@ -170,28 +170,15 @@
    return point
   })
   let latest=null
-  for(const r of rows){
-   if(r?.kind!==1||r.workspace!=='workout'||r.snapshot||!Number.isFinite(r.start)||
-    r.start>now||!Number.isFinite(r.total)||r.total<=0)continue
+  for(const r of account.selectWorkouts(rows,now)){
    const point=byDay.get(new Date(r.start).setHours(0,0,0,0))
    if(!point)continue
-   const key=r.id&&r.start+'|'+r.id
-   if(key&&seen.has(key))continue
-   if(key)seen.add(key)
    if(!latest||latest.start<r.start)latest=r
    point.workouts++
    point.time+=r.total
    if(Array.isArray(r.auto18))point.reps+=r.auto18.length
-   const used=new Set()
-   for(const item of Array.isArray(r.energy)?r.energy:[]){
-    if(!Array.isArray(item))continue
-    const [i,kcal,type]=item,move=r.moves?.[i]
-    if(!Number.isInteger(i)||used.has(i)||!move||move[0]==='Unclassified'||
-      !Number.isFinite(move[1])||move[1]<=0||!Number.isFinite(kcal)||kcal<0||
-      !['ball','light','moderate','stretch','yoga'].includes(type))continue
-    used.add(i)
-    point.covered+=move[1];point.kcal+=kcal
-   }
+   const {covered,kcal}=account.energyCoverage(r)
+   point.covered+=covered;point.kcal+=kcal
   }
   for(const point of days)for(const field of Object.keys(total))total[field]+=point[field]
   return {days,total,latest}
@@ -301,7 +288,7 @@
   const heading=create?'Create account':'Sign in'
   const auth=s.error?`<h1>Can’t reach Fitness</h1><p role="alert">${esc(s.error)}</p><button class="primary" data-action="reload">Try again ${icon('right')}</button>`:
   `<div><h1>${heading}</h1>
-   ${connecting()?'<p class="connectIntro">Connect your Fitness account to VP3.</p>':create?'<p>Save your workouts and routines across devices.</p>':''}</div>
+   ${planReferral()?'<p class="connectIntro">Sign in to review an editable routine in Fitness.</p>':connecting()?'<p class="connectIntro">Connect your Fitness account to VP3.</p>':create?'<p>Save your workouts and routines across devices.</p>':''}</div>
    <form data-form="${kind}">
     ${create?'<label>Display name<input name="name" autocomplete="name" maxlength="64" required></label>':''}
     <label>Email<input name="email" type="email" inputmode="email" autocapitalize="none" spellcheck="false" required maxlength="254" autocomplete="username" placeholder="you@example.com"></label>
@@ -321,10 +308,51 @@
  }
 
  const connecting=()=>location.hash==='#connect-vp3'||location.hash==='#connect-vp3/register'
+ // Only a fixed destination crosses the sign-in round trip. Resolve the
+ // recommendation from the signed-in member's own data after authentication.
+ const planReferral=()=>location.hash==='#plan-review'||location.hash==='#plan-review/register'
+ const referralKey='vp3.fitness.plan-return'
+ function referralReturn(response){
+  if(!response)return false
+  try{
+   const expires=Number(sessionStorage.getItem(referralKey))
+   sessionStorage.removeItem(referralKey)
+   return expires>Date.now()&&['signed-in','activated','linked-pending','linked-review'].includes(response)&&!!user()
+  }catch{return false}
+ }
  const vp3Manager='https://vp3.me/connections.php?app=fitness#connections-app-fitness'
+ // A lost acknowledgement is a prompt to review the same session again.
+ // Never persist an approval, report payload or automatic retry instruction.
+ const pendingKey28='report-receipts28'
+ function pendingReports28(){
+  const entries=account.read(pendingKey28,[])
+  return new Set(Array.isArray(entries)?entries:[])
+ }
+ function receipt28(owner,{id,start},uncertain){
+  if(!id||!Number.isFinite(start)||user()?.id!==owner)return
+  const ids=pendingReports28(),key=JSON.stringify([id,start])
+  if(uncertain)ids.add(key)
+  else ids.delete(key)
+  try{account.storage.setItem(pendingKey28,JSON.stringify([...ids].slice(-100)))}catch{}
+  refreshReceipts28()
+ }
+ function refreshReceipts28(){
+  const select=$('reportEntry'),status=$('unconfirmed28')
+  if(!select||!status)return
+  const pending=pendingReports28()
+  let n=0
+  for(const option of select.options){
+   const missing=pending.has(option.value)
+   option.dataset.base??=option.textContent
+   option.textContent=(missing?'Unconfirmed · ':'')+option.dataset.base
+   if(missing)n++
+  }
+  status.hidden=!n
+  status.textContent=n?'Delivery unconfirmed for '+count(n,'workout')+'. To retry, select it, preview the current report and confirm. VP3 updates the same entry.':''
+ }
  function reportCard(){
   const u=user(),ready=account.session.vp3Ready,linked=u.vp3&&ready
-  const rows=linked?sessions().filter(x=>x.kind===1&&x.total>=1):[]
+  const rows=linked?sessions().filter(x=>x.total>=1&&x.moves?.length):[]
   return `<section class="panel connectPanel" aria-labelledby=connectionsHeading>
    <div class=spread><h2 id=connectionsHeading>Connections</h2>
     <a class=inline href="${vp3Manager}" target="_blank" rel=noopener>Manage in VP3 ${icon('up')}</a></div>
@@ -344,6 +372,7 @@
      <a class=inline id=reviewVP3 href="https://vp3.me/fitness-specialist.php" target="_blank" rel=noopener hidden>Workouts &amp; consent ${icon('up')}</a>
     </div>
     <div class=stack id=reportOptions hidden>
+     <p id=unconfirmed28 role=status hidden></p>
      <p>Summaries include time, built-in moves and estimated calories. Body weight, notes, photos, video and joint data stay private.</p>
      <p id=detailHint23 hidden></p>
      ${rows.length?`<label>Completed camera workout<select id=reportEntry>${rows.map(x=>`<option value="${esc(JSON.stringify([x.id,x.start]))}">${esc(new Date(x.start).toLocaleString())} · ${fmtTime(x.total)}${x.energy?.length?' · ≈ '+Math.round(x.energy.reduce((n,a)=>n+a[1],0))+' kcal':''}</option>`).join('')}</select></label>
@@ -390,6 +419,7 @@
   $('identityState').dataset.on=String(!disconnected)
   $('vp3Reconnect').hidden=!disconnected
   $('reportOptions').hidden=!allowed
+  refreshReceipts28()
   $('future23').hidden=automatic
   $('detailHint23').hidden=detail
   $('detailHint23').textContent=res.canDetail===true?'For sets and muscle timing, allow detailed reports in Workouts & consent.':'Enable detailed reports in VP3 Cloud under Reports & consent.'
@@ -497,7 +527,7 @@
   if(preview||automatic){
    await account.flush()
    if(!current())return
-   if(account.sync==='conflict'||preview&&account.sync!=='synced')throw Error('Sync your workout before sharing.')
+   if(account.sync!=='synced')throw Error('Sync your workout before sharing.')
   }
   let res
   try{
@@ -520,9 +550,12 @@
     if(account.sync!=='synced')throw Error('Sync your workout and preview the report again.')
     fields.preview=result.preview
    }
+   if(preview||automatic)receipt28(owner,fields,true)
    res=await account.api(action,{...fields,account:u.id,confirm:['reports-send','reports-enable'].includes(action)})
+   if(preview||automatic)receipt28(owner,fields,res.state==='unavailable')
   }catch(e){
    if(!current())return
+   if((automatic||fields.preview)&&e.status>=400&&e.status<500)receipt28(owner,fields,false)
    if(action==='reports-status')paintAccess({state:'unavailable'})
    if(preview&&e.status===409)refreshConnection()
    throw e
@@ -638,6 +671,7 @@
   closePreview23()
   personal.dispose()
   if(name==='connect-vp3')name=user()?'account':location.hash==='#connect-vp3/register'?'register':'login'
+  if(name==='plan-review')name=user()?'specialist':location.hash==='#plan-review/register'?'register':'login'
   const storefront=Object.hasOwn(shopRoutes,name)&&!account.session.error&&(name!=='requests'||user())
   if(storefront){
    guestPage.hide()
@@ -703,7 +737,8 @@
  function request(name,replace=false){
   if(!personal.canExit())return
   if(frame&&!leave())return
-  const destination=connecting()&&!user()&&['login','register'].includes(name)?'connect-vp3'+(name==='register'?'/register':''):name
+  const referral=connecting()?'connect-vp3':planReferral()?'plan-review':''
+  const destination=referral&&!user()&&['login','register'].includes(name)?referral+(name==='register'?'/register':''):name
   const path=location.pathname+(name==='home'?'':'#'+destination)
   history[replace?'replaceState':'pushState']({},'',path)
   render(name)
@@ -723,9 +758,9 @@
   return true
  }
  function studioReady(win){
-  return win?.fitnessBuild===270&&!!win.studioBridge&&!!win.mainCamera173
+  return win?.fitnessBuild===280&&!!win.studioBridge&&!!win.mainCamera173
  }
- const updateError='The studio did not finish loading R27. Reopen Fitness and check that all update files were extracted.'
+ const updateError='The studio did not finish loading R28. Reopen Fitness and check that all update files were extracted.'
  async function loadStudio(mode,action){
   if(!user())return request('login',true)
   if(!personal.canExit()||frame||!Object.hasOwn(modes,mode)||!allowed(mode))return
@@ -741,7 +776,7 @@
   personal.dispose()
   try{await personal.refresh()}catch{personal.offline()}
   if(token!==revision||!frame||!user()||member!==account.session)return
-  frame.src='studio.php?mode='+mode+'&build=270'
+  frame.src='studio.php?mode='+mode+'&build=280'
   room.append(frame)
   history.pushState({},'',location.pathname+'#'+mode+'/studio')
   document.title='VP3 Fitness · '+modes[mode].title
@@ -758,7 +793,10 @@
  window.fitnessHost={
   workoutComplete(win,id,start){
    if(frame?.contentWindow!==win||!user()?.vp3||!account.session.vp3Ready)return
-   reports('reports-auto',{id,start}).catch(()=>toast('Report unconfirmed. You can retry from My account.'))
+   const owner=user().id
+   reports('reports-auto',{id,start}).catch(()=>{
+    if(user()?.id===owner)toast(account.sync==='synced'?'Report unconfirmed. Retry in My account.':'Workout sync pending. Sync and review sharing in My account.')
+   })
   },
   progress(win,text){
    if(frame?.contentWindow!==win)return
@@ -839,7 +877,7 @@
    const v=await account.auth(kind,fields)
    if(kind==='vp3-config')request('admin-vp3',true)
    else if(['preference','password','vp3-detach'].includes(kind))request('account',true)
-   else request(connecting()?'connect-vp3':'home',true)
+   else request(planReferral()?'plan-review':connecting()?'connect-vp3':'home',true)
    toast(kind==='register'?'Account created':kind==='login'?'Signed in':'Changes saved')
   }catch(ex){
    err.textContent=ex.message;err.hidden=false
@@ -876,6 +914,10 @@
     const v=await account.api('vp3-start',{intent:action.slice(4)})
     const url=new URL(v.url)
     if(url.origin!=='https://vp3.me')throw Error('Unexpected VP3 destination.')
+    try{
+     if(action==='vp3-login'&&planReferral())sessionStorage.setItem(referralKey,String(Date.now()+15*60000))
+     else sessionStorage.removeItem(referralKey)
+    }catch{}
     location.assign(url)
    }else if(action==='shared'||action==='disable'){
     if(action==='disable'&&!confirm('Turn off VP3 login? Members without a Fitness password will need one.'))return
@@ -894,7 +936,7 @@
  })
  Promise.all([art,sessionReady,document.fonts.ready]).then(async()=>{
   if(expired24||account.session.installer)return
-  const target=params.get('vp3')==='signed-in'?'home':params.has('vp3')?'connect-vp3':params.get('session')==='changed'&&!user()?'login':hashRoute()
+  const target=referralReturn(params.get('vp3'))?'plan-review':params.get('vp3')==='signed-in'?'home':params.has('vp3')?'connect-vp3':params.get('session')==='changed'&&!user()?'login':hashRoute()
   if(location.search||target==='setup')history.replaceState({},'',location.pathname+(target==='home'?'':'#'+(target==='setup'?'login':target)))
   render(target);booted=true;block.ready=true
   const response=params.get('vp3')

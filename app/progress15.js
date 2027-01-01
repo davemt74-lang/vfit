@@ -2,30 +2,125 @@
 window.fitnessProgress=(()=>{
  const $=k=>document.getElementById(k)
  const groups=['Rectus abdominis','External obliques','Hip flexors','Quadriceps','Hamstrings','Gluteals','Latissimus dorsi','Pectorals','Deltoids','Biceps','Triceps','Forearms']
- const sessions=a=>a.rows('sessions').filter(r=>r?.kind===1&&!r.snapshot&&(!r.workspace||r.workspace==='workout')&&r.start<=Date.now()).sort((a,b)=>b.start-a.start)
+ const sessions=a=>a.completedWorkouts()
  const sum=(rows,f)=>rows.reduce((s,r)=>s+(+f(r)||0),0)
  const back=(n,now=new Date())=>+new Date(now.getFullYear(),now.getMonth(),now.getDate()-n)
  const duration=t=>{t=Math.round(t);return t<60?t+'s':Math.floor(t/60)+'m'+(t%60?' '+t%60+'s':'')}
- const energy=rows=>{const e=rows.flatMap(r=>r.energy||[]);return e.length?sum(e,x=>x[1]).toFixed(1):'—'}
+ const energy=rows=>{
+  const estimates=rows.map(window.fitnessAccount.energyCoverage)
+  return sum(estimates,r=>r.covered)?sum(estimates,r=>r.kcal).toFixed(1):'—'
+ }
  const pct=v=>Math.round(1000*v)/10+'%'
  const metric=(k,v,more='')=>`<div><small>${k}</small><b>${v}</b><small>${more}</small></div>`
  const muscles=rows=>groups.map((name,i)=>({name,left:sum(rows,r=>r.active?.[i*2]),right:sum(rows,r=>r.active?.[i*2+1])})).sort((a,b)=>b.left+b.right-a.left-a.right)
+ const dayLabel=t=>new Date(t).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})
+ const stationName={frame:'Frame + ball',chair:'Incline chair',free:'Freestanding'}
+ const goalName={core:'Core',legs:'Legs',arms:'Arms',balance:'Variety',repeat:'Familiar moves'}
  function week(s,a,now=new Date()){
   const p=s.profile
   if(!p.specialist)return null
-  const rows=sessions(a).filter(r=>r.start>=back(13,now)),current=rows.filter(r=>r.start>=back(6,now)),previous=rows.slice(current.length)
+  const {current,previous,since,prior,through}=a.workoutWindow(a.rows('sessions'),now)
   const tracked=sum(current,r=>r.total),prev=sum(previous,r=>r.total),top=muscles(current)[0]
-  const change=!prev?'There are no camera workouts in the preceding week to compare.':prev===tracked?'That matches the previous week.':'That is '+duration(Math.abs(tracked-prev))+(tracked>prev?' more':' less')+' than the previous week.'
+  const period=dayLabel(since)+' – '+dayLabel(through)
+  const baseline=dayLabel(prior)+' – '+dayLabel(since-1)
+  const change=!tracked||!prev?'Only recorded sessions count. A gap in the journal does not establish a rest day.':
+   prev===tracked?'The recorded time matches the preceding week.':'That is '+duration(Math.abs(tracked-prev))+(tracked>prev?' more':' less')+' than the preceding week.'
   const goal=p.frequency?'Your weekly target is '+p.frequency+' sessions. '+(current.length>=p.frequency?'You met it.':(p.frequency-current.length)+' remaining.'):''
   const active=top.left+top.right?top.name+' had the most estimated engagement. Left '+duration(top.left)+', right '+duration(top.right)+'.':''
-  const mins=p.minutes||Math.min(20,Math.max(1,Math.round(tracked/60/(current.length||1))||3))
-  const kind={core:'core',legs:'leg',arms:'arm',repeat:'familiar',balance:'varied'}[p.goal]||'varied'
-  const station={frame:' on the frame',chair:' on the chair',free:' without equipment'}[p.equipment]||''
-  const unknown=sum(current,r=>sum(r.moves||[],m=>m[0]==='Unclassified'?m[1]:0))
-  const follow=unknown>.15*tracked?'Check the camera view before your next session. '+duration(unknown)+' was unclassified. ':''
-  const intro='You logged '+duration(tracked)+' in '+current.length+' camera workout'+(current.length===1?'':'s')+' over the last seven days.'
-  const next=follow+'Try a '+mins+'-minute routine with '+kind+' moves'+station+'.'
-  return {intro,change,goal,active,next,text:[intro,change,goal,active,next].filter(Boolean).join(' '),current,previous,tracked,prev}
+  const known=sum(current,r=>Math.min(r.total,sum(r.moves||[],m=>m[0]==='Unclassified'?0:m[1])))
+  const poor=tracked&&known<.85*tracked
+  const intro='You logged '+duration(tracked)+' in '+current.length+' camera workout'+(current.length===1?'':'s')+' from '+period+'.'
+  const focus=Object.hasOwn(goalName,p.goal)?p.goal:'balance'
+  const equipment=Object.hasOwn(stationName,p.equipment)?p.equipment:null
+  // Use the member's own preference, or the median observed length without
+  // extrapolating through gaps or automatically prescribing more load.
+  const usable=current.filter(r=>sum(r.moves||[],m=>m[0]==='Unclassified'?0:m[1])>=.85*r.total)
+  const times=usable.map(r=>r.total).sort((a,b)=>a-b)
+  const median=times.length?(times[(times.length-1)>>1]+times[times.length>>1])/2:0
+  const minutes=p.minutes||Math.max(1,Math.min(20,Math.round(median/60)||3))
+  const reason=poor?'Check the camera view before starting. Less than 85% of tracked time was classified.':
+   p.minutes?'Uses the session length you saved in My body.':
+   median?'Based on the typical length of '+times.length+' well-classified session'+(times.length===1?'':'s')+', capped at 20 minutes.':
+   'A short starting point until enough movement is recorded.'
+  const recommendation={minutes,goal:focus,equipment,reason}
+  const next=goalName[focus]+' · '+minutes+' min · '+(stationName[equipment]||'choose equipment')
+  const text=[intro,change,goal,active,next,reason].filter(Boolean).join(' ')
+  return {intro,change,goal,active,next,text,current,previous,tracked,prev,period,baseline,known,recommendation}
+ }
+ // Set boundaries come from the detector, elapsed movement and per-hand
+ // changes. Keep older estimated movement time visible even if the camera
+ // did not retain enough provenance to establish a comparable record.
+ function personalRecords(rows){
+  const records=new Map()
+  let detected=0,qualified=0,missingLoad=0
+  for(const r of rows){
+   let set=null
+   function finish(){
+    if(!set||!set.valid||set.count<3||set.seconds<=0||set.pattern>4||
+       set.observed<.8*set.seconds||set.observed>set.seconds+.002*set.count||
+       set.range/set.count<12||set.range/set.count>180)return
+    const key=JSON.stringify([set.name,set.station,set.pattern,...set.loads])
+    qualified+=set.count
+    const prior=records.get(key)
+    const best=!prior||set.count>prior.count?set:prior
+    records.set(key,{...best,sets:(prior?.sets||0)+1})
+   }
+   for(const [i,rep] of (r.auto18||[]).entries()){
+    detected++
+    const [end,name,side,,seconds,arc]=rep
+    const station=r.station28?.[i],h=r.strength19?.reps?.[i],d=r.strength19?.sets21?.[i]
+    const arm=/curl|press|raise/i.test(name)
+    const loads=['left','right'].map((which,k)=>{
+     if(arm&&side!=='both'&&side!==which)return null
+     const origin=h?.[7+k],lb=h?.[k]
+     if(origin===3&&lb===0)return 0
+     if((origin===1||origin===2)&&Number.isFinite(lb)&&lb>0)return lb
+     return undefined
+    })
+    if(loads.includes(undefined))missingLoad++
+    if(!set||d?.[0]||name!==set.name||station!==set.station||end-seconds-set.end>=15||end<set.end-.65||
+       loads.some((n,k)=>n!=null&&set.loads[k]!=null&&Math.abs(set.loads[k]-n)>.051)){
+     finish()
+     set={name,station,pattern:0,loads:[null,null],count:0,range:0,observed:0,
+      start:r.start,end:end-seconds,seconds:0,valid:Object.hasOwn(stationName,station)}
+    }
+    set.valid&&=!!d&&Number.isFinite(d[1])&&!loads.includes(undefined)
+    set.count++
+    set.pattern|=side==='both'?4:side==='left'?1:2
+    set.range+=arc
+    set.observed+=(d?.[1]||0)/1000
+    set.seconds+=Math.max(0,end-Math.max(set.end,end-seconds))
+    set.end=Math.max(set.end,end)
+    loads.forEach((n,k)=>{if(n!=null)set.loads[k]=n})
+   }
+   finish()
+  }
+  return {best:[...records.values()],detected,qualified,missingLoad}
+ }
+ function longestRun(rows){
+  // Calendar ordinals avoid 23/25-hour days breaking a local streak.
+  const ordinals=new Set(rows.map(r=>{
+   const d=new Date(r.start)
+   return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/86400000
+  }))
+  let prior,run=0,best=0
+  for(const day of [...ordinals].sort((a,b)=>a-b)){
+   run=day===prior+1?run+1:1;best=Math.max(best,run);prior=day
+  }
+  return best
+ }
+ function workload(rows){
+  // Timing channels overlap. Preserve separate sides instead of summing
+  // them into session time. A gap has no observable recovery percentage.
+  return groups.flatMap((name,i)=>['Left','Right'].map((side,j)=>{
+   const k=2*i+j,active=rows.filter(r=>r.active?.[k]>0).sort((a,b)=>b.start-a.start)
+   const [recent,prior]=active
+   const effort=r=>Number.isFinite(r?.effort?.points?.[k])?r.effort.points[k]:null
+   const last=effort(recent),previous=effort(prior)
+   return {name,side,count:active.length,start:recent?.start,prior:prior?.start,last,previous,
+    engaged:sum(active,r=>Math.min(r.total,r.active[k])),
+    longest:active.reduce((n,r)=>Math.max(n,Math.min(r.longest?.[k]||0,r.active[k],r.total)),0)}
+  })).filter(v=>v.count).sort((a,b)=>b.start-a.start||b.engaged-a.engaged)
  }
  function calendar(host,date,entries,rows,c,choose){
   let month=new Date(date.slice(0,7)+'-01T12:00:00')
@@ -173,30 +268,158 @@ window.fitnessProgress=(()=>{
   draw()
   return ()=>{stop();strips++;modal?.close();modal?.remove();root.replaceChildren()}
  }
+ function detailPanel(c){
+  const {s,esc,dayTitle}=c
+  const feelings=s.entries.filter(e=>e.note?.startsWith('Recovery check-in · ')).slice(0,5)
+  return `<section class=b15Card>
+   <div class=b15Line><h3>Personal records</h3><small class=b15Tag>Camera workouts</small></div>
+   <div id=streak28 class=b15Mini></div>
+   <p id=coverage28></p>
+   <div id=sets28></div>
+   <details><summary>What counts as a comparable set?</summary>
+    <p>Records use the same movement, station, side pattern and assigned weight per hand. A set needs three or more fully tracked reps with at least 80% of movement time observed and 12–180° average range. Unknown loads, older sets without station data, manual logs and coach notes stay out of this comparison.</p>
+   </details></section>
+   <section class=b15Card><h3>Workload & recovery</h3>
+    <p>Each side shows time above the activity threshold and its longest continuous engagement. Effort compares the latest two workouts with observations for that side. Gaps do not establish rest or readiness.</p>
+    <div id=workload28></div>
+    <div class=feel28><label>How do you feel today?<select id=feel28>
+     <option value="">Choose an optional check-in</option><option>Refreshed</option><option>About usual</option><option>Tired</option><option>Prefer a rest day</option>
+    </select></label>
+    <div class=b15Line><button class=outline id=saveFeel28 disabled>Save in private diary</button><span id=feelResult28 role=status></span></div>
+    <p>Only you see this note. It stays separate from workout estimates, shared reports and planning.</p>
+    <div id=recentFeel28>${feelings.map(e=>`<div class="b15Item b15Line"><span>${esc(dayTitle(e.date))}</span><b>${esc(e.note.slice('Recovery check-in · '.length))}</b></div>`).join('')}</div></div>
+   </section>`
+ }
+ function renderRecords(c,rows){
+  const {esc}=c
+  const {best,detected,qualified,missingLoad}=personalRecords(rows)
+  const run=longestRun(rows)
+  const trend=workload(rows)
+  const maxHold=trend.reduce((n,v)=>Math.max(n,v.longest),0)
+  $('streak28').innerHTML=metric('Consecutive days',run||'—','Longest run')+
+   metric('Best session',rows.length?duration(Math.max(...rows.map(r=>r.total))):'—','Tracked time')+
+   metric('Longest hold',maxHold?duration(maxHold):'—','Estimated muscle time')
+  $('coverage28').textContent=detected?
+   `${qualified} of ${detected} detected reps qualify for set comparisons.`+(missingLoad?` ${missingLoad} had an unknown load.`:''):
+   'No detected reps this period. Timed activity still counts.'
+  const load=(v,i)=>v==null?'':(i?'R ':'L ')+(v===0?'unweighted':v+' lb')
+  $('sets28').innerHTML=best.map(x=>`<div class="b15Item set28">
+   <div class=b15Line><strong>${esc(x.name)}</strong><b>${x.count} reps</b></div>
+   <span>${stationName[x.station]} · ${['','Left','Right','Alternating','Both'][x.pattern]} · ${x.loads.map(load).filter(Boolean).join(' / ')}</span>
+   <small>${esc(dayLabel(x.start))} · ${Math.round(x.range/x.count)}° mean range · ${Math.round(x.observed/x.seconds*100)}% observed · Best of ${x.sets} set${x.sets===1?'':'s'}</small>
+  </div>`).join('')
+  const age=t=>{
+   const hours=Math.max(0,Math.floor((Date.now()-t)/3600000))
+   return hours>=24?Math.floor(hours/24)+'d '+hours%24+'h':hours?hours+'h':'<1h'
+  }
+  const item=v=>{
+   const delta=v.last-v.previous
+   const effort=v.last==null?'Effort unavailable':v.last.toFixed(1)+' est. points'+(v.previous==null?' · No prior estimate':
+    ' · '+(delta>0?'+':'')+delta.toFixed(1)+' vs '+dayLabel(v.prior))
+   return `<div class="b15Item set28"><div class=b15Line><strong>${v.name} · ${v.side}</strong><span>${duration(v.engaged)} total</span></div>
+    <span>Longest hold ${v.longest?duration(v.longest):'—'} · ${v.count} workout${v.count===1?'':'s'}</span>
+    <small>Latest session started ${esc(dayLabel(v.start))} · ${esc(age(v.start))} ago</small><small>${esc(effort)}</small></div>`
+  }
+  $('workload28').innerHTML=!trend.length?'<p>No muscle timing in this period.</p>':
+   trend.slice(0,4).map(item).join('')+(trend.length>4?`<details><summary>See ${trend.length-4} more sides</summary>${trend.slice(4).map(item).join('')}</details>`:'')
+ }
+ // Exclusions are reversible journal edits. They cannot remove a report
+ // that a member has already sent to a connected site.
+ function historyControls(c,render){
+  const {valid,account,localDay,change,s}=c,owner=account.user.id
+  const choose=$('history28'),toggle=$('toggle28'),msg=$('result28')
+  let options=[],waiting=false
+  function state(){
+   const row=options[choose.selectedIndex]
+   toggle.textContent=row?.excluded28?'Include again':'Exclude from progress'
+   toggle.disabled=!row||waiting
+   const steps=row?.guide28?.steps||[]
+   $('guide28').replaceChildren(...steps.map(step=>{
+    const item=document.createElement('li')
+    const targets=step.targets28
+    const plan=targets?[targets.reps?targets.reps+' reps':'',targets.left==null?'':'L '+targets.left+' lb',
+     targets.right==null?'':'R '+targets.right+' lb',targets.rest?'Rest '+targets.rest+' s':''].filter(Boolean):[]
+    item.textContent=[step.move,stationName[step.station],step.state,step.reason,
+     duration(step.seconds)+' of '+duration(step.target),...plan].join(' · ')
+    return item
+   }))
+   $('guide28').parentElement.hidden=!steps.length
+  }
+  function refresh(){
+   const value=choose.value
+   options=account.selectWorkouts(account.rows('sessions'),Date.now(),true)
+   choose.replaceChildren(...options.map(r=>new Option(
+    (r.excluded28?'Excluded · ':'')+new Date(r.start).toLocaleString()+' · '+duration(r.total)+' · '+(r.plan||r.moves?.[0]?.[0]||'Free session'),
+    JSON.stringify([r.id,r.start]))))
+   if(value&&Array.from(choose.options).some(o=>o.value===value))choose.value=value
+   choose.disabled=!options.length||waiting
+   state()
+  }
+  choose.onchange=state
+  toggle.onclick=async()=>{
+   const row=options[choose.selectedIndex]
+   if(waiting||!valid()||!row)return
+   waiting=true;toggle.disabled=choose.disabled=true
+   msg.textContent='Updating workout…'
+   try{
+    const synced=await account.setExcluded(owner,row.id,row.start,!row.excluded28)
+    if(valid())msg.textContent=synced?'Workout updated.':'Saved here. Check sync in My account.'
+   }catch(e){if(valid())msg.textContent=e.message}
+   finally{waiting=false;if(valid()){refresh();render()}}
+  }
+  refresh()
+  const feeling=$('feel28'),save=$('saveFeel28'),status=$('feelResult28')
+  feeling.onchange=()=>{save.disabled=!feeling.value;status.textContent=''}
+  save.onclick=async()=>{
+   if(save.disabled||!valid()||!feeling.value)return
+   const date=localDay(),label=feeling.value
+   save.disabled=feeling.disabled=true
+   try{
+    await change('save',{profile:s.profile,entry:{date,note:'Recovery check-in · '+label,metrics:{}}})
+    if(!valid())return
+    const box=$('recentFeel28'),item=document.createElement('div')
+    item.className='b15Item b15Line';item.textContent=c.dayTitle(date)+' · '+label
+    box.prepend(item)
+    if(box.children.length>5)box.lastElementChild.remove()
+    feeling.value='';status.textContent='Saved to your diary.'
+   }catch(e){if(valid())status.textContent=e.message}
+   finally{if(valid()){feeling.disabled=false;save.disabled=!feeling.value}}
+  }
+  const update=()=>{if(valid()&&!waiting){refresh();render()}}
+  window.addEventListener('fitness-sync',update)
+  return ()=>window.removeEventListener('fitness-sync',update)
+ }
  function progress(c){
   const {s,account,root,fields,format,dayTitle,esc,localDay}=c,unit=s.profile.unit||'us'
-  const all=sessions(account),history=['vp3.fitness.r4.','vp3.fitness.chair.r5.'].flatMap(prefix=>{
+  const history=['vp3.fitness.r4.','vp3.fitness.chair.r5.'].flatMap(prefix=>{
    const tests=account.read(prefix+'guideHistory',[]),run=account.read(prefix+'recognitionRun',null)
    return Array.isArray(tests)&&tests.length?tests:run?[run]:[]
   }).filter(r=>Number.isFinite(r?.agreement)&&Number.isFinite(r.time)).sort((a,b)=>b.time-a.time)
   root.innerHTML=`<div class=b15Flow><section class=b15Card><div class=b15Line><div><small class="mono b15Tag">Camera workouts</small><h2>Training totals</h2></div>
-   <select id=b15Period aria-label="Period"><option value=7>Last 7 days</option><option selected value=30>Last 30 days</option><option value=90>Last 90 days</option><option value=0>All time</option></select></div>
-   <div class=b15Numbers id=b15Summary></div><p id=b15Details></p></section>
+   <select id=b15Period aria-label="Period"><option value=7>Last 7 days</option><option selected value=30>Last 30 days</option><option value=90>Last 90 days</option><option value=0>Available history</option></select></div>
+   <div class=b15Numbers id=b15Summary></div><p id=b15Details></p>
+   <details><summary>Review or exclude a workout</summary><div class=b15Flow>
+   <label>All saved camera workouts<select id=history28></select></label>
+   <details hidden><summary>Guide steps and outcomes</summary><p>Rep and weight targets describe the plan. Only observed movement contributes to your records.</p><ol id=guide28></ol></details>
+   <p>Exclusion removes a workout from Fitness totals, suggestions and future sharing. Past reports in VP3 stay unchanged.</p>
+   <div class=b15Line><button class=outline id=toggle28>Exclude from progress</button><span role=status id=result28></span></div></div></details></section>
    <div class=b15Split><div class=b15Flow>
+   ${detailPanel(c)}
    <section class=b15Card><div class=b15Line><h3>Measurements</h3><select id=b15Measure aria-label="Measurement">${Object.entries(fields).map(([k,v])=>`<option value=${k} ${k==='mass'?'selected':''}>${v}</option>`).join('')}</select></div>
    <div id=b15Measurements></div><div class=b15Line><button class=primary data-launch="workout:changes">Compare 3D twins</button><button class=inline data-route=diary>Open photo diary →</button></div></section>
    <section class=b15Card><div class=b15Line><h3>Workout history</h3><select id=b15Group aria-label="Group workouts"><option value=d>Day</option><option value=w>Week</option><option value=m>Month</option></select></div>
    <div id=b15CalendarTotals class=b15Flow></div></section>
-   <section class=b15Card><h3>Movement records</h3><p>Best time per workout and largest estimated movement span in this period.</p><div id=b15Records></div></section></div>
+   <section class=b15Card><h3>Movement totals</h3><p>Grouped by label across stations in this period. Estimated spans and cumulative cycles are shown separately from set records.</p><div id=b15Records></div></section></div>
    <aside class=b15Flow><section class=b15Card><h3>Estimated engagement</h3><p>Left and right time above the model’s threshold. Groups can overlap.</p><div id=b15Muscles></div></section>
    <section class=b15Card><h3>Recognition checks</h3><p>Local guide comparisons on this device. Agreement measures time matching the guide labels. Live accuracy varies with angle and lighting.</p>
    <div id=b15Tests></div>${window.fitnessAccount.user?.allowedModes?.includes('training')?'<button class=inline data-launch="training:diagnostics">Open training diagnostics →</button>':''}</section></aside></div></div>`
   function render(){
    const days=+$('b15Period').value,since=days?back(days-1):0
-   const rows=all.filter(r=>r.start>=since),total=sum(rows,r=>r.total),dates=new Set(rows.map(r=>localDay(new Date(r.start))))
-   const measured=rows.filter(r=>r.energy?.length)
+   const rows=sessions(account).filter(r=>r.start>=since),total=sum(rows,r=>r.total),dates=new Set(rows.map(r=>localDay(new Date(r.start))))
+   const measured=rows.filter(r=>account.energyCoverage(r).covered)
+   renderRecords(c,rows)
    $('b15Summary').innerHTML=metric('Workouts',rows.length)+metric('Tracked time',duration(total))+metric('Active days',dates.size,days?pct(dates.size/days)+' of days':'')+metric('Est. kcal',energy(rows),measured.length+' with estimates')
-   $('b15Details').textContent=rows.length?'Average '+duration(total/rows.length)+' per workout · Longest '+duration(Math.max(...rows.map(r=>r.total)))+' · Completed camera workouts only.':'Your first completed camera workout will appear here.'
+   $('b15Details').textContent=rows.length?'Average '+duration(total/rows.length)+' per workout · Longest '+duration(Math.max(...rows.map(r=>r.total)))+' · Best run '+longestRun(rows)+' active day'+(longestRun(rows)===1?'':'s')+'.':'Your first completed camera workout will appear here.'
    const key=$('b15Measure').value
    const ms=s.entries.filter(e=>Number.isFinite(e.metrics?.[key])&&(!days||e.date>=localDay(new Date(since)))).reverse()
    const lo=Math.min(...ms.map(r=>r.metrics[key])),hi=Math.max(...ms.map(r=>r.metrics[key]))
@@ -224,25 +447,30 @@ window.fitnessProgress=(()=>{
     }
    }
    $('b15CalendarTotals').innerHTML=[...buckets].map(([k,v])=>`<div class="b15Numbers compact15">${metric(group==='m'?'Month':group==='w'?'Week of':'Day',group==='m'?k.slice(0,7):dayTitle(k))}${metric('Workouts',v.length)}${metric('Tracked',duration(sum(v,r=>r.total)))}${metric('Est. kcal',energy(v))}</div>`).join('')||'<p>No recorded workouts in this period.</p>'
-   $('b15Records').innerHTML=[...records].sort((a,b)=>b[1].time-a[1].time).map(([k,v])=>`<div class="b15Item b15Line"><strong>${esc(k)}</strong><span>${duration(v.time)} total</span><small>Best · ${duration(v.longest)}${v.range?' / '+Math.round(v.range)+'°':''}${v.cycles?' / '+v.cycles+' cycles':''}</small></div>`).join('')||'<p>No classified movements yet.</p>'
+   $('b15Records').innerHTML=[...records].sort((a,b)=>b[1].time-a[1].time).map(([k,v])=>`<div class="b15Item b15Line"><strong>${esc(k)}</strong><span>${duration(v.time)} total</span><small>Longest session total ${duration(v.longest)}${v.range?' · Widest span '+Math.round(v.range)+'°':''}${v.cycles?' · '+v.cycles+' total cycles':''}</small></div>`).join('')||'<p>No classified movements yet.</p>'
    $('b15Muscles').innerHTML=muscles(rows).filter(x=>x.left+x.right).map(x=>`<div class=b15Item><div class=b15Line><b>${x.name}</b><small>L ${duration(x.left)} · R ${duration(x.right)}</small></div><div class=b15Bar><i style="width:${Math.min(100,100*x.left/(total||1))}%"></i><i style="width:${Math.min(100,100*x.right/(total||1))}%"></i></div></div>`).join('')||'<p>No recorded muscle time in this period.</p>'
    $('b15Tests').innerHTML=history.filter(r=>r.time>=since).slice(0,12).map(t=>`<div class="b15Line b15Item"><span>${dayTitle(localDay(new Date(t.time)))}</span><b>${pct(t.agreement)}</b>${Number.isFinite(t.reference)?'<small>R13 · '+pct(t.reference)+'</small>':''}</div>`).join('')||'<p>Run the guide check in Training to record your first result.</p>'
   }
   for(const id of ['b15Period','b15Measure','b15Group'])$(id).onchange=render
   render()
+  return historyControls(c,render)
  }
  function specialist(c){
-  const {root,account,s,valid}=c,r=week(s,account)
+  const {root,account,s,valid,esc}=c,r=week(s,account)
   let speaking=null,started=false
   root.innerHTML=`<div class=b15Split><div class=b15Flow>
-    <section class=b15Card><div class="mono b15Tag">Your last seven days</div><h2>Weekly review</h2>
-     ${r?`<div class=b15Numbers>${metric('Workouts',r.current.length)}${metric('Tracked',duration(r.tracked))}${metric('Prior week',duration(r.prev))}${metric('Est. kcal',energy(r.current))}</div>
-     <p class=b15Lead>${r.intro} ${r.change} ${r.goal}</p><p>${r.active}</p>
+    <section class=b15Card><div class="mono b15Tag">Fitness journal · Local dates</div><h2>Weekly review</h2>
+     ${r?`<div class=b15Numbers>${metric('Workouts',r.current.length)}${metric('Tracked',duration(r.tracked))}${metric('Prior week',r.previous.length?duration(r.prev):'—')}${metric('Est. kcal',energy(r.current))}</div>
+     <p class=b15Lead>${esc(r.intro)} ${esc(r.change)} ${esc(r.goal)}</p><p>${esc(r.active)}</p>
+     <p>Comparison period · ${esc(r.baseline)} · ${r.previous.length} recorded workout${r.previous.length===1?'':'s'}</p>
+     <p>${r.tracked?'Movement labels cover '+duration(r.known)+' of '+duration(r.tracked)+' this week.':'No camera observations in the current week.'}
+      ${account.sync!=='synced'?'Sync is incomplete. This review uses data on this device.':''}</p>
      <div class=b15Buttons><button class=primary id=b15Speak>Listen to review</button><button class=outline data-route=progress>View progress</button></div><p id=b15Voice role=status></p>`:
      '<p>Turn on personal coaching in My body for a spoken review based on your camera workouts and goals.</p><button class=primary data-route=body>Set up coaching</button>'}</section>
-     <section class=b15Card><h3>Next workout</h3><p>${r?r.next:'Select equipment, focus and duration in the workout planner.'}</p>
-     <div class=b15Buttons><button class=primary data-launch="workout:smart">Build routine</button><button class=outline data-launch="workout:ask">Ask coach</button></div></section></div>
-    <aside class=b15Flow><section class=b15Card><h3>Privacy & sharing</h3><p>This review uses your synced workout history on this device. Personal coaching does not enable AI requests or send anything to VP3.</p>
+     <section class="b15Card plan28"><h3>Next workout</h3><p class=b15Lead>${r?esc(r.next):'Choose your own routine'}</p>
+     <p>${r?esc(r.recommendation.reason):'Select equipment, focus and duration in the workout planner.'} Review the steps and adjust them before saving.</p>
+     <div class=b15Buttons><button class=primary data-launch="workout:smart">Review editable routine</button><button class=outline data-launch="workout:ask">Ask coach</button></div></section></div>
+    <aside class=b15Flow><section class=b15Card><h3>Privacy & sharing</h3><p>Personal coaching uses your Fitness journal. VP3 Cloud sees only approved reports and may cover different dates. Enabling this review never enables automatic sharing or external AI.</p>
      <button class=inline data-route=account>Manage VP3 reporting →</button></section>
      <details class=b15Card id=b15AI><summary>Optional AI workout review</summary><p>Preview two weeks of totals and choose whether to send them to the configured provider.</p><div id=b15Assist></div></details></aside></div>`
   $('b15AI').ontoggle=()=>{if(valid()&&$('b15AI').open&&!started){started=true;window.fitnessAI.assist($('b15Assist'),{sessions:sessions(account),moves:[]})}}
@@ -258,5 +486,5 @@ window.fitnessProgress=(()=>{
   window.speechSynthesis?.getVoices()
   return stop
  }
- return {week,render:(name,c)=>({progress,diary,specialist})[name](c)}
+ return {week,personalRecords,workload,longestRun,render:(name,c)=>({progress,diary,specialist})[name](c)}
 })()

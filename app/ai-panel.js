@@ -135,17 +135,10 @@
  // Only rebuild numeric allowlisted fields. Session records and labels are
  // never serialized into the provider request. Show labels locally as a key.
  function summaries(ctx){
-  const now=Date.now(),week=7*86400000
-  const data={recentSessions:0,recentSeconds:0,previousSessions:0,previousSeconds:0}
-  for(const session of Array.isArray(ctx?.sessions)?ctx.sessions:[]){
-   if(!session||session.snapshot||session.workspace&&session.workspace!=='workout')continue
-   const age=now-Number(session.start??session.date),duration=Number(session.total)
-   if(!Number.isFinite(age)||age<0||age>=week*2||!(duration>0&&duration<=week/1000))continue
-   const period=age<week?'recent':'previous'
-   data[period+'Sessions']++;data[period+'Seconds']+=duration
-  }
-  data.recentSeconds=Math.round(data.recentSeconds)
-  data.previousSeconds=Math.round(data.previousSeconds)
+  const {current,previous}=account().workoutWindow(Array.isArray(ctx?.sessions)?ctx.sessions:[])
+  const seconds=rows=>Math.round(rows.reduce((s,r)=>s+r.total,0))
+  const data={recentSessions:current.length,recentSeconds:seconds(current),
+   previousSessions:previous.length,previousSeconds:seconds(previous)}
   const moves=(Array.isArray(ctx?.moves)?ctx.moves:[]).filter(m=>m&&['free','frame','chair'].includes(m.station)&&
    Number.isInteger(m.count)&&m.count>=0&&m.count<=100000).sort((a,b)=>a.count-b.count).slice(0,12)
   return {

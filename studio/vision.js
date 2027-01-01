@@ -610,9 +610,13 @@ function createTracker({canvas,onPose=()=>{},onStatus=()=>{},onPresence=()=>{},o
               }
               // Only the workout's left lane drives setup, classification,
               // recording and credit. Never substitute a coach if it drops.
-              p=left?.landmarks;w=left?.world;coach=right;ambiguous=!!uncertain
+              p=uncertain?null:left?.landmarks;w=uncertain?null:left?.world;coach=right;ambiguous=!!uncertain
               if(!isolated)onCoach(right,t,ambiguous)
               if(run!==id)return
+             }else if(workoutReady()&&result.landmarks.length>1){
+              // A coach may still be visible after switching back to solo.
+              // Never replace the member with the detector's first result.
+              p=w=null;ambiguous=true
              }
            }catch(e){console.warn('Pair tracking',e);fail('Two-person preview failed. Restart tracking.');return}
          }
@@ -663,7 +667,7 @@ function createTracker({canvas,onPose=()=>{},onStatus=()=>{},onPresence=()=>{},o
            onPose(pose)
          }else{
            previous=null
-           status(ambiguous?(isolated?'Only one person should be visible in your camera.':'Step apart and return to your lanes.'):view.pauseStation18?'Station locked · Timing paused until tracking resumes.':view.station==='chair'?'Seated preview · Show both knees and feet.':view.station==='free'&&view.state!=='empty'?'Free movement · Keep shoulders and hips visible.':prompt[view.state],'lost')
+           status(ambiguous?(!paired?'Only one person should be visible in your camera.':'Step apart and return to your lanes.'):view.pauseStation18?'Station locked · Timing paused until tracking resumes.':view.station==='chair'?'Seated preview · Show both knees and feet.':view.station==='free'&&view.state!=='empty'?'Free movement · Keep shoulders and hips visible.':prompt[view.state],'lost')
            onPose(null)
          }
          if(batch&&run===id)batch.sample(view,pose)
