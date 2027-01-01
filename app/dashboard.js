@@ -384,7 +384,7 @@
     ${!ready&&u.admin?'<button class=outline data-route=admin-vp3>Set up VP3 sign-in</button>':''}
     ${!u.vp3&&ready?' <button class=primary data-action=vp3-attach>Connect with VP3</button>':''}
     <button hidden class=primary id=vp3Reconnect data-action=vp3-reconnect>Reconnect with VP3</button>
-    ${u.vp3?u.hasPassword?`<details><summary>Unlink VP3</summary><p>This removes the link in Fitness. Revoke access in VP3 Connections for a full disconnect.</p><form data-form="vp3-detach">${password('password','Fitness password')}${buttons('vp3-detach','Unlink account')}</form></details>`:'<p>Set a Fitness password before unlinking.</p>':''}
+    ${u.vp3?u.hasPassword?`<details><summary>Unlink VP3</summary><p>This removes the Fitness link and requests removal of approved nutrition summaries from VP3. For a full disconnect, revoke access in VP3 Connections.</p><form data-form="vp3-detach">${password('password','Fitness password')}${buttons('vp3-detach','Unlink account')}</form></details>`:'<p>Set a Fitness password before unlinking.</p>':''}
    </section><section class=stack>
     <div class=spread><h3>Fitness Specialist</h3><small class=badge>Extra Value</small></div>
     <div role=status><b id=specialistState class=connectionState>${linked?'Checking access…':ready?'Link needed':'Setup needed'}</b>
@@ -910,7 +910,7 @@
    if(kind==='vp3-config')request('admin-vp3',true)
    else if(['preference','password','vp3-detach'].includes(kind))request('account',true)
    else request(mealLink?'upload-meal':planReferral()?'plan-review':connecting()?'connect-vp3':'home',true)
-   toast(kind==='register'?'Account created':kind==='login'?'Signed in':'Changes saved')
+   toast(v.nutritionWarning||(kind==='register'?'Account created':kind==='login'?'Signed in':'Changes saved'))
   }catch(ex){
    err.textContent=ex.message;err.hidden=false
   }
@@ -965,7 +965,8 @@
  const art=image.decode().catch(()=>{loader.classList.add('noArt')})
  const params=new URLSearchParams(location.search)
  const replies={activated:'Connected. Fitness Specialist is active.', 'linked-pending':'Linked. Check activation in VP3 Connections.', 'linked-review':'Linked. Review specialist access in VP3 Connections.',reconnected:'VP3 account reconnected.',mismatch:'Reconnect with the VP3 account you linked originally.',linked:'VP3 account linked.','signed-in':'Signed in with VP3.',existing:'Sign in with your Fitness password first, then attach VP3.',denied:'VP3 connection declined.',failed:'Could not connect. Verify the VP3 site update and client settings.',expired:'This request expired. Try again.',conflict:'This VP3 identity is already linked.'}
- const sessionReady=account.boot().then(()=>{
+ const sessionReady=account.boot().then(async()=>{
+  if(account.user)await window.mealStore29?.setup().catch(()=>{})
   if(account.session.installer)location.replace(new URL('install.php',location.href))
  })
  Promise.all([art,sessionReady,document.fonts.ready]).then(async()=>{

@@ -263,7 +263,7 @@ function fit_admin(): array
     if (!$user['admin']) fit_fail(403,'Administrator access required.');
     return $user;
 }
-function fit_session(): never
+function fit_session(string $nutritionWarning=''): never
 {
     $row=fit_current();
     $config=fit_row('SELECT client, shared FROM fit_vp3 WHERE singleton=1');
@@ -273,6 +273,7 @@ function fit_session(): never
         $status['vp3Client']=$config['client']??'';
         $status['vp3Shared']=!empty($config['shared']);
     }
+    if ($nutritionWarning!=='') $status['nutritionWarning']=$nutritionWarning;
     fit_ok($status);
 }
 function fit_name(mixed $value): string
@@ -378,8 +379,15 @@ function fit_account_action(string $action,array $data): never
             $q->execute([$row['id'],$row['version']]);
         }
         if (!$q->rowCount()) fit_fail(409,'Account changed. Sign in again.');
+        $warning='';
+        if ($action==='vp3-detach' && !empty($row['vp3_id'])) {
+            require_once __DIR__.'/fitness-nutrition29.php';
+            if (!fit_nutrition_detach29(fit_db(),$row)) {
+                $warning='Unlinked locally. Clear any remaining nutrition summaries in VP3 Connections.';
+            }
+        }
         fit_rotate(fit_row('SELECT * FROM fit_users WHERE id=?',[$row['id']]));
-        fit_session();
+        fit_session($warning);
     }
     fit_fail(404,'Unknown account operation.');
 }

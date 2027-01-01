@@ -79,7 +79,7 @@ function fit_vp3_action(string $action,array $data): never
     ],'','&',PHP_QUERY_RFC3986);
     fit_ok(['url'=>$url]);
 }
-function fit_vp3_request(string $path, ?array $form=null, ?string $bearer=null): array
+function fit_vp3_request(string $path, ?array $form=null, ?string $bearer=null,int $timeout=16): array
 {
     $ch=curl_init(FIT_VP3_ORIGIN.$path);
     $headers=['Accept: application/json'];
@@ -88,7 +88,7 @@ function fit_vp3_request(string $path, ?array $form=null, ?string $bearer=null):
     curl_setopt_array($ch,[
         CURLOPT_FOLLOWLOCATION=>false, CURLOPT_PROTOCOLS=>CURLPROTO_HTTPS,
         CURLOPT_SSL_VERIFYPEER=>true, CURLOPT_SSL_VERIFYHOST=>2,
-        CURLOPT_CONNECTTIMEOUT=>6, CURLOPT_TIMEOUT=>16,
+        CURLOPT_CONNECTTIMEOUT=>min(6,$timeout), CURLOPT_TIMEOUT=>$timeout,
         CURLOPT_USERAGENT=>'VP3-Fitness/13', CURLOPT_HTTPHEADER=>$headers,
         CURLOPT_WRITEFUNCTION=>static function ($handle,string $chunk) use (&$out): int {
             if (strlen($out)+strlen($chunk)>32768) return 0;

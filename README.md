@@ -1,8 +1,17 @@
-# VP3 Fitness · R28
+# VP3 Fitness · R29
 
 VP3 Fitness uses a camera or an invited phone to animate a 3D character, follow workouts and review movement. Training, Workout and Coach require a signed-in Fitness member. The dashboard shows recent workouts over 7 or 30 days. Muscle activity, effort and calorie values are estimates.
 
-## What changes in R28
+## Food & Diet in R29
+
+* Open Food & Diet from the member dashboard or use Upload Meal on a connected personal Owner phone. The shortcut opens a private editor in Fitness. The phone preview stays local. A camera, an existing image or manual ingredients can start a meal.
+* Save up to six views. Review each estimate before applying changes. Label scans match products in your private library. If the product is missing, enter its label or approve analysis. Recheck cooking method, serving weight, sugar, sodium and leftovers. AI is optional. Each request can incur a charge. Owners can reserve part of the daily allowance for coaching.
+* Set optional targets, log water, compare covered workout minutes and check-ins, and plan meals using saved recipes. Shopping lists use the existing Cloud phone permissions. Check the destination, audience and Main Feed disclosure before imports. Buying an item does not log it as eaten.
+* Offline meals require opt-in on a personal device using HTTPS and IndexedDB. Complete setup online before losing the connection. The offline camera stores pending saves until the same member reconnects. Sign-out discards local pending meals. Browser storage eviction can remove pending drafts. Confirm sync before clearing site data.
+* Install matching R29 Cloud for nutrition reporting. Open Fitness Specialist, allow nutrition, then preview and confirm a day in Fitness. The private digest needs a separate subscription. Corrections update a shared day. Clear shared reports in VP3 if a remote removal remains pending. Workout permissions remain independent.
+* Deploy Cloud first, then Fitness. Back up both databases and private keys before upgrading. Keep the existing data folders. The apps create missing tables as needed. To roll back, preserve newer data and restore the previous site and its matching backup together. Do not edit R29 meals with an older server.
+
+## Workout features retained from R28
 
 * Select a webcam, HDMI capture device, preview window or paired phone before Start. Cancel a pending camera request, reselect a preview window or rescan after disconnect. Workout locks the input while active. Reconfirm a room map after the view changes.
 * Pause workout, switch tabs or recover from a camera error. Resume the local checkpoint with the same identity, finish it once, or discard it. A checkpoint is specific to the signed-in member and browser. Each recorded segment stays in Recordings. Pause guide only pauses instructions.
@@ -57,10 +66,10 @@ Members see their own coached workouts and session summaries in **My appointment
 Use Python 3.10 or newer in the repository root.
 
 ```sh
-python3 scripts/build.py --verify-r28
+python3 scripts/build.py --verify-r29
 ```
 
-The script writes the 81 deployment files to `dist/site/` and one installer to `dist/VP3-Fitness-R28-Full-Install.zip`. Verification compares every file against the tested release in `tests/r28.sha256`. ZIP compression may differ between systems. Run the build without the verification flag to inspect a modified version. Retain the older manifests as references when preparing a new release.
+The script writes the 99 deployment files to `dist/site/` and one installer to `dist/VP3-Fitness-R29-Full-Install.zip`. Verification compares every file against the tested release in `tests/r29.sha256`. ZIP compression may differ between systems. Run the build without the verification flag to inspect a modified version. Retain the older manifests as references when preparing a new release.
 
 ## Test locally
 
@@ -80,7 +89,7 @@ Set `PHP_BINARY` or `CHROMIUM_PATH` to select an existing executable. Tests star
 
 1. Back up the current site and its private data.
 2. Extract the installer ZIP directly into the HTTPS document root for `fitness.vp3.me`. Overwrite the application files, including `.htaccess`, `index.html` and `studio.html`. Check that `index.php`, `studio.php` and the entire `home/` and `vision/` folders are at the document root. Apache uses `DirectoryIndex index.php`. The small `index.html` redirect keeps old bookmarks working. Keep the source checkout and tests outside the web root.
-3. On first install, open `install.php` and follow its PHP, MySQL or MariaDB and private directory checks. On an existing R25, R26 or R27 installation keep the database, private directory and keys. The app creates missing tables on first use. R27 introduced five tables for schedules, bookings, appointment changes, clients and sessions. The database user needs permission to create any missing tables. R28 uses the existing Fitness database schema. No manual SQL or reinstallation is needed.
+3. On first install, open `install.php` and follow its PHP, MySQL or MariaDB and private directory checks. On an existing R25, R26, R27 or R28 installation keep the database, private directory and keys. The app creates missing tables on first use. R27 introduced five tables for schedules, bookings, appointment changes, clients and sessions. The database user needs permission to create any missing tables. R29 adds private meal documents, photo views, AI quota reserves and nutrition receipts. No manual SQL or reinstallation is needed.
 4. As an admin open Members, Shop and Inquiries to initialize and verify the new tables. Assign staff roles and set pricing as needed.
 5. Confirm the root opens the guest page when signed out and direct studio links lead to sign-in. Test a member workout, logout and browser Back.
 

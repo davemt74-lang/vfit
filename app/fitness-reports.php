@@ -105,6 +105,12 @@ function fitness_reports(string $action,array $data):never {
     $user=fit_current();
     if (!$user||($data['account']??null)!==$user['id'])fit_fail(409,'Reload this account before sharing.');
     $owner=$user['id'];$db=fit_db();
+    if (str_starts_with($action,'reports-nutrition-')) {
+        require_once __DIR__.'/fitness-body.php';
+        require_once __DIR__.'/fitness-food.php';
+        require_once __DIR__.'/fitness-nutrition29.php';
+        fit_nutrition_request29($db,$user,$action,$data);
+    }
     if (!fit_mysql()) $db->exec('CREATE TABLE IF NOT EXISTS fit_report_optin(owner TEXT PRIMARY KEY,binding TEXT NOT NULL,approval TEXT NOT NULL,started INTEGER NOT NULL)');
     $off=static function()use($db,$owner){$db->prepare('DELETE FROM fit_report_optin WHERE owner=?')->execute([$owner]);};
     if ($action==='reports-pause'){$off();fit_ok(['state'=>'paused','automatic'=>false]);}

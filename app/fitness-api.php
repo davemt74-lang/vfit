@@ -21,7 +21,7 @@ try {
     $max=match(true) {
         $action==='schedule-save' => 358400,
         $chunk => 524288,
-        in_array($action,['body-add','food-save','ai-food'],true) => 2228224,
+        in_array($action,['body-add','food-save','food-stage','ai-food'],true) => 2228224,
         str_starts_with($action,'journal-') => 2097152,
         default => 98304
     };

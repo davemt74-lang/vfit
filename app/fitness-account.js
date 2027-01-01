@@ -189,7 +189,9 @@ window.fitnessAccount=(()=>{
   if(origin!==session)throw Error('The active account changed. Reload to continue.')
   if(result.csrf){
    const change=session.user?.id!==result.user?.id||result.csrf!==session.csrf
+   if(action==='logout'&&origin.user?.id)await window.mealStore29?.disable(origin.user.id).catch(()=>{})
    apply(result)
+   if(result.user)window.mealStore29?.setup().catch(()=>{})
    if(change)notifyChange(action==='logout'?'signed-out':'changed')
    if(result.user)await pull()
   }

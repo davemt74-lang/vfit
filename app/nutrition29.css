@@ -1,0 +1,23 @@
+/* Calendar-based nutrition and progress panels */
+.n29Card{margin-block:16px}
+.n29Stats,.n29Fields{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}
+.n29Stats{gap:1px;background:#2d3b34;border:1px solid #2d3b34;border-radius:12px;overflow:hidden}
+.n29Stats>div{display:grid;align-content:start;gap:6px;background:#0e1412;padding:14px}
+.n29Stats strong{font-size:clamp(19px,2vw,23px);font-variant-numeric:tabular-nums;letter-spacing:-.035em;color:var(--accent)}
+.n29Stats>div:nth-child(even) strong{color:var(--mint)}
+.n29Stats small,.n29Axis{font-size:12px;color:var(--muted);line-height:1.5}
+.n29Fields label{align-content:end}
+.n29Card [role=status]:not([data-summary]){font-size:14px;line-height:1.5;color:var(--mint)}
+.n29Trend,.n29Trend [data-trend]{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
+.n29Trend>label{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.b15Card .n29Trend select{width:auto}
+.n29Bars{width:100%;min-height:70px;max-height:140px;background:#0c1110;border-radius:10px}
+.n29Log{max-height:350px;overflow:auto;padding-inline-end:6px;font-size:14px;font-variant-numeric:tabular-nums}
+.n29Log .b15Item>*{flex:1 1 110px}
+#b15Measurements>p,#b15Measurements>.n29Axis{margin-block:8px}
+@media(max-width:630px){
+ .n29Stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .n29Stats>div{padding:11px}
+ .n29Stats strong{font-size:17px}
+ .n29Log .b15Item>*:first-child{flex-basis:100%}
+}

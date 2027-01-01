@@ -115,17 +115,20 @@
    const site=numeric(config.siteCap,200),member=numeric(config.userCap,20)
    const limits=el('div',undefined,'limits')
    limits.append(label('Active provider',choice),label('Site requests per day',site),label('Per member per day',member))
+   const rs=numeric(config.reserveSite||0,200),rm=numeric(config.reserveMember||0,20)
+   rs.min=rm.min=0
+   limits.append(label('Reserve for coaching · site',rs),label('Reserve for coaching · member',rm))
    const submit=button('Apply settings','primary')
    submit.type='submit'
    policy.onsubmit=e=>{
     e.preventDefault()
     const provider=choice.value
-    change('policy',{provider,siteCap:+site.value,userCap:+member.value,revision:config.providers[provider]?.revision||''},
+    change('policy',{provider,siteCap:+site.value,userCap:+member.value,reserveSite:+rs.value,reserveMember:+rm.value,revision:config.providers[provider]?.revision||''},
      provider==='off'?'Member reviews are off.':names[provider]+' is active. A member must approve each request.')
    }
    const used=el('div',undefined,'row')
    used.append(el('p',config.used+' / '+config.siteCap+' requests today · '+config.completed+' completed'),submit)
-   policy.append(row,limits,el('p','Food photo analysis, coaching questions and reviews share this quota. Each requires approval before sending. Provider fees may apply, including on failed attempts. Totals reset at midnight UTC. Set a billing limit with the provider separately.'),used)
+   policy.append(row,limits,el('p','Each reserve reduces the maximum number of photo requests within the same shared quota. Zero allows any mix of coaching and meal requests. Each requires approval before sending. Provider fees may apply, including on failed attempts. Totals reset at midnight UTC. Set a billing limit with the provider separately.'),used)
    body.append(policy)
   }
   try{draw(await api('status'));status()}

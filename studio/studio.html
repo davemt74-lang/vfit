@@ -21262,7 +21262,9 @@ const routine23=(()=>{
   <button id=chReset>Front</button></div>
   <div class=l16Compare>${[0,1].map(i=>`<section class="l16Card chPane"><label>${i?'Second':'First'} check-in<select id=chDate${i}></select></label><canvas id=chCanvas${i} width=560 height=504 aria-label="Body model ${i+1}"></canvas><img id=chPhoto${i} hidden alt="Progress photo ${i+1}"><p role=status id=chMsg${i}></p></section>`).join('')}</div>
   <p class=l16Note id=chNote></p><section class=l16Card><h3>Measurements & movement</h3><div class=l16Table id=chNumbers></div></section>
-  <section class=l16Card><h3>Workouts in the seven days ending on each date</h3><div id=chPerformance class=l16Table></div><p>Completed camera sessions only. Movement spans are estimates for the named exercise. Overlapping weeks can include the same workout.</p></section>`
+  <section class=l16Card><h3>Seven days ending on each check-in</h3><div id=chPerformance class=l16Table></div>
+  <div id=chMeals role=status></div>
+  <p>Completed camera sessions use the local start date. Movement spans are estimates for the named exercise. Meal dates follow the food diary. Changes observed together do not establish cause.</p></section>`
   const dates=[$('chDate0'),$('chDate1')]
   const heightIndices=entries.map((e,i)=>e.metrics?.height?i:-1).filter(i=>i>=0)
   const initial=heightIndices.length>1?[heightIndices.at(-1),heightIndices[0]]:[entries.length-1,0]
@@ -21272,13 +21274,53 @@ const routine23=(()=>{
    el.onchange=()=>{if(el.value===dates[1-i].value)dates[1-i].value=(+el.value+1)%entries.length;refresh()}
   })
   const pair=()=>dates.map(el=>entries[+el.value])
-  const row=(box,k,a,b,units='',f=1,digits=1)=>{
+  const row=(box,k,a,b,units='',f=1,digits=1,sources=null)=>{
    if(![a,b].some(Number.isFinite))return
    const fmt=n=>Number.isFinite(n)?+(n/f).toFixed(digits)+units:'—'
-   const diff=Number.isFinite(a)&&Number.isFinite(b)?b-a:null
+   const diff=Number.isFinite(a)&&Number.isFinite(b)&&(!sources||sources.every(s=>s==='Measured'))?b-a:null
    const r=document.createElement('div')
-   for(const text of [k,fmt(a),fmt(b),(diff>0?'+':'')+fmt(diff)]){const x=document.createElement('span');x.textContent=text;r.append(x)}
+   const cell=(v,i)=>fmt(v)+(sources?.[i]?' · '+sources[i]:'')
+   for(const text of [k,cell(a,0),cell(b,1),(diff>0?'+':'')+fmt(diff)]){const x=document.createElement('span');x.textContent=text;r.append(x)}
    box.append(r)
+  }
+  async function meals(a,b){
+   const output=document.createElement('div')
+   $('chMeals').replaceChildren(output)
+   output.textContent='Loading meal coverage…'
+   try{
+    const periods=await link.comparison([a.id,b.id])
+    if(!output.isConnected||!dialog.open)return
+    const overlap=periods[0].from<=periods[1].to&&periods[1].from<=periods[0].to
+    const both=document.createElement('div')
+    both.className='l16Compare'
+    periods.forEach((s,i)=>{
+     const part=document.createElement('div'),heading=document.createElement('h4')
+     heading.textContent=(i?'Second':'First')+' · '+day(s.from)+' – '+day(s.to)
+     part.append(heading)
+     const food=s.intake.value===null?'No intake values':+s.intake.value.toFixed(1)+' kcal recorded'+(s.intake.partial?' · partial':'')
+     const workout=s.energy===null?'No workout estimate':+s.energy.toFixed(1)+' gross kcal'
+     const minutes=seconds=>Number((seconds/60).toFixed(1))
+     for(const text of [s.logged+' of 7 days with meals · '+s.awaiting+' awaiting review',food+' · '+s.intake.count+' of '+s.intake.items+' rows known',
+      s.tracked?workout+' · '+minutes(s.covered)+' of '+minutes(s.tracked)+' min covered':'No camera workouts']){
+      const p=document.createElement('p');p.textContent=text;part.append(p)
+     }
+     const list=document.createElement('details'),title=document.createElement('summary')
+     title.textContent='Day by day'
+     list.append(title)
+     for(const d of s.daily){
+      const item=document.createElement('p')
+      const value=d.calories.value
+      const meal=value===null?(d.meals?'Intake unknown':'No meals'):Number(value.toFixed(1))+' kcal'+(d.calories.partial?' partial':'')
+      item.textContent=day(d.day)+' · '+meal+' · '+(d.tracked?minutes(d.tracked)+' min':'No workout')
+      list.append(item)
+     }
+     part.append(list)
+     both.append(part)
+    })
+    const note=document.createElement('p')
+    note.textContent=periods[0].zone+(overlap?' · Overlapping dates can include the same meal or workout in both periods.':'')
+    output.replaceChildren(both,note)
+   }catch{if(output.isConnected)output.textContent='Meal coverage unavailable. Reopen the comparison to retry.'}
   }
   function refresh(){
    const [a,b]=pair(),common=a.photos.filter(i=>b.photos.includes(i))
@@ -21288,7 +21330,7 @@ const routine23=(()=>{
    for(const id of ['chNumbers','chPerformance'])$(id).innerHTML='<div><span>Metric</span><span>First</span><span>Second</span><span>Change</span></div>'
    for(const [k,label] of Object.entries({height:'Height',mass:'Weight',chest:'Chest',waist:'Waist',hips:'Hips',arm:'Upper arm',leg:'Thigh',shoulders:'Shoulder width',hipWidth:'Hip joint width',upper:'Upper arm length',fore:'Forearm length',thigh:'Thigh length',shin:'Shin length'})){
     const metric=unit==='metric',weight=k==='mass'
-    row($('chNumbers'),label,a.metrics[k],b.metrics[k],weight?(metric?' kg':' lb'):(metric?' cm':' in'),metric?1:weight?.45359237:2.54)
+    row($('chNumbers'),label,a.metrics[k],b.metrics[k],weight?(metric?' kg':' lb'):(metric?' cm':' in'),metric?1:weight?.45359237:2.54,1,[a.sources?.[k],b.sources?.[k]])
    }
    for(const [k,label] of Object.entries({standKnee:'Standing knee',standLean:'Standing lean',walkKnee:'Walking knee',armRaise:'Arm raise',bendLean:'Bend',seatKnee:'Seated knee',seatHip:'Seated hip',cadence:'Steps / min'}))row($('chNumbers'),label,a.calibration?.[k],b.calibration?.[k],k==='cadence'?'':'°',1,0)
    if($('chNumbers').childElementCount===1)$('chNumbers').textContent='No measurements for these entries.'
@@ -21304,6 +21346,7 @@ const routine23=(()=>{
     return {n:rows.length,time:rows.reduce((t,r)=>t+r.total,0),ranges}
    }
    const l=stats(a),r=stats(b),box=$('chPerformance')
+   meals(a,b)
    row(box,'Sessions',l.n,r.n,'',1,0);row(box,'Tracked',l.time,r.time,' min',60)
    for(const name of new Set([...l.ranges.keys(),...r.ranges.keys()]))row(box,name+' span',l.ranges.get(name),r.ranges.get(name),'°')
    display()

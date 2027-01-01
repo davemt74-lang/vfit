@@ -32,7 +32,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'HEAD') exit;
 <link rel="stylesheet" href="business.css?v=280">
 <link rel="stylesheet" href="calendar.css?v=280">
 <link rel="stylesheet" href="booking.css?v=280">
-<link rel="stylesheet" href="food.css?v=282">
+<link rel="stylesheet" href="food.css?v=290">
+<link rel="stylesheet" href="nutrition29.css?v=290">
+<link rel="stylesheet" href="meal-plan29.css?v=290">
 </head>
 <body>
 <section id="loader" role="status" aria-live="polite">
@@ -151,23 +153,29 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'HEAD') exit;
   </div>
  </header>
  <main id="view"></main>
- <footer><span class="mono">VP3 Fitness &nbsp; / &nbsp; R28</span><button data-route="account" id="syncSummary">Device storage</button></footer>
+ <footer><span class="mono">VP3 Fitness &nbsp; / &nbsp; R29</span><button data-route="account" id="syncSummary">Device storage</button></footer>
 </div>
 <div id="room" hidden></div>
 <div id="notice" hidden role="status"></div>
 <noscript>VP3 Fitness needs JavaScript to run the studio.</noscript>
-<script src="fitness-account.js?v=280"></script>
-<script src="ai-panel.js?v=281"></script>
+<script src="fitness-account.js?v=290"></script>
+<script src="ai-panel.js?v=290"></script>
 <script src="capture15.js?v=280"></script>
-<script src="progress15.js?v=280"></script>
+<script src="progress15.js?v=290"></script>
 <script src="food-staples.js?v=281"></script>
-<script src="food.js?v=282"></script>
-<script src="body15.js?v=281"></script>
+
+<script src="meal-storage29.js?v=290"></script>
+<script src="food-editor29.js?v=290"></script>
+<script src="nutrition29.js?v=290"></script>
+<script src="nutrition-share29.js?v=290"></script>
+<script src="meal-plan29.js?v=290"></script>
+<script src="food.js?v=290"></script>
+<script src="body15.js?v=290"></script>
 <script src="home/landing.js?v=281"></script>
 <script src="store.js?v=280"></script>
 <script src="business.js?v=280"></script>
 <script src="booking.js?v=280"></script>
 <script src="calendar.js?v=280"></script>
-<script src="dashboard.js?v=282"></script>
+<script src="dashboard.js?v=290"></script>
 </body>
 </html>

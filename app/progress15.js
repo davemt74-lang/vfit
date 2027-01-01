@@ -216,7 +216,7 @@ window.fitnessProgress=(()=>{
    if(chosen)$('b15Remove').onclick=()=>remove('remove',{id:selected.id,angle},'Permanently delete the '+angles[angle]+' photo from '+label(selected)+'?')
    $('b15Compare').onclick=()=>{mode=comparison?'still':'compare';viewer()}
    $('b15Play').onclick=()=>{mode=sequence?'still':'play';viewer()}
-   const overlay=e=>`<div class=b15Overlay><b>${esc(label(e))}</b>${['mass','waist','chest','hips'].filter(k=>Number.isFinite(e.metrics[k])).map(k=>`<span>${fields[k]} · ${format(k,e.metrics[k],unit)}</span>`).join('')}</div>`
+   const overlay=e=>`<div class=b15Overlay><b>${esc(label(e))}</b>${['mass','waist','chest','hips'].filter(k=>Number.isFinite(e.metrics[k])).map(k=>`<span>${fields[k]} · ${format(k,e.metrics[k],unit)} · ${window.nutrition29.source(e,k)}</span>`).join('')}</div>`
    if(comparison){
     $('b15Peer').onchange=e=>{compareId=e.target.value;viewer()}
     $('b15Slide').oninput=e=>$('b15ImageBox').style.setProperty('--cut',e.target.value+'%')
@@ -241,16 +241,18 @@ window.fitnessProgress=(()=>{
     <section class=b15Card><div class=b15Line><div><div class="mono b15Tag">Private diary</div><h2>${selected?esc(label(selected)):dayTitle(date)}</h2></div><button class=primary data-route=body>+ Check-in</button></div>
     <div class=b15Flow id=b15Viewer></div>
     ${selected?`<div class=b15Buttons>${selected.photos.map(a=>`<button data-angle="${a}" class=outline>${angles[a]}</button>`).join('')}</div>
-     <p class=b15Note>${esc(selected.note)}</p><div class=b15Mini>${Object.keys(fields).filter(k=>Number.isFinite(m[k])).map(k=>metric(fields[k],format(k,m[k],unit))).join('')}</div>
+     ${selected.historyOnly?'<p>Saved to history only</p>':''}<p class=b15Note>${esc(selected.note)}</p><div class=b15Mini>${Object.keys(fields).filter(k=>Number.isFinite(m[k])).map(k=>metric(fields[k],format(k,m[k],unit),window.nutrition29.source(selected,k))).join('')}</div>
      <div><button class="quiet b15Danger" id=b15Delete>Delete this check-in</button></div>`:''}</section>
     <section class=b15Card><h3>Camera workouts · ${dayTitle(date)}</h3>
     ${work.length?work.map(r=>`<div class="b15Line b15Item"><b>${esc(r.plan||'Open session')}</b><span>${duration(r.total)} · ${energy([r])} est. kcal</span></div><p>${(r.moves||[]).map(([name,v])=>esc(name)+' '+duration(v)).join(' · ')}</p>`).join(''):'<p>No camera workouts on this day.</p>'}
-    <button class=inline data-launch="workout:history">Open workout history →</button></section></div>
+    <button class=inline data-launch="workout:history">Open workout history →</button></section>
+    <section class=b15Card id=n29Diary></section></div>
     <aside class=b15Flow><section class=b15Card id=b15Calendar></section>
     <section class=b15Card><h3>All check-ins · ${entries.length}</h3><button class=outline data-launch="workout:changes">Compare progress in 3D</button>
     <div class=b15Album>${list.map((e,i)=>`<button class=b15Tile data-entry="${i}" aria-pressed="${e===selected}">${e.photos.length?`<img alt="${angles[e.photos[0]]}" loading=lazy>`:'<span>LOG</span>'}<b>${esc(label(e))}</b><small>${e.photos.length} views</small></button>`).join('')}</div>
     ${limit<entries.length?'<button class=outline id=b15More>Show more</button>':''}</section></aside></div>`
    viewer()
+   window.nutrition29.panel($('n29Diary'),c,date,7)
    calendar($('b15Calendar'),date,entries,rows,c,d=>pick(entries.find(e=>e.date===d),d))
    if(selected)$('b15Delete').onclick=()=>remove('delete',{id:selected.id},'Delete the check-in for '+label(selected)+', its note and all its photos? Your current profile and workouts stay unchanged.')
    for(const b of root.querySelectorAll('[data-angle]'))b.onclick=()=>{angle=+b.dataset.angle;mode='still';viewer()}
@@ -389,8 +391,30 @@ window.fitnessProgress=(()=>{
   window.addEventListener('fitness-sync',update)
   return ()=>window.removeEventListener('fitness-sync',update)
  }
+ function measurements(c,key,since){
+  const {s,format,dayTitle}=c,unit=s.profile.unit||'us',n=window.nutrition29
+  const entries=s.entries.filter(e=>!since||e.date>=since).reverse()
+  const points=entries.filter(e=>Number.isFinite(e.metrics[key]))
+  if(!points.length)return '<p>Save a dated check-in with this measurement to see a trend.</p>'
+  const measured=points.filter(e=>n.source(e,key)==='Measured'),latest=points.at(-1)
+  const delta=measured.length>1?measured.at(-1).metrics[key]-measured[0].metrics[key]:null
+  const lo=Math.min(...points.map(e=>e.metrics[key])),hi=Math.max(...points.map(e=>e.metrics[key]))
+  const first=entries[0].date,last=entries.at(-1).date
+  const circles=points.map(e=>{
+   const x=8+384*n.position(e.date,first,last),y=hi===lo?56:100-(e.metrics[key]-lo)*88/(hi-lo)
+   const fresh=n.source(e,key)==='Measured'
+   return `<circle cx="${x}" cy="${y}" r="${fresh?3:5}" fill="${fresh?'#c1f75a':'none'}" stroke="${fresh?'#c1f75a':'#91b5ac'}"><title>${e.date} · ${format(key,e.metrics[key],unit)} · ${n.source(e,key)}</title></circle>`
+  }).join('')
+  return `<div class=b15Mini>${metric('Latest saved',format(key,latest.metrics[key],unit),dayTitle(latest.date)+' · '+n.source(latest,key))}
+   ${metric('Measured change',delta==null?'—':(delta>0?'+':'')+format(key,delta,unit),measured.length+' measurements')}
+   ${key==='mass'&&s.profile.targetMass?metric('Target',format(key,s.profile.targetMass,unit)):''}</div>
+   <svg viewBox="0 0 400 112" class=b15Chart role=img aria-label="Check-ins by calendar date"><path d="M8 12h384M8 56h384M8 100h384" stroke="#38423b" stroke-dasharray="3 4"/>${circles}</svg>
+   <div class="b15Line n29Axis"><span>${dayTitle(first)}</span><span>${first===last?'':dayTitle(last)}</span></div>
+   <p>Only solid points are new measurements. Open circles show other saved values. Same-day entries share a date.</p>
+   <details><summary>Check-in values · ${entries.length}</summary>${entries.reverse().map((e,i)=>`<div class="b15Item b15Line"><span>${dayTitle(e.date)} · #${entries.length-i}</span><b>${format(key,e.metrics[key],unit)}</b><small>${n.source(e,key)}</small></div>`).join('')}</details>`
+ }
  function progress(c){
-  const {s,account,root,fields,format,dayTitle,esc,localDay}=c,unit=s.profile.unit||'us'
+  const {s,account,root,fields,dayTitle,esc,localDay}=c
   const history=['vp3.fitness.r4.','vp3.fitness.chair.r5.'].flatMap(prefix=>{
    const tests=account.read(prefix+'guideHistory',[]),run=account.read(prefix+'recognitionRun',null)
    return Array.isArray(tests)&&tests.length?tests:run?[run]:[]
@@ -403,6 +427,7 @@ window.fitnessProgress=(()=>{
    <details hidden><summary>Guide steps and outcomes</summary><p>Rep and weight targets describe the plan. Only observed movement contributes to your records.</p><ol id=guide28></ol></details>
    <p>Exclusion removes a workout from Fitness totals, suggestions and future sharing. Past reports in VP3 stay unchanged.</p>
    <div class=b15Line><button class=outline id=toggle28>Exclude from progress</button><span role=status id=result28></span></div></div></details></section>
+   <section class=b15Card id=n29Progress></section>
    <div class=b15Split><div class=b15Flow>
    ${detailPanel(c)}
    <section class=b15Card><div class=b15Line><h3>Measurements</h3><select id=b15Measure aria-label="Measurement">${Object.entries(fields).map(([k,v])=>`<option value=${k} ${k==='mass'?'selected':''}>${v}</option>`).join('')}</select></div>
@@ -420,15 +445,8 @@ window.fitnessProgress=(()=>{
    renderRecords(c,rows)
    $('b15Summary').innerHTML=metric('Workouts',rows.length)+metric('Tracked time',duration(total))+metric('Active days',dates.size,days?pct(dates.size/days)+' of days':'')+metric('Est. kcal',energy(rows),measured.length+' with estimates')
    $('b15Details').textContent=rows.length?'Average '+duration(total/rows.length)+' per workout · Longest '+duration(Math.max(...rows.map(r=>r.total)))+' · Best run '+longestRun(rows)+' active day'+(longestRun(rows)===1?'':'s')+'.':'Your first completed camera workout will appear here.'
-   const key=$('b15Measure').value
-   const ms=s.entries.filter(e=>Number.isFinite(e.metrics?.[key])&&(!days||e.date>=localDay(new Date(since)))).reverse()
-   const lo=Math.min(...ms.map(r=>r.metrics[key])),hi=Math.max(...ms.map(r=>r.metrics[key]))
-   const cur=ms.at(-1),start=ms[0],delta=cur?cur.metrics[key]-start.metrics[key]:0
-   $('b15Measurements').innerHTML=cur?`<div class=b15Mini>${metric('Latest',format(key,cur.metrics[key],unit),dayTitle(cur.date))}${metric('Change',ms.length<2?'—':(delta>0?'+':'')+format(key,delta,unit),ms.length+' check-ins') }
-     ${key==='mass'&&s.profile.targetMass?metric('Target',format(key,s.profile.targetMass,unit)):''}</div>
-     ${ms.length>1?`<svg viewBox="0 0 400 112" class=b15Chart role=img aria-label="Trend across check-ins"><path d="M8 12h384M8 56h384M8 100h384" stroke="#38423b" stroke-dasharray="3 4"/>
-     <polyline points="${ms.map((r,i)=>(8+384*i/(ms.length-1))+','+(hi===lo?56:100-(r.metrics[key]-lo)*88/(hi-lo))).join(' ')}" fill="none" stroke="#c1f75a" stroke-width="2.6" stroke-linejoin="round"/></svg>`:''}
-     <details><summary>Check-in values</summary>${ms.reverse().map(e=>`<div class="b15Item b15Line"><span>${dayTitle(e.date)}</span><b>${format(key,e.metrics[key],unit)}</b></div>`).join('')}</details>`:'<p>Save a dated check-in with this measurement to see a trend.</p>'
+   $('b15Measurements').innerHTML=measurements(c,$('b15Measure').value,days?localDay(new Date(since)):null)
+   window.nutrition29.panel($('n29Progress'),c,localDay(),days||365)
    const buckets=new Map(),group=$('b15Group').value,records=new Map()
    for(const r of rows){
     const d=new Date(r.start)
