@@ -23,6 +23,15 @@ def main(site):
         studio(p)
         f=p.locator('#room iframe').element_handle().content_frame()
         assert f.evaluate("fitnessBuild===280")
+        assert f.evaluate('''()=>{
+            const steps=['Arm sweep','Side reach'].map(move=>({station:'free',move,kind:'move',seconds:30}))
+            const plan={total:30,rules:steps,sequence:steps}
+            const short=workoutSequence.build(plan,'free')
+            const long=workoutSequence.build({...plan,total:90},'free')
+            return short.length===2&&short[0].seconds===15&&short[1].seconds===15&&steps[0].seconds===30&&
+                long.reduce((t,s)=>t+s.seconds,0)===90
+        }''')
+        print('PASS guide preserves order, originals and advertised time for edited R27 plans')
         p.evaluate("()=>{window.reports28=[]; fitnessHost.workoutComplete=(win,id,start)=>reports28.push([id,start])}")
         def wait_live():
             f.wait_for_function("live&&tracker.running&&mainCamera173.locked")
@@ -43,6 +52,7 @@ def main(site):
         f.locator('#continue28').wait_for()
         assert p.evaluate('[reports28,fitnessAccount.completedWorkouts()]')==[[],[]],p.evaluate('[reports28,fitnessAccount.completedWorkouts()]')
         assert f.evaluate('!mainCamera173.locked&&!tracker.running')
+        assert f.locator('#wdStart').is_hidden()
         f.locator('#continue28').click()
         wait_live()
         assert advance(2)==original
@@ -106,6 +116,21 @@ def main(site):
         assert f.evaluate('plans.at(-1).sequence[0].targets28')=={'left':5,'right':None,'rest':30,'reps':8}
         assert p.evaluate("async()=>{await fitnessAccount.flush();return fitnessAccount.sync}")=='synced'
         print('PASS editable per-side loads, reps and rest sync')
+        f.locator('#workRecord').click()
+        f.locator('#wdStart').click()
+        wait_live()
+        f.wait_for_function('sessionCamera.clipStart!==null')
+        p.wait_for_timeout(1500)
+        f.locator('#wdStart').click()
+        f.wait_for_function('!live&&!workoutRecordings.busy')
+        f.locator('#wdStart').click()
+        wait_live()
+        f.locator('#wdStart').click()
+        f.wait_for_function('!live&&!mainCamera173.locked')
+        f.locator('#workRecordings').click()
+        f.locator('dialog[open]').first.get_by_text('Delete',exact=True).wait_for()
+        assert f.locator('dialog[open]').first.get_by_text('Delete',exact=True).count()==1
+        print('PASS recording finalized once, followed by a new session without reloading')
         assert not errors,errors
         b.close()
 

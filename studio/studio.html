@@ -1237,7 +1237,12 @@ dialog.r14Pane{box-sizing:border-box;color:#f0f2ef;background:#12171b;border:1px
 #checkpoint28:not([hidden]){display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:center;padding:10px 12px;background:#17221f;color:#e0efea}
 #checkpoint28 button,#pauseWorkout28{font:inherit;font-size:12px;color:#e0efea;border:1px solid #557068;border-radius:8px;background:#203630;padding:9px 10px}
 #checkpoint28 #continue28{background:var(--green);color:#132518;font-weight:700}
-#pauseWorkout28[hidden],#checkpoint28[hidden]{display:none!important}
+#pauseWorkout28[hidden],#checkpoint28[hidden],
+#checkpoint28:not([hidden])~#playbar #wdStart{display:none!important}
+@media(max-width:450px){
+ #pauseWorkout28{padding:7px 8px;font-size:11px}
+ #checkpoint28:not([hidden]){gap:6px}
+}
 body[data-workspace=workout].tracking #playbar{flex-wrap:wrap}
 #r14Steps{margin:8px 0}
 #r14Msg{color:#ffc198}
@@ -5987,7 +5992,11 @@ function got(p){
   label='Personal match';$('title').textContent=person19.name;$('match').textContent=label;highlight(autoId)
  }
  if(!recognitionTest.active){
-  const ws21=chair?dumbbells18.read():{lb:[0,0],source:['none','none']}
+  // Both hands can grip the frame. Never carry a dumbbell assignment onto
+  // the bar, but retain the user's explicit choice of an unweighted hand.
+  const hands28=dumbbells18.read()
+  const ws21=chair?hands28:{lb:[0,0],source:['none','none'],
+   phase:hands28.phase.map(x=>x==='none'?'none':'unknown')}
   const reps21=[...(arms21?.reps||[]),...phase21.reps]
   if(chair&&arms21&&!phase21.hint&&(arms21.reps.length||arms21.phase21&&arms21.name!=='Seated')){
    exercise21.arm(p.t,arms21)
