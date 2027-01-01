@@ -25,14 +25,32 @@ if (!$status.AMServiceEnabled -or !$status.AntivirusEnabled -or !$status.Antivir
     throw 'Defender or current security intelligence unavailable'
 }
 $scan = Join-Path $env:ProgramFiles 'Windows Defender\MpCmdRun.exe'
-$out = Join-Path $env:RUNNER_TEMP 'expanded-fitness'
+# The Actions workspace may be excluded from Defender on hosted runners.
+# Copy the release to the user Downloads folder, verify both hashes and insist
+# on a complete scan. A skipped scan may otherwise return a zero exit code.
+$root = Join-Path $env:USERPROFILE ('Downloads\Fitness-' + [guid]::NewGuid())
+New-Item -ItemType Directory -Path $root -Force | Out-Null
+Copy-Item -LiteralPath $zip -Destination $root
+$zip = Join-Path $root (Split-Path -Leaf $zip)
+if ((Get-FileHash -LiteralPath $zip).Hash -ne $Digest) { throw 'Copied installer differs' }
+$out = Join-Path $root 'expanded'
+if ((Get-MpPreference).DisableArchiveScanning) { Set-MpPreference -DisableArchiveScanning $false }
+if ((Get-MpPreference).DisableArchiveScanning) { throw 'Archive scanning unavailable' }
+$pref = Get-MpPreference
+Write-Host "Archive scanning enabled. Real time protection: $($status.RealTimeProtectionEnabled)"
+Write-Host "Excluded paths: $($pref.ExclusionPath -join ', ')"
+Write-Host "Excluded extensions: $($pref.ExclusionExtension -join ', ')"
 $start = (Get-Date).AddMinutes(-5)
 try {
     foreach ($target in @($zip, $out)) {
         if ($target -eq $out) { Expand-Archive -LiteralPath $zip -DestinationPath $out }
         Write-Host "Microsoft Defender custom scan of $target"
-        & $scan -Scan -ScanType 3 -File $target
-        if ($LASTEXITCODE -ne 0) { throw "Microsoft Defender could not clear $target ($LASTEXITCODE)" }
+        $report = & $scan -Scan -ScanType 3 -File $target
+        $result = $LASTEXITCODE
+        $report | Write-Host
+        if ($result -ne 0 -or ($report -match 'skipped|excluded') -or !($report -match 'found no threats')) {
+            throw "Microsoft Defender did not complete a clean scan ($result)"
+        }
         if (!(Test-Path -LiteralPath $target)) { throw 'Scan target is missing' }
     }
     if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $Digest) { throw 'Archive changed during scan' }
