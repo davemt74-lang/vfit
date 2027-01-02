@@ -1,6 +1,27 @@
-# VP3 Fitness · R32
+# VP3 Fitness · R33
 
 VP3 Fitness uses a camera or an invited phone to animate a 3D character, follow workouts and review movement. Training, Workout and Coach require a signed-in Fitness member. The dashboard shows recent workouts over 7 or 30 days. Muscle activity, effort and calorie values are estimates.
+
+## R33 installable Fitness app
+
+Extract the full installer over the existing HTTPS Fitness site, including `.htaccess`. Keep the database, private folder and encryption keys. Upgrading from R32 needs no setup wizard or manual SQL.
+
+* **Admin → PWA** controls app names, description, colors, icon and install prompts. Use a square 512 × 512 PNG, JPEG or WebP. Preview the icon before saving.
+* **Account → App settings** offers installation or browser-specific instructions. On iPhone, open the site in Safari and select **Share → Add to Home Screen**. Launch the installed app to manage notifications.
+* Signed-in members use **+ → Meal** to edit a new entry with optional meal photos and **+ → Photo** to open a private progress check-in. The camera starts only on request.
+* To save meals offline, opt in on a personal device in **Food & Diet** before losing connectivity. Let pending meals sync before clearing browser storage or signing out. The public offline page caches no private member data. Workouts and progress photos require a connection.
+
+### Optional reminders
+
+Notifications start disabled. Under **Admin → PWA → Set up reminder delivery**, check the scheduled command for this host. Have the hosting account run it every five minutes with PHP CLI, OpenSSL, cURL and the site's database driver. Use the same private data folder as the website, including any custom `FITNESS_DATA_DIR` setting.
+
+```cron
+*/5 * * * * /path/to/php /absolute/path/to/fitness-reminders.php
+```
+
+Check the last run in Admin, enable **Allow daily reminders**, then save. The first device registration creates `fit_push_devices` and needs CREATE and REFERENCES. Back up the private folder with the database.
+
+Members opt in and set a local time on each device under **Account → App settings**. Use **Send test** there. The reminder contains no meal, photo or workout details. Turning off reminders or signing out removes that device's subscription. The admin switch pauses delivery for all accounts.
 
 ## R32 camera checks and member data
 
@@ -101,10 +122,10 @@ Members see their own coached workouts and session summaries in **My appointment
 Use Python 3.10 or newer in the repository root.
 
 ```sh
-python3 scripts/build.py --verify-r32
+python3 scripts/build.py --verify-r33
 ```
 
-The script writes the 114 deployment files to `dist/site/` and one installer to `dist/VP3-Fitness-R32-Full-Install.zip`. Verification compares every file against the tested release in `tests/r32.sha256`. ZIP compression may differ between systems. Run the build without the verification flag to inspect a modified version. Retain the older manifests as references when preparing a new release.
+The script writes the 126 deployment files to `dist/site/` and one installer to `dist/VP3-Fitness-R33-Full-Install.zip`. Verification compares every file against the tested release in `tests/r33.sha256`. ZIP compression may differ between systems. Run the build without the verification flag to inspect a modified version. Retain the older manifests as references when preparing a new release.
 
 ## Test locally
 
@@ -124,7 +145,7 @@ Set `PHP_BINARY` or `CHROMIUM_PATH` to select an existing executable. Tests star
 
 1. Back up the current site and its private data.
 2. Extract the installer ZIP directly into the HTTPS document root for `fitness.vp3.me`. Overwrite the application files, including `.htaccess`, `index.html` and `studio.html`. Check that `index.php`, `studio.php` and the entire `home/` and `vision/` folders are at the document root. Apache uses `DirectoryIndex index.php`. The small `index.html` redirect keeps old bookmarks working. Keep the source checkout and tests outside the web root.
-3. On first install, open `install.php` and follow its PHP, MySQL or MariaDB and private directory checks. On an existing R25, R26, R27, R28 or R29 installation keep the database, private directory and keys. The app creates missing tables on first use. R27 introduced five tables for schedules, bookings, appointment changes, clients and sessions. The database user needs permission to create any missing tables. R29 adds private meal documents, photo views, AI quota reserves and nutrition receipts. No manual SQL or reinstallation is needed.
+3. On first install, open `install.php` and follow its PHP, MySQL or MariaDB and private directory checks. On an existing R25 through R32 installation keep the database, private directory and keys. The app creates missing tables on first use. R27 introduced five tables for schedules, bookings, appointment changes, clients and sessions. The database user needs permission to create any missing tables. R29 adds private meal documents, photo views, AI quota reserves and nutrition receipts. No manual SQL or reinstallation is needed.
 4. As an admin open Members, Shop and Inquiries to initialize and verify the new tables. Assign staff roles and set pricing as needed.
 5. Confirm the root opens the guest page when signed out and direct studio links lead to sign-in. Test a member workout, logout and browser Back.
 

@@ -37,7 +37,7 @@ window.mealStore29=(()=>{
  }
  async function enable(owner){
   if(!isSecureContext||!crypto.subtle||!navigator.serviceWorker)throw Error('Offline capture needs a secure browser with device storage.')
-  const reg=await navigator.serviceWorker.register('./meal-worker29.js',{scope:'./'})
+  const reg=await (window.fitnessPwa?.register()??navigator.serviceWorker.register('./meal-worker29.js',{scope:'./',updateViaCache:'none'}))
   await Promise.race([navigator.serviceWorker.ready,new Promise((_,fail)=>setTimeout(()=>fail(Error('Reload to finish offline setup.')),10000))])
   if(!reg.active)throw Error('Offline setup is pending. Try again.')
   const key=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt'])

@@ -33,12 +33,12 @@ function fit_private(string $path): string
     }
     return $path;
 }
-function fit_dir(): string
+// Public app branding can resolve the same path without booting the member
+// session, creating a directory or exposing installation failures.
+function fit_data_path(?string &$error=null): ?string
 {
-    static $dir;
-    if (isset($dir)) return $dir;
     $root=realpath($_SERVER['DOCUMENT_ROOT']??'');
-    if (!$root || $root==='/') fit_fail(503,'A dedicated document root is required.');
+    if (!$root || $root==='/') { $error='A dedicated document root is required.'; return null; }
     $path=rtrim(fit_text(getenv('FITNESS_DATA_DIR')),'/');
     $shared=preg_match('~^(.+?)/(public_html|www|htdocs|httpdocs|wwwroot)(?:/|$)~i',$root,$m);
     if ($path==='') {
@@ -48,14 +48,22 @@ function fit_dir(): string
     }
     $parent=realpath(dirname($path));
     if ($path[0]!=='/' || !$parent || $parent==='/' || in_array(basename($path),['.','..'],true)) {
-        fit_fail(503,'Set FITNESS_DATA_DIR to a private absolute folder on this host.');
+        $error='Set FITNESS_DATA_DIR to a private absolute folder on this host.'; return null;
     }
     $canonical=$parent.'/'.basename($path);
     if (str_starts_with($canonical.'/',$root.'/') ||
         str_starts_with($canonical.'/',realpath(__DIR__).'/') ||
         preg_match('~/(public_html|www|htdocs|httpdocs|wwwroot)(?:/|$)~i',$canonical)) {
-        fit_fail(503,'Move the Fitness data directory outside the public web folders.');
+        $error='Move the Fitness data directory outside the public web folders.'; return null;
     }
+    return $canonical;
+}
+function fit_dir(): string
+{
+    static $dir;
+    if (isset($dir)) return $dir;
+    $canonical=fit_data_path($error);
+    if ($canonical===null) fit_fail(503,$error);
     $dir=fit_private($canonical);
     return $dir;
 }
@@ -352,6 +360,11 @@ function fit_account_action(string $action,array $data): never
         fit_session();
     }
     if ($action==='logout') {
+        // Notification cleanup must never prevent the user from signing out.
+        if (isset($_SESSION['uid'])) {
+            require_once __DIR__.'/fitness-push.php';
+            try { fit_push_logout($data['pushEndpoint']??null); } catch (Throwable) { error_log('Fitness reminder cleanup could not complete.'); }
+        }
         fit_rotate();
         fit_session();
     }

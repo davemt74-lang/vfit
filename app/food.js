@@ -58,7 +58,7 @@ window.fitnessFood=(()=>{
   }
   throw Error('This image is too large to save. Try a smaller photo.')
  }
- function mount({root,valid,account,esc,localDay,dayTitle,toast,phoneProof}){
+ function mount({root,valid,account,esc,localDay,dayTitle,toast,phoneProof,quick,afterLoad}){
   const owner=account.user.id
   const $=id=>root.querySelector('#'+id)
   const api=(name,fields={})=>account.api(name,{...fields,account:owner})
@@ -72,6 +72,24 @@ window.fitnessFood=(()=>{
   root.classList.add('fd')
   const returnLink='<a class="inline" href="https://vp3.me/phone-location.php">Return to VP3 Phone</a>'
   let fromPhone=false
+  function newEntry(){
+   editor()
+   const placed=epoch
+   if(!fromPhone)afterLoad(()=>{
+    if(!active(placed))return
+    const heading=$('fdForm').querySelector('h2')
+    heading.tabIndex=-1
+    heading.focus({preventScroll:true})
+    root.scrollIntoView({block:'start'})
+   })
+   api('food-list',{day}).then(result=>{
+    if(active(placed)){
+     library.splice(0,library.length,...(result.library||[]))
+     recent=result.entries||[]
+     $('fdLibrary')?.dispatchEvent(new Event('librarychange'))
+    }
+   }).catch(()=>{/* Direct capture and manual entry work without library lookup. */})
+  }
   async function phoneEditor(proof){
    const token=start()
    root.innerHTML='<p role="status">Checking your phone and Fitness connection…</p>'
@@ -81,15 +99,7 @@ window.fitnessFood=(()=>{
     if(!active(token))return
     if(reply.ready!==true)throw Error('Unable to verify this phone. Open Upload Meal again.')
     fromPhone=true
-    editor()
-    const placed=epoch
-    api('food-list',{day}).then(result=>{
-     if(active(placed)){
-      library.splice(0,library.length,...(result.library||[]))
-      recent=result.entries||[]
-      $('fdLibrary')?.dispatchEvent(new Event('librarychange'))
-     }
-    }).catch(()=>{/* Direct capture and manual entry work without library lookup. */})
+    newEntry()
    }catch(e){
     if(!active(token))return
     root.innerHTML=`<section class="panel fdCard"><h2>Upload Meal</h2><p role="alert">${esc(e.message)}</p>${returnLink}</section>`
@@ -708,8 +718,9 @@ window.fitnessFood=(()=>{
    }
    root.scrollIntoView({block:'start'})
   }
-  if(phoneProof===undefined)list(day)
-  else phoneEditor(phoneProof)
+  if(phoneProof!==undefined)phoneEditor(phoneProof)
+  else if(quick==='quick-meal')newEntry()
+  else list(day)
   return close
  }
  return {mount}
