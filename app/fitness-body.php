@@ -52,6 +52,54 @@ function body_calibration(mixed $d): array
         'frames'=>[8,5000],'quality'=>[0,1],'standKnee'=>[0,180],'standLean'=>[0,90],'noise'=>[0,1],
         'walkKnee'=>[0,180],'cadence'=>[0,300],'armRaise'=>[0,180],'bendLean'=>[0,90],
         'seatKnee'=>[0,180],'seatHip'=>[0,180],'seatLean'=>[0,90]];
+    // Version one is intentionally unchanged. Version two carries only a
+    // bounded set of measurements and per-movement provenance, never tracks.
+    $steps=null;
+    if (is_array($d) && ($d['v']??null)===2) {
+        $ranges['v']=[2,2];
+        $ranges['frames']=[8,7500]; // legacy aggregate plus new records
+        $ranges+=['sideTurn'=>[0,120],'leftKnee'=>[0,180],'rightKnee'=>[0,180],
+            'squatKnee'=>[0,180],'riseSeconds'=>[0,30],'depthRatio'=>[1,4]];
+        $fields=['Stand'=>['standKnee','standLean','noise'],'Walk'=>['walkKnee','cadence'],
+            'Arms'=>['armRaise'],'Bend'=>['bendLean'],'Sit'=>['seatKnee','seatHip','seatLean'],
+            'Side'=>['sideTurn'],'Left'=>['leftKnee'],'Right'=>['rightKnee'],'Squat'=>['squatKnee'],
+            'Rise'=>['riseSeconds'],'Depth'=>['depthRatio']];
+        $steps=$d['steps']??null;
+        unset($d['steps']);
+        if (!is_array($steps) || array_diff_key($steps,$fields) || !isset($steps['Stand'])) {
+            fit_fail(422,'Check the calibration steps.');
+        }
+        foreach ($fields as $name=>$keys) {
+            $present=count(array_intersect($keys,array_keys($d)));
+            if (!$present && !array_key_exists($name,$steps)) continue;
+            $detail=$steps[$name]??null;
+            $source=$detail['source']??null;
+            $legacy=$source==='legacy';
+            if (!$present || !is_array($detail) || (!$legacy && $present!==count($keys))
+                || !in_array($source,['camera','phone','multi','legacy'],true)
+                || ($legacy && !in_array($name,['Stand','Walk','Arms','Bend','Sit'],true))) {
+                fit_fail(422,'Incomplete calibration step.');
+            }
+            $bounded=['time'=>$ranges['time'],'views'=>$ranges['views'],'quality'=>$ranges['quality'],
+                'frames'=>$legacy?($name==='Stand'?[8,5000]:[0,0]):[8,225]];
+            if ($name==='Stand' && array_key_exists('height',$detail)) $bounded['height']=[130,220];
+            unset($detail['source']);
+            if (array_diff_key($detail,$bounded) || array_diff_key($bounded,$detail)) fit_fail(422,'Invalid movement summary.');
+            foreach ($detail as $key=>$value) {
+                [$lo,$hi]=$bounded[$key];
+                if ((!is_float($value) && !is_int($value)) || !is_finite($value) || $value<$lo || $value>$hi
+                    || (in_array($key,['time','views','frames'],true) && !is_int($value))) {
+                    fit_fail(422,'Invalid movement summary.');
+                }
+            }
+        }
+        $total=array_sum(array_column($steps,'frames'));
+        $weighted=array_sum(array_map(fn($r)=>$r['frames']*$r['quality'],$steps))/$total;
+        if (($d['frames']??null)!==$total || ($d['views']??null)!==min(array_column($steps,'views'))
+            || abs((is_numeric($d['quality']??null)?$d['quality']:-1)-$weighted)>.000501) {
+            fit_fail(422,'Check the calibration totals.');
+        }
+    }
     if (!is_array($d) || array_diff_key($d,$ranges) || array_diff_key(array_slice($ranges,0,8,true),$d)) {
         fit_fail(422,'Finish the standing sample before saving.');
     }
@@ -62,6 +110,7 @@ function body_calibration(mixed $d): array
             fit_fail(422,'Check the movement sample and try again.');
         }
     }
+    if ($steps!==null) $d['steps']=$steps;
     return $d;
 }
 
@@ -97,6 +146,10 @@ function body_profile(mixed $profile,bool $metricsOnly=false): array
         } else {
             fit_fail(422,'Check the profile fields and preferences.');
         }
+    }
+    $fit=$out['calibration']['steps']['Stand']['height']??null;
+    if ($fit!==null && abs(($out['height']??0)-$fit)>.05) {
+        fit_fail(422,'Review your standing fit after changing height in Workout.');
     }
     return $out;
 }

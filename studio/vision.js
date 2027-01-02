@@ -454,7 +454,9 @@ function createTracker({canvas,onPose=()=>{},onStatus=()=>{},onPresence=()=>{},o
    // including a live coach joining a workout that is already recording.
    batch=!pair&&!file&&onClassify?window.fitnessFusion?.claim():null
    let motion=false
-   let dual=pair||!!batch||!!workoutReady()
+   let dual=pair||!!batch||!!workoutReady()||(!file&&canvas.id==='preview')
+   let monitor32=window.Calibration32?.monitor()
+   api.quality32=null
    const oneOnly='Phone motion supports one person. Disconnect other angles and switch off live coach tracking.'
    let paired=pair,isolated=false
    status('Preparing local pose tracking…','loading')
@@ -554,7 +556,9 @@ function createTracker({canvas,onPose=()=>{},onStatus=()=>{},onPresence=()=>{},o
            result=model.detectForVideo(canvas,lastTime)
          }
          catch(e){console.warn('Pose tracking',e);fail('Tracking failed. Check WebGL support and try again.');return}
-         let p=result.landmarks[0],w=result.worldLandmarks[0],coach,ambiguous=false
+         const quality32=monitor32?.(canvas,t,motion)
+         api.quality32=quality32
+         let p=result.landmarks[0],w=result.worldLandmarks[0],coach,previewLeft,ambiguous=false
          if(dual){
            if(!pair&&workoutReady()){
             const people=result.landmarks.length
@@ -572,12 +576,16 @@ function createTracker({canvas,onPose=()=>{},onStatus=()=>{},onPresence=()=>{},o
               const measured=guided?lanes.update(result,t,W/H,guided):null
               const at=shot31||{arrival:performance.now()/1000,unsynced:true}
               used30=capture30
-              const {out:[left,right],uncertain}=guided?measured:window.pair30.frame(api,ctx,result,measured,t,at)
+              const observation=guided?measured:window.pair30.frame(api,ctx,result,measured,t,at)
+              const {out:[left,right]}=observation
+              // A short second-view recovery may draw a skeleton but cannot earn personal credit.
+              const uncertain=observation.uncertain||observation.rescue32||observation.blocked
+              if(quality32)quality32.pairIssue=observation.issue32
               if(run!==id)return
               if(pair){
                if(left&&left.source31!=='side')draw(left.landmarks,W,H,independent?'#ffbe4f':'#3de2c9')
                if(right&&right.source31!=='side')draw(right.landmarks,W,H,'#ffbe4f')
-               onPair(left,right,t)
+               onPair(left,right,t,!guided&&!!uncertain)
                if(run!==id)return
                if(uncertain)status(guided?'Only one person should be in view.':'Check the camera picture and confirm both people.','uncertain')
                else if(guided&&left)status('One person in view.','active')
@@ -589,9 +597,14 @@ function createTracker({canvas,onPose=()=>{},onStatus=()=>{},onPresence=()=>{},o
               // Only the confirmed owner's track drives setup, classification,
               // recording and credit. Never substitute a coach if it drops.
               p=uncertain?null:left?.landmarks;w=uncertain?null:left?.world;coach=right;ambiguous=!!uncertain
-              if(!isolated)onCoach(right,t,ambiguous)
+              if(!isolated){
+               // Keep the current main image available to the display alone.
+               // Neither presence, classification nor recording receives it.
+               if(ambiguous)previewLeft=left||null
+               onCoach(right,t,ambiguous,previewLeft)
+              }
               if(run!==id)return
-             }else if(workoutReady()&&result.landmarks.length>1){
+             }else if((workoutReady()||canvas.id==='preview')&&result.landmarks.length>1){
               // A coach may still be visible after switching back to solo.
               // Never replace the member with the detector's first result.
               p=w=null;ambiguous=true
@@ -607,6 +620,15 @@ function createTracker({canvas,onPose=()=>{},onStatus=()=>{},onPresence=()=>{},o
           if(fused){p=fused.landmarks;w=fused.world}
          }
          const view=gate.update(p,W,H,last)
+         view.quality32=quality32
+         view.people32=result.landmarks.length
+         view.ambiguous32=ambiguous
+         view.source32=fused?'multi':motion||camera?.request&&camera.request===window.fitnessPhone17?.id?'phone':'camera'
+         if(quality32&&paired&&window.Calibration32){
+          const issue=result.landmarks.length!==2?'Show exactly two people in the main view.':
+           result.landmarks.map(p=>Calibration32.body(p,'torso',W/H)).find(Boolean)
+          quality32.pairIssue??=issue
+         }
          if(motion)view.phoneMotion=true
          if(fused)view.fusion=fused.fusion
          if(onClassify){
@@ -628,7 +650,7 @@ function createTracker({canvas,onPose=()=>{},onStatus=()=>{},onPresence=()=>{},o
          if(pose&&fused)pose.fusion=fused.fusion
          const report=view.state==='ready'&&!pose?{...view,state:'seated'}:view
          // Expose undecorated pixels before adding the landmark preview.
-         try{if(!motion)onFrame(canvas,report,pose||null)}
+         try{onFrame(motion?null:canvas,report,pose||null)}
          catch(e){
            console.warn('Preview analysis',e)
            fail('Preview analysis failed. Restart tracking to try again.')
@@ -636,6 +658,7 @@ function createTracker({canvas,onPose=()=>{},onStatus=()=>{},onPresence=()=>{},o
          }
          if(run!==id)return
          if(p&&coach?.source31!=='side')draw(p,W,H,paired||isolated?'#3de2c9':null)
+         if(previewLeft&&previewLeft.source31!=='side')draw(previewLeft.landmarks,W,H,'#3de2c9')
          if(coach&&coach.source31!=='side')draw(coach.landmarks,W,H,'#ffbe4f')
          if(canvas.id==='preview')window.fitnessFusion?.overlay?.(ctx,p,fused?.fusion)
          onPresence({...report,world:w})
@@ -776,7 +799,7 @@ function createTracker({canvas,onPose=()=>{},onStatus=()=>{},onPresence=()=>{},o
          const lost=()=>{if(run===id&&camera===incoming)fail('Camera disconnected.')}
          track.onended=lost;v.onended=lost
          sourceTime=-1;stamp=0;waiting=false
-         api.resetPresence();state=''
+         api.resetPresence();state='';monitor32=window.Calibration32?.monitor();capture30=used30=null
          ctx.clearRect(0,0,canvas.width,canvas.height)
          old.pause();old.srcObject.getTracks().forEach(t=>t.stop());old.srcObject=null
          return true

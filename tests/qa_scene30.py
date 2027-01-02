@@ -1,4 +1,5 @@
-"""R30. Two assigned participants in the signed-in Workout and Coach studios."""
+"""R32. Signed-in solo and partner Lab exports, shared Workout and Coach."""
+import json
 import os
 from check_gates import fixture, site_dir
 from qa_members import settled, auth, studio
@@ -15,6 +16,14 @@ def check(src):
                                 reduced_motion='reduce', service_workers='block')
         page.route('**/*', lambda r: r.continue_() if r.request.url.startswith(base) else r.abort())
         page.set_default_timeout(45000)
+        frame = None
+        # Run the live controllers, geometry, pose and export paths. Avoid
+        # variable GPU rasterization delays on headless software renderers.
+        page.add_init_script('''(() => {
+          for(const fn of ['drawElements','drawArrays','drawArraysInstanced','drawElementsInstanced']){
+            for(const ctx of [WebGLRenderingContext,WebGL2RenderingContext])ctx.prototype[fn]=()=>{}
+          }
+        })()''')
         errors = []
         page.on('pageerror', lambda e: errors.append(str(e)))
         try:
@@ -39,6 +48,27 @@ def check(src):
                  THREE.WebGLRenderer=class extends Render {
                   constructor(...args){super(...args);this.render=()=>{}}
                  }
+                 // Keep the fixture's 10 Hz detector rate independent of CI
+                 // load. Real light/framing checks still use the camera feed.
+                 const monitor=Calibration32.monitor
+                 Calibration32.monitor=()=>{
+                  const sample=monitor()
+                  let at=0
+                  return (canvas,t,motion)=>{
+                   const q=sample(canvas,at+=.1,motion)
+                   if(window.rotation32){
+                    q.issue='Camera rotated. Check the view again.'
+                    window.rotationFrames32=(window.rotationFrames32||0)+1
+                   }
+                   return q
+                  }
+                 }
+                 const create=window.createPairTracker
+                 window.createPairTracker=options=>{
+                  const api=create(options)
+                  if(options.canvas.id==='labFeed31')window.labAPI32=api
+                  return api
+                 }
                  window.sceneInput='pair'
                  window.createSceneDetector30=async()=>({close(){},detectForVideo:()=>window.sample30()})
                  window.sample30=()=>{
@@ -56,15 +86,107 @@ def check(src):
                   }
                   const input=window.sceneInput
                   const views=input==='crowd'?[body(.2),body(.5),body(.8)]:input==='overlap'?[body(.48),body(.52)]:
-                     input==='empty'?[]:[body(.29,input==='down'),body(.71,input==='down')]
+                     input==='empty'?[]:input.startsWith('solo')?[body(.5,input==='soloDown')]:
+                     [body(.29,input==='down'),body(.71,input==='down')]
                   return {landmarks:views.map(v=>v.landmarks),worldLandmarks:views.map(v=>v.world)}
                  }
                 }""")
             inject()
+            history = page.evaluate('fitnessAccount.completedWorkouts().length')
+            frame.click('#wdLab32')
+            assert frame.input_value('#type32')=='solo' and frame.is_hidden('#agreeB31')
+            frame.click('#previewLab31')
+            assert 'agree' in frame.inner_text('#labState31') and not js("pair30.running")
+            frame.check('#agreeA31')
+            frame.click('#previewLab31')
+            # The second participant is intentionally in frame during setup.
+            wait("()=>document.getElementById('health30').textContent.includes('Extra person')")
+            frame.uncheck('#voice31')
+            frame.click('#startLab31')
+            assert 'clear solo view' in frame.inner_text('#labState31')
+            assert js("document.getElementById('timer31').value===0&&!tracker.running&&pair30.running")
+            js("window.sceneInput='solo'")
+            wait("""()=>{
+              const text=document.getElementById('health30').textContent
+              if(text.includes('Solo'))return true
+              document.getElementById('confirm30').click()
+              return false
+            }""")
+            # Reproduce a complete 120 s scripted trial on the real controller
+            # with deterministic clock ticks. One squat is visible, another
+            # takes place during a deliberate five-frame loss. The observer
+            # labels below come from this script, never from predicted events.
+            js("""()=>{
+              const el=id=>document.getElementById(id),ctx=el('labFeed31').getContext('2d')
+              const origin=performance.now(),prior=window.setInterval
+              let ms=0,tick
+              const frame=input=>{
+               window.sceneInput=input
+               pair30.frame(labAPI32,ctx,sample30(),null,ms/1000)
+              }
+              try{
+               Object.defineProperty(performance,'now',{value:()=>origin+ms,configurable:true})
+               window.setInterval=(fn,delay,...args)=>{
+                if(delay===175)tick=fn
+                return prior(fn,delay,...args)
+               }
+               frame('solo')
+               el('startLab31').click()
+               if(!tick||!el('startLab31').disabled)throw Error('Solo start failed: '+el('labState31').textContent)
+               for(ms=100;ms<120000;ms+=100){
+                if(ms%200===0)tick()
+                frame(ms>=31000&&ms<31500?'soloDown':ms>=33500&&ms<34000?'empty':'solo')
+               }
+               tick()
+              }finally{
+               window.setInterval=prior
+               delete performance.now
+               window.sceneInput='pair'
+              }
+            }""")
+            frame.locator('#review31').wait_for()
+            assert frame.is_hidden('#exportB31') and frame.is_disabled('#actor31')
+            assert frame.input_value('#actor31')=='A'
+            frame.select_option('#truth31','Missed action')
+            frame.select_option('#action31','Squat')
+            js("document.getElementById('seek31').value='34'")
+            frame.click('#note31')
+            frame.click('#exportTrial31')
+            assert 'approve' in frame.inner_text('#labState31')
+            frame.check('#exportA31')
+            with page.expect_download() as solo_download:
+                frame.click('#exportTrial31')
+            assert solo_download.value.suggested_filename=='Solo-test-R32.json'
+            raw=solo_download.value.path().read_text()
+            trial=json.loads(raw)
+            assert trial['mode']=='solo' and trial['version']==32 and trial['target']==trial['duration']==120
+            assert trial['complete'] and not trial['invalid'] and trial['requiresObserver'], trial['invalid']
+            assert len(trial['prompts'])==7 and trial['tracked']>119 and trial['gaps']
+            assert trial['matched']==0 and trial['pass']=='none' and trial['lost']==0
+            assert trial['samples'] and all(len(r['joints'])==1 and not r['two'] for r in trial['samples'])
+            assert trial['labels']==[dict(at=34,actor='A',action='Squat',review='Missed action')]
+            assert len(trial['events'])==1 and trial['events'][0]['person']=='A' and trial['events'][0]['kind']=='Rep',trial['events']
+            assert not any(k in raw for k in ('landmarks','data:image','account','profile','cameraId','email','roomId','worldLandmarks'))
+            manifest=dict(partition='evaluation', intervals=[[0,33.5,'A','A'],[33.5,34,'A',''],[34,120,'A','A']],
+                          recovery=[.5], crossings=0,identityErrors=0,ambiguous=0,
+                          events=[dict(person='A',kind='Rep',side='legs',drill='Squat',end=t) for t in (31.5,34)])
+            from score31 import score
+            observed=score(trial,manifest)
+            assert observed['mode']=='solo' and observed['eligible'] and not observed['ineligibleReasons']
+            assert observed['repTotals']=={'A':dict(matches=1, misses=1, extra=0, score=.5)}
+            assert observed['coverage']['A']['correctSeconds']==119.5
+            assert len(observed['events'])==1 and observed['events'][0]['matches']==1 and observed['events'][0]['misses']==1
+            assert observed['events'][0]['recall']==.5 and observed['events'][0]['precision']==1
+            assert observed['reviewFlags']==1 and observed['recoverySeconds']['median']==.5
+            print('PASS independent scoring of the downloaded solo trial with a known missed repetition')
+            frame.click('#exitLab31')
+            assert js("!tracker.running&&!pair30.running")
+            assert page.evaluate('fitnessAccount.completedWorkouts().length')==history
+            assert not errors,errors
+            print('PASS solo consent, bystander, full simulated timeline and downloaded trial',flush=True)
             js("document.querySelector('#wdAddCoach').click()")
             frame.select_option('#wdCoachMode', 'real')
             # The lab uses a separate camera session before any workout begins.
-            history = page.evaluate('fitnessAccount.completedWorkouts().length')
             frame.locator('#lab31').click()
             frame.locator('#previewLab31').click()
             assert 'agree' in frame.locator('#labState31').inner_text()
@@ -74,15 +196,17 @@ def check(src):
             frame.check('#keepLab31')
             frame.locator('#previewLab31').click()
             wait("()=>document.getElementById('labFeed31').width>320")
-            wait("""()=>{
-             const text=document.querySelector('#health30').textContent
-             if(text.includes('Video off'))return true
-             if(!text.includes('Confirming two'))document.querySelector('#confirm30').click()
-             return false
-            }""")
             frame.uncheck('#voice31')
-            frame.click('#startLab31')
-            wait("()=>document.getElementById('timer31').value>.5")
+            # Assignment and Start both expire between two Playwright calls
+            # on a busy software renderer. Click only on a fresh preview and
+            # explicitly reconfirm if the camera went stale before starting.
+            wait("""()=>{
+             const text=document.getElementById('health30').textContent
+             const start=document.getElementById('startLab31')
+             if(text.includes('Video off')&&!start.disabled)start.click()
+             else if(!text.includes('Confirming two')&&!text.includes('Video off'))document.getElementById('confirm30').click()
+             return start.disabled&&document.getElementById('timer31').value>.5&&!!document.getElementById('accuracy31').textContent
+            }""")
             assert js("!tracker.running&&pair30.running")
             frame.click('#finishLab31')
             frame.locator('#review31').wait_for()
@@ -96,11 +220,16 @@ def check(src):
             assert 'Summary saved' in frame.locator('#labState31').inner_text()
             with page.expect_download() as dl:
                 frame.click('#exportTrial31')
-            import json
             body=dl.value.path().read_text()
             result=json.loads(body)
+            assert result['mode']=='pair' and result['version']==32 and result['target']==300
+            assert all(len(r['joints'])==2 for r in result['samples'])
             assert result['labels'][0]['review']=='Missed action' and not result['complete']
             assert result['samples'] and result['prompts'] and not any(key in body for key in ('landmarks','data:image','account','profile','cameraId','email','roomId','worldLandmarks'))
+            partner_score=score(result,dict(partition='evaluation',intervals=[[0,result['duration'],'AB','AB']],
+                                          recovery=[], crossings=0, identityErrors=0, ambiguous=0, events=[]))
+            assert partner_score['mode']=='pair' and not partner_score['eligible']
+            assert 'Incomplete trial or dropped events' in partner_score['ineligibleReasons']
             frame.click('#exitLab31')
             assert js("!pair30.running&&!tracker.running")
             assert page.evaluate('fitnessAccount.completedWorkouts().length')==history
@@ -180,11 +309,36 @@ def check(src):
             wait("()=>pairCoach.running && document.querySelector('#pairFlag').textContent==='Waiting for both people'")
             assign()
             wait("""()=>{
-              if(document.querySelector('#health30').textContent.includes('Paused'))document.querySelector('#confirm30').click()
+              const health=document.getElementById('health30').textContent
+              // A confirmation pressed while stale needs another explicit
+              // confirmation after live pictures arrive.
+              if(/Paused|Waiting for a fresh camera/.test(health))document.getElementById('confirm30').click()
               return document.querySelector('#pairFlag').textContent==='Comparing'
                 && parseFloat(document.querySelector('#pairBoth').textContent)>0
             }""")
             page.wait_for_timeout(700)
+            # An untrusted source still supplies visible joints. Coach must
+            # keep rendering without advancing either personal or shared time.
+            js('window.rotation32=true')
+            # Snapshot label and timers in the same frame. A long wait
+            # between remote reads may independently interrupt the camera.
+            preview='''minimum=>{
+              const el=id=>document.getElementById(id)
+              if(/Paused|Waiting for a fresh camera/.test(el('health30').textContent))el('confirm30').click()
+              if(!(window.rotationFrames32>=minimum)||el('pairFlag').textContent!=='Preview only')return false
+              return {seen:window.rotationFrames32,flag:el('pairFlag').textContent,
+                      times:['pairTimeA','pairTimeB','pairBoth'].map(id=>el(id).textContent)}
+            }'''
+            frozen=wait(preview,arg=1).json_value()
+            page.wait_for_timeout(800)
+            still=wait(preview,arg=frozen['seen']+1).json_value()
+            assert still['seen']>=2 and still['flag']=='Preview only' and still['times']==frozen['times'],(frozen,still)
+            js('window.rotation32=false')
+            wait('''t=>{
+              if(/Paused|Waiting for a fresh camera/.test(document.getElementById('health30').textContent))
+                document.getElementById('confirm30').click()
+              return document.getElementById('pairFlag').textContent==='Comparing'&&document.getElementById('pairBoth').textContent!==t
+            }''',arg=frozen['times'][2])
             frame.click('#pairStop')
             wait("()=>!pairCoach.running&&!document.querySelector('#pairTimeline').hidden")
             frame.click('#pairClear')
@@ -193,9 +347,9 @@ def check(src):
             print('PASS Coach two-body renderer, explicit replay approval, timeline, clear and exit')
         except Exception:
             print('Dashboard',page.url, page.locator("body").inner_text()[:170],errors,flush=True)
-            if frame.is_detached():
+            if frame is None or frame.is_detached():
                 raise
-            print('Scene state',frame.evaluate("""()=>['health30','counts30','captureState','wdCoachNote','pairFlag','setupFlag'].map(id=>document.getElementById(id)?.textContent)"""),errors,flush=True)
+            print('Scene state',frame.evaluate("""()=>['health30','counts30','captureState','wdCoachNote','pairFlag','setupFlag','labState31','accuracy31','cue31','wdView32'].map(id=>document.getElementById(id)?.textContent)"""),errors,flush=True)
             raise
         finally:
             browser.close()

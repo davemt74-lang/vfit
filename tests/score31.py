@@ -19,7 +19,17 @@ def stats(values):
 
 
 def key(e):
-    return (e.get('person') or 'Both', e['drill'], e['kind'], str(e.get('side', '')))
+    # Unilateral events must keep their side. Bilateral squats always use "legs",
+    # including older observer sheets that omitted the side.
+    kind = e['kind'].removesuffix(' · 2D review')
+    drill = e['drill']
+    side = e.get('side') or ''
+    if not side and kind == 'Rep' and drill in ('Squat', 'Alternate', 'Spot'):
+        side = 'legs'
+    identity = (e.get('person') or 'Both', drill, kind, str(side))
+    if kind == 'Equipment':
+        return identity + tuple(str(e.get(k, '')) for k in ('itemNumber', 'from', 'to', 'handPair'))
+    return identity + (str(e.get('handPair') or ''),)
 
 
 def compare(predicted, actual):
@@ -41,7 +51,7 @@ def compare(predicted, actual):
 
 
 def score(trial, truth):
-    if trial['version'] != 31 or truth['partition'] not in ('tuning', 'evaluation'):
+    if trial['version'] not in (31, 32) or truth['partition'] not in ('tuning', 'evaluation'):
         raise ValueError('Unknown trial or partition')
     result = dict(partition=truth['partition'], complete=trial['complete'],
                   duration=trial['duration'], dropped=trial['lost'], unknowns=len(trial['gaps']),
@@ -51,9 +61,11 @@ def score(trial, truth):
     # An annotation interval records independent visible and correctly assigned
     # roles. Count pauses and errors against eligible time, even with no frames.
     visible, ok = defaultdict(float), defaultdict(float)
+    solo = trial.get('mode') == 'solo'
+    allowed = set('A' if solo else 'AB')
     previous = 0
     for start, end, seen, correct in truth['intervals']:
-        if not (previous == start < end <= trial['duration'] and set(correct) <= set(seen) <= set('AB')):
+        if not (previous == start < end <= trial['duration'] and set(correct) <= set(seen) <= allowed):
             raise ValueError('Use consecutive visible-time intervals from 0 through the end')
         previous = end
         for actor in ('A', 'B', 'AB'):
@@ -77,6 +89,40 @@ def score(trial, truth):
     for e in truth['events']:
         actual[key(e)].append(e['end'])
     result['events'] = [{'class':k, **compare(pred[k], actual[k])} for k in sorted(pred.keys()|actual.keys())]
+    # Eligibility is only permission to include the trial in an evaluation set.
+    # A single clean run cannot establish population-level accuracy.
+    reasons = list(trial.get('invalid', []))
+    if trial['version'] == 31:
+        reasons.append('Historical control')
+    if truth['partition'] != 'evaluation':
+        reasons.append('Tuning session')
+    if not trial['complete'] or trial['lost'] or trial['duration'] != (120 if solo else 300):
+        reasons.append('Incomplete trial or dropped events')
+    if trial['tracked'] < trial['duration'] * .75 or not trial.get('samples'):
+        reasons.append('Insufficient samples')
+    if not solo and trial.get('pass') != 'prepared':
+        reasons.append('Handoff setup missing')
+    if not visible['A'] or not solo and not visible['AB']:
+        reasons.append('Missing visible time')
+    if not truth['events']:
+        reasons.append('No positive reference events')
+    if truth['identityErrors']:
+        reasons.append('Identity error')
+    if not solo and not truth['crossings']:
+        reasons.append('No observed crossings')
+    for e in truth['events']:
+        if e['kind'] == 'Equipment' and any(k not in e for k in ('from','to','handPair','itemNumber')):
+            reasons.append('Incomplete handoff reference')
+        if not 0 <= e['end'] <= trial['duration']:
+            raise ValueError('Reference event outside trial')
+    result['eligible'] = not reasons
+    result['ineligibleReasons'] = sorted(set(reasons))
+    result['mode'] = trial.get('mode', 'pair')
+    result['repTotals'] = {}
+    for person in sorted(allowed):
+        rows = [x for x in result['events'] if x['class'][0] == person and x['class'][2] == 'Rep']
+        counts = {k: sum(r[k] for r in rows) for k in ('matches','misses','extra')}
+        result['repTotals'][person] = dict(**counts, score=ratio(counts['matches'],sum(counts.values())))
     return result
 
 
@@ -91,6 +137,24 @@ def test():
                    recovery=[None, .3], crossings=0, identityErrors=1, ambiguous=0, events=[dict(e,person='B')]))
     assert r['coverage']['AB']['fraction'] == .5 and r['neverRecovered'] == 1
     assert r['events'][0]['extra'] == 1 and r['events'][1]['misses'] == 1
+    assert compare([.5],[1])['matches'] == 1 and compare([.499],[1])['misses'] == 1
+    trial = dict(version=32, mode='solo', duration=120, complete=True, lost=0, tracked=115,
+                 matched=0, gaps=[], events=[dict(e,side='legs')], labels=[], checks=[], samples=[{}])
+    truth = dict(partition='evaluation', intervals=[[0,120,'A','A']], recovery=[],
+                 crossings=0, identityErrors=0, ambiguous=0, events=[e])
+    valid = score(trial,truth)
+    assert valid['eligible'] and valid['repTotals']['A']['score'] == 1
+    assert not score(dict(trial,tracked=4),truth)['eligible']
+    assert not score(dict(trial,lost=1),truth)['eligible']
+    transfer = {'kind':'Equipment','drill':'Pass','from':'A','to':'B','itemNumber':2,
+                'handPair':'0-1','end':190,'status':'review'}
+    pair = dict(trial, mode='pair', duration=300, tracked=275, events=[transfer], **{'pass':'prepared'})
+    observer = dict(truth, intervals=[[0,300,'AB','AB']],crossings=2,events=[transfer])
+    assert score(pair,observer)['events'][0]['matches']==1
+    reverse = {**transfer,'from':'B','to':'A'}
+    assert sum(x['matches'] for x in score(pair,dict(observer,events=[reverse]))['events']) == 0
+    assert not score(dict(pair,**{'pass':'skipped'}),observer)['eligible']
+    print('PASS R32 bilateral squat, transfer direction, solo protocol and trial eligibility')
     print('PASS independent observer scoring, wrong actor, unknowns, duplicate and missed events')
 
 

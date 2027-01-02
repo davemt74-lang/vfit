@@ -57,12 +57,19 @@ window.fitnessAccount=(()=>{
    getItem(key){
     check()
     const raw=localStorage.getItem(prefix(key))
-    if(keys.includes(key))seen.set(key,raw)
+    if(keys.includes(key)||category32(key))seen.set(key,raw)
     return raw
    },
    setItem(key,value){
     check()
-    if(!session.user||!keys.includes(key))return localStorage.setItem(prefix(key),value)
+    if(!session.user||!keys.includes(key)){
+     const before=localStorage.getItem(prefix(key))
+     if(category32(key)&&seen.has(key)&&seen.get(key)!==before)throw Error('Examples changed. Reopen the studio.')
+     localStorage.setItem(prefix(key),value)
+     if(category32(key))seen.set(key,String(value))
+     if(before!==String(value))changed32(key,before)
+     return
+    }
     const current=localStorage.getItem(prefix(key))
     const next=reconcile(key,seen.has(key)?seen.get(key):current,current,parse(value))
     const changed=(current===null&&key.endsWith('.plans'))||!same(completed(key,parse(current)),completed(key,next))
@@ -76,6 +83,7 @@ window.fitnessAccount=(()=>{
    removeItem(key){
     check()
     if(session.user&&keys.includes(key))this.setItem(key,'[]')
+    else if(category32(key))this.setItem(key,category32(key).startsWith('moves')?'{"enabled":false,"examples":[]}':'[]')
     else localStorage.removeItem(prefix(key))
    },
    open(key,version){check();return indexedDB.open(prefix(key),version)}
@@ -138,6 +146,10 @@ window.fitnessAccount=(()=>{
    }
    if(!updates.length)throw Error('This workout is no longer available. Refresh My progress.')
    for(const [key,data] of updates)storage.setItem(key,data)
+   if(updates.some(([,data])=>parse(data).some(r=>r.id===id&&r.excluded28))){
+    const saved=samples32('pairs'),kept=saved.filter(x=>x.workout!==id)
+    if(kept.length!==saved.length)storage.setItem('pair31.examples',JSON.stringify(kept))
+   }
    await write(current,active)
    return active()&&state==='synced'
   })
@@ -194,6 +206,8 @@ window.fitnessAccount=(()=>{
   }finally{clearTimeout(abort)}
  }
  function apply(value){
+  dialog32?.close()
+  learningWarning=''
   session=value;clearTimeout(timer);lane=Promise.resolve()
   const next=value.user?.id||'guest'
   if(next!==scope){scope=next;storage=scopedStorage(scope)}
@@ -289,6 +303,12 @@ window.fitnessAccount=(()=>{
      for(const key of keys)compare(key,out.items[key])
     }
     await write(owner,active)
+    if(!active())return
+    // A learning conflict must never block a private journal save or partner approval.
+    try{
+     await exchange32(owner,active,refresh)
+     if(active())notice32(Object.keys(categories32).some(k=>info32(k).conflict)?'Review changes from another device.':'')
+    }catch(e){if(active())notice32('Personal sync pending. '+e.message)}
    }catch(e){if(active())mark('offline',e.message)}
   })
  }
@@ -357,10 +377,218 @@ window.fitnessAccount=(()=>{
  // A changed role invalidates the prior session even on another device.
  // Re-check active tabs so an open studio or inbox also closes.
  setInterval(()=>{if(session.user&&!document.hidden)verify()},60000)
- addEventListener('online',async()=>{if(await verify())flush()})
+ addEventListener('online',async()=>{
+  if(!await verify())return
+  // Compare subscribed categories first, including deletions while offline.
+  return Object.keys(categories32).some(k=>info32(k).enabled)?pull():flush()
+ })
 
- return {api,boot,auth,verify,pull,flush,conflicts,rows,read,endpoint,selectWorkouts,completedWorkouts,setExcluded,correctStart30,workoutWindow,energyCoverage,
+ // These categories have independent revisions, permissions and conflict handling.
+ // Journal data, Training access and Specialist grants never turn them on.
+ const categories32={
+  pairs:['pair31.examples','Partner reps','Reviewed range, tempo, exercise, side, station and source IDs'],
+  rooms:['pair32.rooms','Named rooms','Dimensions, boundaries and fixed items. Check the lens and scene again before use'],
+  loads:['vp3.fitness.loads32','Approved loads','Weight names and pounds for manual selection. Visual matching stays on this device'],
+  movesFrame:['vp3.fitness.r4.movement19','Frame · personal moves','Named movement vectors, targets, duration and loads'],
+  movesChair:['vp3.fitness.chair.r5.movement19','Chair · personal moves','Named movement vectors, targets, duration and loads'],
+  correctFrame:['vp3.fitness.r4.learned','Frame · corrections','Corrected labels and normalized movement samples'],
+  correctChair:['vp3.fitness.chair.r5.learned','Chair · corrections','Corrected labels and normalized movement samples']
+ }
+ const weights32='vp3.fitness.weights20'
+ const category32=key=>Object.keys(categories32).find(k=>categories32[k][0]===key)
+ const pref32=k=>'learning32.'+k
+ const info32=k=>read(pref32(k),{})
+ const saveInfo32=(k,m)=>localStorage.setItem(prefix(pref32(k)),JSON.stringify(m))
+ const loads32=rows=>rows.map(({name,lb})=>({name,lb}))
+ function samples32(k){
+  const data=JSON.parse(localStorage.getItem(prefix(categories32[k][0]))||'null')
+  const rows=k.startsWith('moves')?data?.examples:k==='loads'&&data===null?loads32(read(weights32,[])):data
+  if(rows!=null&&!Array.isArray(rows))throw Error('Check the local examples before continuing.')
+  return rows||[]
+ }
+ function changed32(key,previous){
+  if(!session.user)return
+  const k=key===weights32?'loads':category32(key)
+  if(!k)return
+  if(key===weights32){
+   // A manual assignment saves the visual library too. Only propagate actual
+   // changes to approved labels, keeping manual presets from another device.
+   const old=loads32(JSON.parse(previous||'[]')),now=loads32(read(weights32,[]))
+   if(same(old,now))return
+   const others=samples32(k).filter(p=>![...old,...now].some(q=>p.name===q.name))
+   localStorage.setItem(prefix(categories32.loads[0]),JSON.stringify([...others,...now].slice(-12)))
+  }
+  const m=info32(k)
+  if(!m.enabled)return
+  saveInfo32(k,{...m,dirty:true})
+  if(!m.conflict)queue()
+ }
+ function accept32(k,result){
+  const key=categories32[k][0]
+  let data=result.rows
+  if(k.startsWith('moves'))data={enabled:result.enabled&&read(key,{})?.enabled===true,examples:data}
+  localStorage.setItem(prefix(key),JSON.stringify(data))
+  saveInfo32(k,{version:result.version,enabled:result.enabled})
+ }
+ async function exchange32(owner,active,refresh){
+  for(const k of Object.keys(categories32)){
+   if(!active())return
+   let m=info32(k)
+   if(!m.enabled||(!refresh&&!m.dirty))continue
+   const account={account:owner,category:k}
+   try{
+    if(refresh||m.conflict){
+     const remote=await api('learning32-read',account)
+     if(!active())return
+     m=info32(k)
+     if(!m.enabled)continue
+     if(remote.version!==m.version){
+      if(remote.version>m.version&&(!remote.enabled||!m.dirty||same(samples32(k),remote.rows)))accept32(k,remote)
+      else saveInfo32(k,{...m,conflict:true})
+      continue
+     }
+    }
+    if(m.conflict||!m.dirty)continue
+    const rows=samples32(k)
+    const saved=await api('learning32-save',{...account,version:m.version,consent:true,rows})
+    if(!active())return
+    const now=info32(k)
+    if(now.enabled&&now.version===m.version)saveInfo32(k,{enabled:true,version:saved.version,dirty:!same(rows,samples32(k))})
+   }catch(e){
+    if(!active())return
+    if(e.status!==409)throw e
+    saveInfo32(k,{...info32(k),conflict:true})
+   }
+  }
+ }
+ let dialog32,learningWarning=''
+ function notice32(message){
+  if(message!==learningWarning){learningWarning=message;signal()}
+ }
+ async function learning32(){
+  if(!session.user)return
+  const origin=session,owner=scope
+  const box=document.createElement('dialog')
+  dialog32?.close()
+  dialog32=box
+  box.id='learning32'
+  box.className='panel'
+  box.setAttribute('aria-labelledby','learningTitle32')
+  box.innerHTML='<div class="spread"><h2 id="learningTitle32">Personal learning and room sync</h2><button class="outline">Close</button></div>'+
+   '<p>Choose a category to compare with your private Fitness account. Only turn on sync for your own examples. Sharing with a partner and VP3 Specialist are separate choices.</p>'+
+   '<label>Category<select></select></label><p role="status"></p><div class="stack"></div>'
+  const select=box.querySelector('select'),status=box.querySelector('[role=status]'),body=box.querySelector('.stack')
+  for(const [k,[,label]] of Object.entries(categories32))select.add(new Option(label+(info32(k).conflict?' · review':info32(k).enabled?' · on':''),k))
+  box.querySelector('button').onclick=()=>box.close()
+  box.onclose=()=>{box.remove();if(dialog32===box)dialog32=null}
+  document.body.append(box)
+  box.showModal()
+  let revision=0
+  async function show(note=''){
+   const token=++revision,k=select.value
+   const valid=()=>session===origin&&token===revision&&box.open
+   if(!valid())return
+   const args={account:owner,category:k}
+   body.replaceChildren()
+   status.textContent='Comparing versions…'
+   try{
+    const remote=await serial(()=>api('learning32-read',args))
+    if(!valid())return
+    const local=samples32(k),info=info32(k)
+    if(!Object.keys(categories32).some(k=>info32(k).conflict||info32(k).dirty))notice32('')
+    for(const opt of select.options||[]){
+     const m=info32(opt.value)
+     opt.textContent=categories32[opt.value][1]+(m.conflict?' · review':m.enabled?' · on':'')
+    }
+    status.textContent=[note,categories32[k][2]+'.',info.enabled?'Sync on for this device.':'Sync off for this device.',
+      info.conflict?'Newer changes are protected. Review both versions before replacing this device’s copy.':''].filter(Boolean).join(' ')
+    function preview(label,rows){
+     const details=document.createElement('details'),summary=document.createElement('summary')
+     summary.textContent=label+' · '+rows.length+' entries'
+     details.append(summary)
+     for(const item of rows){
+      const p=document.createElement('p')
+      p.textContent=[item.name||item.drill,item.side,item.station,
+       item.tempo!=null?item.tempo.toFixed(2)+' s · '+Math.round(item.range)+'°':'',
+       item.width?item.width+' × '+item.depth+' m · '+item.items.length+' items · revision '+item.revision:'',
+       k==='loads'?item.lb+' lb':'',item.frames?item.frames.length+' samples':'',
+       item.seconds?item.seconds+' s':''].filter(Boolean).join(' · ')
+      details.append(p)
+     }
+     body.append(details)
+    }
+    preview('This device · revision '+(info.version||0),local)
+    preview('Account · revision '+remote.version,remote.rows)
+    function action(label,run){
+     const b=document.createElement('button')
+     b.className='outline'
+     b.textContent=label
+     b.onclick=async()=>{
+      if(!valid()||!confirm(label+'?'))return
+      select.disabled=true
+      for(const node of body.querySelectorAll('button'))node.disabled=true
+      try{
+       const result=await serial(async()=>{
+        if(!valid())return
+        if(!same(local,samples32(k))||!same(info,info32(k)))throw Error('This device changed. Compare again.')
+        return run()
+       })
+       if(valid()&&result)await show(result)
+      }catch(e){if(valid())await show(e.message)}
+      finally{select.disabled=false}
+     }
+     body.append(b)
+    }
+    const write=async(operation,rows)=>{
+     const saved=await api('learning32-'+operation,{...args,version:remote.version,rows,consent:true})
+     if(session!==origin)return
+     if(!same(local,samples32(k)))throw Error('Account saved. Review new changes on this device.')
+     accept32(k,saved)
+     return saved.enabled?'Saved. Future edits will sync.':'Account copy erased. Sync off.'
+    }
+    if(info.enabled)action('Stop sync on this device and keep both copies',()=>{
+     saveInfo32(k,{enabled:false,version:info.version})
+     return 'Sync stopped.'
+    })
+    if(!remote.enabled)action('Enable sync and save my device entries',()=>write('enable',local))
+    else{
+     action('Enable sync and replace device entries with the account copy',async()=>{
+      const latest=await api('learning32-read',args)
+      if(session!==origin)return
+      if(latest.version!==remote.version||!same(local,samples32(k)))throw Error('A copy changed. Review again.')
+      accept32(k,latest)
+      return 'Restored. Reopen the studio to use these entries.'
+     })
+     if(info.enabled&&!info.conflict&&info.version===remote.version&&!same(local,remote.rows))
+      action('Save my device changes to my account',()=>write('save',local))
+     action('Delete this category from my account and synced devices',()=>write('delete',[]))
+    }
+    const refresh=document.createElement('button')
+    refresh.textContent='Compare again'
+    refresh.onclick=()=>show()
+    body.append(refresh)
+   }catch(e){
+    if(!valid())return
+    status.textContent=e.message
+    if(info32(k).enabled){
+     const stop=document.createElement('button')
+     stop.textContent='Stop sync on this device'
+     stop.onclick=()=>{
+      if(!valid()||!confirm('Stop sync and keep both copies?'))return
+      saveInfo32(k,{enabled:false,version:info32(k).version})
+      status.textContent='Sync stopped. Reconnect to manage the saved account copy.'
+      stop.remove()
+     }
+     body.append(stop)
+    }
+   }
+  }
+  select.onchange=()=>show()
+  await show()
+ }
+
+ return {api,boot,learning32,auth,verify,pull,flush,conflicts,rows,read,endpoint,selectWorkouts,completedWorkouts,setExcluded,correctStart30,workoutWindow,energyCoverage,
    get storage(){return storage},get database(){return storage},
    get user(){return session.user},get csrf(){return session.csrf},get session(){return session},
-   get sync(){return state},get warning(){return warning}}
+   get learningWarning(){return learningWarning},get sync(){return state},get warning(){return warning}}
 })()

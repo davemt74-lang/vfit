@@ -255,7 +255,7 @@
  function scan(){
   // The invitation and optional motion key never enter a query or local storage.
   const key=location.hash.slice(1).split('.')
-  history.replaceState(null,'',location.pathname+(/^\?v=(?:240|310)(?:&angle=side)?$/.test(location.search)?location.search:''))
+  history.replaceState(null,'',location.pathname+(/^\?v=(?:240|310|320)(?:&angle=side)?$/.test(location.search)?location.search:''))
   if(current?.joining||current?.shared)return
   if(current)close(current,current.id!==key[0])
   load(key)

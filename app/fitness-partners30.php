@@ -54,6 +54,7 @@ function fit_partner_status30(array $row,bool $recipient=false):array
     $out=['state'=>$phase,'id'=>$row['ticket'],'expires'=>(int)$row['expires']];
     if ($phase==='invited' && !$recipient) $out['code']=fit_partner_code30($row['ticket']);
     if ($phase==='confirm') $out['match']=strtoupper(substr(hash_hmac('sha256','partner-match/v1/'.$row['ticket'],fit_key()),0,6));
+    if ($phase==='joined'&&!empty($row['proposal'])) $out['learn32']=true;
     if ($recipient) {
         $out+=['mode'=>$row['mode'],'started'=>(int)$row['started']];
         if ($phase==='pending') {
@@ -62,6 +63,7 @@ function fit_partner_status30(array $row,bool $recipient=false):array
                 throw new RuntimeException('Invalid workout proposal');
             }
             $out+=['seconds'=>$proposal['seconds'],'reps'=>$proposal['reps']];
+            if (!empty($proposal['cues32'])) $out['cues32']=$proposal['cues32'];
         }
     }
     return $out;
@@ -70,7 +72,7 @@ function fit_partner_status30(array $row,bool $recipient=false):array
 // Append in the very same transaction that consumes approval. This advances
 // the normal optimistic journal version, including for other signed-in tabs.
 // No shared stats, account links, camera or booking details enter the row.
-function fit_partner_save30(PDO $db,array $row,int $reps,string $activity,string $lock):void
+function fit_partner_save30(PDO $db,array $row,int $reps,string $activity,string $lock):string
 {
     $owner=$row['recipient'];
     $item=fit_partner_status30($row,true);
@@ -112,6 +114,7 @@ function fit_partner_save30(PDO $db,array $row,int $reps,string $activity,string
         $db->prepare('INSERT INTO fitness_journal(owner,collection,version,content,modified) VALUES(?,?,1,?,?)')
            ->execute([$owner,$key,fit_seal($payload),time()]);
     }
+    return $id;
 }
 
 function fit_partner_action30(PDO $db,string $action,array $data,string $lock):array
@@ -143,8 +146,12 @@ function fit_partner_action30(PDO $db,string $action,array $data,string $lock):a
         if (!preg_match('/^[0-9A-F]{12}$/D',$code) || ($data['consent']??null)!==true) fit_fail(422,'Check the code and confirm your role.');
         $row=fit_row("SELECT * FROM fit_partners30 WHERE invite=? AND phase='invited'".$lock,[hash('sha256',$code)]);
         if (!$row || $row['owner']===$owner || !fit_partner_valid30($row,$lock)) fit_fail(404,'That invitation is unavailable.');
-        $db->prepare("UPDATE fit_partners30 SET recipient=?,recipient_version=?,phase='confirm',invite=NULL WHERE ticket=?")
-           ->execute([$owner,$user['version'],$row['ticket']]);
+        // A separate, unchecked choice on B's device permits a short-lived
+        // review proposal. It never authorizes learning, sync or a report.
+        $permission=($data['learn32']??false)===true
+            ?fit_seal('rep-review/'.$row['ticket'].'/'.$owner):null;
+        $db->prepare("UPDATE fit_partners30 SET recipient=?,recipient_version=?,phase='confirm',invite=NULL,proposal=? WHERE ticket=?")
+           ->execute([$owner,$user['version'],$permission,$row['ticket']]);
         $row['phase']='confirm';
         return fit_partner_status30($row,true);
     }
@@ -188,15 +195,30 @@ function fit_partner_action30(PDO $db,string $action,array $data,string $lock):a
         $reps=$data['reps']??null;
         if ((!is_int($seconds)&&!is_float($seconds)) || !is_finite($seconds) || $seconds<0 || $seconds>43200 ||
             !is_int($reps) || $reps<0 || $reps>1200) fit_fail(422,'Check active time and completed repetitions.');
+        $cues=$data['cues32']??[];
+        if (isset($data['cues32'])) {
+            require_once __DIR__.'/fitness-learning32.php';
+            if (empty($row['proposal'])||fit_open($row['proposal'])!=='rep-review/'.$ticket.'/'.$row['recipient']) {
+                fit_fail(403,'The partner did not request rep review.');
+            }
+            if (!learn32_list($cues,min(12,$reps))) fit_fail(422,'Check the examples for review.');
+            foreach ($cues as $cue) {
+                if (!learn32_fields($cue,['drill','range','tempo','side','station'])||!learn32_cue($cue)) {
+                    fit_fail(422,'Check the example for review.');
+                }
+            }
+        }
         $seconds=round($seconds,3);
         $phase=$seconds>0 || $reps>0?'pending':'empty';
         $row['expires']=$now+172800;
         if ($phase==='pending') $row['proposal']=fit_seal(json_encode(['ticket'=>$ticket,'recipient'=>$row['recipient'],
-            'seconds'=>$seconds,'reps'=>$reps],JSON_THROW_ON_ERROR));
+            'seconds'=>$seconds,'reps'=>$reps,'cues32'=>$cues],JSON_THROW_ON_ERROR));
     } elseif ($action==='approve' && $phase==='pending') {
         $reps=$data['reps']??null;
         if (($data['consent']??null)!==true || !is_int($reps) || $reps<0 || $reps>1200) fit_fail(422,'Confirm your repetitions and destination.');
-        fit_partner_save30($db,$row,$reps,fit_text($data['activity']??''),$lock);
+        $id=fit_partner_save30($db,$row,$reps,fit_text($data['activity']??''),$lock);
+        // Only B receives their own new journal reference on first approval.
+        if (!empty(fit_partner_status30($row,true)['cues32'])) $personal=$id;
         $phase='saved';
     } elseif (in_array($action,['decline','revoke'],true) && in_array($phase,['invited','confirm','joined','pending'],true)) {
         $phase=$recipient?'declined':'revoked';
@@ -212,7 +234,7 @@ function fit_partner_action30(PDO $db,string $action,array $data,string $lock):a
     }
     $db->prepare('UPDATE fit_partners30 SET phase=?,started=?,expires=?,proposal=?,invite=NULL WHERE ticket=?')
        ->execute([$phase,$row['started'],$row['expires'],$row['proposal'],$ticket]);
-    return fit_partner_status30($row,$recipient);
+    return fit_partner_status30($row,$recipient)+(isset($personal)?['workout32'=>$personal]:[]);
 }
 
 function fitness_partners30(string $action,array $data):never
@@ -220,8 +242,8 @@ function fitness_partners30(string $action,array $data):never
     $action=substr($action,strlen('partners30-'));
     $host=['mode','session'];
     $fields=match ($action) {
-        'inbox'=>[], 'join'=>['code','consent'], 'host','invite'=>$host,
-        'confirm'=>[...$host,'id','match'], 'finish'=>[...$host,'id','seconds','reps'],
+        'inbox'=>[], 'join'=>['code','consent','learn32'], 'host','invite'=>$host,
+        'confirm'=>[...$host,'id','match'], 'finish'=>[...$host,'id','seconds','reps','cues32'],
         'revoke'=>[...$host,'id'], 'decline','cancel'=>['id'], 'approve'=>['id','consent','reps','activity'],
         default=>fit_fail(404,'Unknown partner operation.')
     };

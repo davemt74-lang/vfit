@@ -30,6 +30,11 @@ panel.innerHTML=`
  <div class="actions30"><label>Right (m) <input id="x31" type="number" step=".01" min="0"></label>
  <label>Toward (m) <input id="z31" type="number" step=".01" min="0"></label>
  <button id="testMain31">Test main</button><button id="testSide31">Test second</button></div>
+ <div id="named32">
+ <div class="actions30"><select id="rooms32" aria-label="Saved room"></select>
+ <input id="name32" maxlength="48" placeholder="Room name" aria-label="Room name"></div>
+ <label>Optional floor boundary in metres <input id="border32" maxlength="400" placeholder="0,0 3,0 3,2 0,2"></label>
+ <small>Enter right,toward for each corner in order. Leave blank for a rectangle. Areas outside the boundary are unmeasured.</small></div>
  <div class="actions30"><button id="saveMap31">Save room layout</button><button id="loadMap31">Load room layout</button><button id="removeMap31">Forget layout</button></div>
  <small>Private on this device. Only dimensions and fixed equipment positions are saved. Check the floor again for each camera.</small></details>
  <label><input type="checkbox" id="hands31"> Enable detailed hand tracking locally for both people</label>
@@ -49,7 +54,7 @@ panel.innerHTML=`
  <details><summary>Review movement events</summary>
  <p>Temporary, on this screen only. A rejection is final for this event. Review before stopping. Video recording is off for shared cameras.</p>
  <div class="actions30"><input id="find30" type="search" aria-label="Find events" placeholder="Find a rep or event"><button id="csv30">Export reviewed events</button></div>
- <label><input id="learn31" type="checkbox"> A can save reviewed examples for private suggestions on this device</label>
+ <label><input id="learn31" type="checkbox"> Use my reviewed reps for private suggestions. Optional sync is in My account.</label>
  <div class="actions30"><output id="profile31"></output><button id="undo31">Undo last example</button><button id="forget31">Delete my examples</button></div>
  <details id="examples31"><summary>My saved examples</summary><div id="samples31"></div></details>
  <div id="events30"></div><button id="more30">Show earlier events</button></details>`
@@ -61,15 +66,17 @@ const say=(id,text)=>{if($(id).textContent!==text)$(id).textContent=text}
 const health=text=>say('health30',text)
 const I=PairInput31
 const timeNow=()=>performance.now()/1000
-function store31(){return window.fitnessAccount.storage}
+const ownerStorage31=window.fitnessAccount.storage
+function store31(){return ownerStorage31}
 function examples31(){
  try{return JSON.parse(store31().getItem('pair31.examples')||'[]').filter(e=>typeof e?.drill==='string'&&Number.isFinite(e.range+e.tempo))}catch{return []}
 }
 function profile31(){
  const samples=examples31(),on=$('learn31').checked&&current?.area==='workout'&&!current.file
  const data={}
- if(on)for(const name of new Set(samples.map(x=>x.drill))){
-  const list=samples.filter(x=>x.drill===name)
+ const group=x=>[x.drill,x.side||'unspecified',x.station||'partner'].join(':')
+ if(on)for(const name of new Set(samples.map(group))){
+  const list=samples.filter(x=>group(x)===name)
   const median=k=>list.map(x=>x[k]).sort((a,b)=>a-b)[Math.floor(list.length/2)]
   data[name]={range:median('range'),tempo:median('tempo')}
  }
@@ -79,23 +86,28 @@ function profile31(){
  if(current?.area==='workout'&&!current.file)for(const e of samples){
   const row=document.createElement('div'),drop=document.createElement('button')
   row.className='line30'
-  row.textContent=e.drill+' · '+Math.round(e.range)+'° · '+e.tempo.toFixed(2)+' s '
+  row.textContent=[e.drill,e.side,e.station].filter(Boolean).join(' · ')+' · '+Math.round(e.range)+'° · '+e.tempo.toFixed(2)+' s '
   drop.textContent='Remove'
   drop.onclick=()=>saveExamples31(examples31().filter(x=>x.id!==e.id))
   row.append(drop);rows.append(row)
  }
  say('profile31',samples.length+' saved · '+(on?'Suggestions on':'Suggestions off'))
 }
-function removeExamples(workout,bounds){
+window.addEventListener('storage',ev=>{
+ if(current?.area==='workout'&&!current.file&&ev.key?.endsWith('.pair31.examples')){
+  profile31();list()
+ }
+})
+function removeExamples(workout,bounds,excluded=[]){
  if(!workout)return
- const all=examples31(),kept=all.filter(x=>x.workout!==workout||(bounds&&x.start>=bounds[0]&&x.end<=bounds[1]))
+ const all=examples31(),kept=all.filter(x=>x.workout!==workout||((bounds||excluded.length)&&D.trimCount([[x.start,x.end]],bounds,excluded)===1))
  if(kept.length!==all.length)saveExamples31(kept)
 }
 function saveExamples31(samples){
  try{store31().setItem('pair31.examples',JSON.stringify(samples.slice(-72)));profile31();list()}catch{say('profile31','Cannot save. Check account or device storage.')}
 }
 $('undo31').onclick=()=>saveExamples31(examples31().slice(0,-1))
-$('forget31').onclick=()=>{if(confirm('Delete your saved partner exercise examples from this device?'))saveExamples31([])}
+$('forget31').onclick=()=>{if(confirm('Delete my reviewed examples here and from my account if sync is on?'))saveExamples31([])}
 $('learn31').onchange=()=>{
  if(current?.area==='workout')try{store31().setItem('pair31.learn',String($('learn31').checked))}catch{}
  profile31();list()
@@ -132,6 +144,12 @@ $('hands31').onchange=hands
 $('lab31').onclick=()=>lab.open()
 function controls(c){
  const isLab=c?.area==='lab'
+ $('named32').hidden=isLab||!!c?.file
+ $('pattern30').disabled=isLab
+ $('side30').hidden=!!c?.solo32
+ $('confirm30').textContent=c?.solo32?'Confirm only me':'Confirm both people'
+ $('confirm30').hidden=false
+ for(const k of ['aux30','scan30','phoneAux31','mapAux30','devices30','hands31','sideUp31','testSide31','sync31'])$(k).hidden=!!c?.solo32
  $('lab31').hidden=isLab||!!c?.active
  for(const key of ['learn31','undo31','forget31','profile31','examples31']){
   const el=$(key)
@@ -168,6 +186,10 @@ function begin(area,api,options={}){
   blocked:false,joined:false,base:saved?.base||{active:0,reps:0},t:0,clock:0,seq:0,roomId:uid()}
  const c=current
  c.tracking=S.tracking31();c.light=I.lightSync()
+ c.savedRev=0;c.boundary=[];c.itemIds=new Map()
+ $('name32').value=$('border32').value=''
+ if(c.area!=='lab'&&!c.file)roomOptions()
+ if(c.solo32){c.confirmed=true;c.onlyAfter=-Infinity}
  $('learn31').checked=false
  if(area==='workout'&&!c.file)try{$('learn31').checked=store31().getItem('pair31.learn')==='true'}catch{}
  profile31()
@@ -191,7 +213,7 @@ function begin(area,api,options={}){
   return
  }
  list()
- health('Confirm A and B in the unmirrored camera picture. Both must agree to local comparison.')
+ health(c.solo32?'Stand alone with both feet in view.':'Confirm A and B in the unmirrored camera picture. Both must agree to local comparison.')
 }
 function stopAux(){
  job++
@@ -246,7 +268,10 @@ function finish(pause=false){
  if(c.area==='workout'&&!c.file&&!c.joined&&!c.withdrawn)parent.partners30?.revoke(window,c.id).catch(()=>{})
  if(c.area==='workout'&&!c.file&&c.joined&&!c.withdrawn){
   const b=d.actors[1]
-  parent.partners30.finish(window,c.id,{activeSeconds:Math.max(0,b.active-c.base.active),reps:Math.min(1200,Math.max(0,b.reps-c.base.reps))})
+  const reps=Math.min(1200,Math.max(0,b.reps-c.base.reps))
+  const cues32=reps?d.events.filter(e=>e.kind==='Rep'&&e.person==='B'&&e.status!=='rejected'&&Number.isFinite(e.range+e.tempo))
+   .slice(-Math.min(12,reps)).map(({drill,range,tempo,side,station})=>({drill,range,tempo,side:side||'unspecified',station:station||'partner'})):[]
+  parent.partners30.finish(window,c.id,{activeSeconds:Math.max(0,b.active-c.base.active),reps,cues32})
    .then(s=>{if(c===current)health(s.state==='empty'?'No active motion for B.':'B can review their personal result on their own device.')})
    .catch(()=>{if(c===current)health('B’s result was not confirmed. Use Retry to check again.')})
  }
@@ -269,12 +294,12 @@ function hold(reason){
  clearTimeout(c.silence)
  $('floor30').hidden=true
  if(!c.blocked){
-  c.blocked=true;c.confirmed=false;c.placement=null;c.raw=null;c.drills.interrupt();lab.gap(reason)
+  c.blocked=true;c.confirmed=false;c.pendingMark=null;c.placement=null;c.raw=null;c.drills.interrupt();lab.gap(reason)
   c.gap?.()
   for(const item of c.drills.items)if(item.holder!=='Unknown')c.drills.assign(item,'Unknown',c.t)
   for(const s of $('items30').querySelectorAll('select'))s.value='Unknown'
  }
- health(reason+' · Paused. Check both people and confirm sides again.')
+ health(reason+(c.solo32?' · Paused. Return alone and confirm.':' · Paused. Check both people and confirm sides again.'))
 }
 function confirmSides(){
  const c=current
@@ -282,6 +307,10 @@ function confirmSides(){
  if(c.restore)return
  if(timeNow()-c.lastFrame>.6){health('Waiting for a fresh camera image.');return}
  if(aux&&(!aux.lastFrame||timeNow()-aux.lastFrame>.6||aux.count>2)){health('Check the second camera first.');return}
+ if(c.solo32){
+  if(c.count!==1||timeNow()<c.onlyAfter){health('Show one person and wait for a stable view.');return}
+  c.drills.interrupt();c.confirmed=true;c.blocked=false;c.priorSolo=null;return
+ }
  if(c.count!==2){health('Show exactly two people in the main camera, then confirm.');return}
  clearTimeout(c.silence);c.gap?.();c.drills.interrupt();c.confirmed=true;c.blocked=false
  c.reverse=$('side30').value==='right';c.api.assign30(c.reverse)
@@ -290,7 +319,11 @@ function confirmSides(){
 }
 $('confirm30').onclick=confirmSides
 $('side30').onchange=()=>hold('Assignment changed')
-$('pattern30').onchange=()=>current?.drills.interrupt()
+$('pattern30').onchange=()=>{
+ if(!current)return
+ current.drills.changeMode($('pattern30').value,current.map)
+ syncItems(current)
+}
 $('join30').onclick=()=>{if(current?.active&&!current.file)parent.partners30?.open(window,current.id)}
 $('end30').onclick=()=>{
  const c=current
@@ -310,7 +343,8 @@ function updateMembership(c){
  }
  if(!c.joined&&status.joined){
   c.joined=true
-  c.drills.events.splice(0);list()
+  c.drills.resetPartner32();$('b30').value='';c.itemIds.delete('B')
+  c.tracking.reset(false);c.placement=null;c.raw=null;list()
   c.base={active:c.drills.actors[1].active,reps:c.drills.actors[1].reps}
   c.restore=false;hold('Member B joined')
  }
@@ -322,11 +356,24 @@ function empty(target,result){
  target.empty=!target.count?(target.empty||0)+1:0
  target.lastFrame=timeNow()
 }
+// Keep framing for independent actors separate from the drill and floor.
+// Losing toes does not invalidate a curl, but pauses measured placement.
+function viewCheck32(c,api,views){
+ const task=c.area==='lab'?'torso':$('pattern30').value==='Curls'?'arms':'legs'
+ const status=views.map(v=>Calibration32.body(v.landmarks,task,v.aspect))
+ const floor=views.map(v=>c.map&&Calibration32.body(v.landmarks,'floor',v.aspect))
+ const hint=list=>list.some(Boolean)?'AB'[list.findIndex(Boolean)]+' · '+list.find(Boolean):''
+ const issue=api.quality32?.issue||hint(status)
+ const labels=status.map((s,i)=>'AB'[i]+(s?' · check '+task:' · '+task+' ready')+(floor[i]?' · floor paused':''))
+ const title=issue||hint(floor)
+ return {issue,text:labels.join(' / ')+(title?' · '+title:'')}
+}
 function frame(api,ctx,result,unused,t,clock){
  const c=current
  const unknown=()=>({out:[null,null],uncertain:true,blocked:true})
  if(!c?.active||api!==c.api)return unknown()
- c.ctx=ctx;c.t=t;empty(c,result)
+ c.ctx=ctx;c.t=c.area==='lab'?lab.time():t;empty(c,result)
+ if(c.solo32&&c.count>1){c.onlyAfter=timeNow()+.5;hold('Extra person');return unknown()}
  if(c.restore||!updateMembership(c))return unknown()
  if(c.count>2){hold('Extra person');return unknown()}
  const phone=api.source31===window.fitnessPhone17?.id&&window.fitnessPhone17
@@ -365,23 +412,66 @@ function frame(api,ctx,result,unused,t,clock){
   }
  }
  main.map=c.map
+ if(c.solo32){
+  clearTimeout(c.silence)
+  c.silence=setTimeout(()=>{if(current===c&&c.active)hold('Camera paused')},700)
+  const lm=result.landmarks[0],w=result.worldLandmarks?.[0]
+  if(!w||!lm||![11,12,23,24].every(k=>S.visible(lm[k],.4))){
+   c.partial=true;c.priorSolo=null;c.drills.interrupt();lab.gap('No clear torso')
+   health('Step into view. Keep both shoulders and hips visible.');return unknown()
+  }
+  const v={landmarks:lm,world:w,aspect:main.aspect,t,source31:'main',track:'A',
+   joint31:lm.map(q=>({source:S.visible(q)?'main':'unknown'}))}
+  const support=S.support32(v,c.map,c.priorSolo)
+  v.floor=c.map;v.support32=support;c.priorSolo=v
+  const pos=support?.position
+  v.xz=pos
+  const check=viewCheck32(c,api,[v])
+  if(check.issue){c.partial=true;c.drills.interrupt();lab.gap(check.issue);health(check.text+' · Preview only');return {out:[v,null],uncertain:true,issue32:check.issue}}
+  c.partial=false
+  if(c.ready(t))c.drills.frame(c.t,[v],$('pattern30').value,c.map,null,null)
+  lab.sample(c,{out:[v],support32:[support]},false,null)
+  if(timeNow()-c.clock/1000>.18){
+   c.clock=performance.now();health(check.text+' · Solo · '+c.drills.actors[0].reps+' reps · '+(pos?support.state+' support':'Floor position unknown'))
+   drawFloor(c.map,[pos])
+  }
+  return {out:[v,null],uncertain:false}
+ }
  const obs=c.tracking.update(main,side)
  if(obs.blocked){hold(obs.reason);return unknown()}
  clearTimeout(c.silence)
  c.silence=setTimeout(()=>{if(current===c&&c.active)hold('Camera paused')},700)
- const {out,aligned,positions:points}=obs
- if(obs.uncertain){
+ const {out,aligned}=obs
+ const points=obs.positions?.map(p=>VP3Rooms32.inside(c.map&&{...c.map,boundary:c.boundary},p)?p:null)||[null,null]
+ if(obs.uncertain||obs.rescue32){
   if(!c.partial)c.gap?.()
   c.partial=true;$('floor30').hidden=true
-  c.placement=c.raw=null;c.drills.interrupt();lab.gap(obs.reason)
+  const reason=obs.rescue32?'Second view preview':obs.reason||'Partial view'
+  obs.uncertain=true;obs.reason=reason
+  c.pendingMark=c.placement=c.raw=null;c.drills.interrupt();lab.gap(reason)
   health(obs.reason+' · Waiting for a clear view. Scoring paused.')
   return obs
+ }
+ const check=viewCheck32(c,api,out)
+ if(check.issue){
+  if(!c.partial)c.gap?.()
+  c.partial=true;c.pendingMark=c.placement=c.raw=null;c.drills.interrupt();lab.gap(check.issue)
+  health(check.text+' · Preview only');$('floor30').hidden=true
+  return {...obs,uncertain:true,issue32:check.issue}
  }
  c.partial=false
  if(obs.recovered){c.drills.interrupt();c.gap?.()}
  if(aligned&&!pair?.native)aligned.hands=false
  const raw=out[0].source31==='side'?null:aligned?.map(a=>a.primary)||out
  c.raw=raw
+ if(c.pendingMark){
+  const {item,side,at,holder}=c.pendingMark
+  c.pendingMark=null
+  if(raw&&timeNow()-at<.4&&item.holder===holder&&c.drills.items.includes(item)){
+   c.drills.mark(item,ctx,raw,side)
+   say('equipment31',c.drills.equipmentCue)
+  }else say('equipment31','View changed. Mark the item again.')
+ }
  try{
   if(raw)c.hands?.sample(ctx.canvas,raw)
   if(aligned&&pair)c.sideHands?.sample(pair.f.canvas,aligned.map(a=>a.secondary))
@@ -389,28 +479,35 @@ function frame(api,ctx,result,unused,t,clock){
  const palms=aligned?.hands?D.palms(raw,aligned,c.lens,c.secondary?.lens,t):null
  out.forEach((v,i)=>{
   const height=+$(i?'b30':'a30').value
-  v.scale30=height>=90&&height<=240?height/175:1
+  const fitted=i===0&&c.area==='workout'&&window.fitnessTwin?.profile
+  v.scale30=!fitted&&height>=90&&height<=240?height/178:1
+  if(c.map&&!points[i]){
+   v.xz=null;v.support32={...v.support32,state:'unknown',position:null}
+   if(aligned?.[i])aligned[i].position=null
+  }
   if(c.map&&points[i]&&$('place30').checked)v.room30=[points[i][0]-c.map.width/2,points[i][1]-c.map.depth/2]
  })
  c.placement=out.map(v=>({room30:v.room30,scale30:v.scale30}))
  if(c.ready(t)){
   c.started=true
   const before=c.drills.events.at(-1)
-  if(raw)c.drills.observe(ctx,raw,t)
-  c.drills.frame(t,out,$('pattern30').value,c.map,aligned,palms)
+  if(raw)c.drills.observe(ctx,raw,c.t)
+  c.drills.frame(c.t,out,$('pattern30').value,c.map,aligned,palms)
   if(before!==c.drills.events.at(-1)){list();syncLog(c)}
  }
  lab.sample(c,obs,!!pair,palms)
  if(performance.now()-c.clock>180){
   c.clock=performance.now()
   const names=out[0].x<out[1].x?'A left · B right':'B left · A right'
-  health(names+(c.area==='workout'?(c.joined?' · B joined':' · B guest'):'')+(c.keep?' · Pose replay on':'')+' · Video off')
+  health(check.text+' · '+names+(c.area==='workout'?(c.joined?' · B joined':' · B guest'):'')+(c.keep?' · Pose replay on':'')+' · Video off')
   totals();syncItems(c)
   const quality=S.readiness(c.map,c.secondary?.map)
   const view=out[0].source31==='side'?'Side view recovery':aligned?'2 views matched':aux?'Second view preview only':'1 camera'
   say('ready31',(c.map?'Floor checked · '+Math.round(c.map.error*100)+' cm center error':'Comparison lanes')+
    ' · '+(quality.hands?aligned?.hands?'Height and timing checked':'Hand distance waiting for synchronized views':quality.reason))
-  say('quality30',view+(palms?' · Palm gap '+Math.round(palms.distance*100)+' ± '+Math.ceil(palms.error*100)+' cm':' · Hand distance unknown'))
+  const partialMap=c.map&&points.filter(Boolean).length===1
+  const support=(obs.support32||[]).map((q,i)=>'AB'[i]+' '+(points[i]?q.state+' support':'unmapped')).join(' · ')
+  say('quality30',view+(c.map?' · '+support:'')+(partialMap?' · Unmapped figure in side lane':'')+(palms?' · Palm gap '+Math.round(palms.distance*100)+' ± '+Math.ceil(palms.error*100)+' cm':' · Hand distance unknown'))
   drawFloor(c.map,points)
  }
  return obs
@@ -425,6 +522,11 @@ function drawFloor(map,points){
  if(!map)return
  const g=el.getContext('2d'),k=Math.min(338/map.width,174/map.depth)
  g.clearRect(0,0,360,200);g.strokeStyle='#89977b';g.strokeRect(10,12,map.width*k,map.depth*k)
+ if(current.boundary?.length){
+  g.beginPath()
+  for(const [x,z] of current.boundary)g.lineTo(10+x*k,12+z*k)
+  g.closePath();g.strokeStyle='#8bdfc7';g.stroke()
+ }
  for(const item of current.drills.items){
   if(!item.anchor)continue
   const [x,z]=item.anchor
@@ -480,7 +582,18 @@ $('marks30').onclick=e=>{
   const data={map,check,lens:S.lens(map)}
   if(mark.secondary)c.secondary=data
   else{Object.assign(c,data);c.revision++;c.secondary=null;$('width30').disabled=$('depth30').disabled=true}
-  c.drills.interrupt();cancel();say('prompt30','Floor checked. Step into view and confirm both people.')
+  if(!mark.secondary&&c.pendingRoom){
+   const r=c.pendingRoom
+   if(r.id===c.roomId&&r.width===map.width&&r.depth===map.depth){
+    for(const [kind,id,xz] of r.items){
+     const item=c.drills.items.find(o=>o.uid===id)||c.drills.add(kind,null,id)
+     c.drills.anchor(item,xz,c.map)
+    }
+    $('items30').replaceChildren();c.drills.items.forEach(item=>addRow(c,item))
+    c.pendingRoom=null
+   }
+  }
+  c.drills.interrupt();cancel();say('prompt30',c.solo32?'Floor checked. Step into view.':'Floor checked. Step into view and confirm both people.')
  }catch(err){cancel();say('prompt30',err.message)}
 }
 $('cancel30').onclick=cancel
@@ -490,35 +603,64 @@ $('up31').onclick=()=>selectMap(false,'height')
 $('sideUp31').onclick=()=>selectMap(true,'height')
 $('testMain31').onclick=()=>selectMap(false,'test')
 $('testSide31').onclick=()=>selectMap(true,'test')
+function roomOptions(selected=''){
+ const el=$('rooms32')
+ el.replaceChildren(new Option('New room',''))
+ try{
+  for(const r of VP3Rooms32.list(store31()))el.add(new Option(r.name,r.id))
+  if(store31().getItem('pair31.layout'))el.add(new Option('Import previous layout','legacy'))
+  el.value=selected
+ }catch{say('prompt30','Saved rooms could not be read.')}
+}
 $('saveMap31').onclick=()=>{
  const c=current
  if(!c?.map||c.area==='lab'||c.file){say('prompt30','Mark a room first.');return}
  try{
+  if($('rooms32').value!==(c.savedRev?c.roomId:''))throw Error('Load the selected room before editing.')
   const items=c.drills.items.filter(x=>x.fixed&&Array.isArray(x.anchor)).map(x=>[x.kind,x.uid,x.anchor])
-  store31().setItem('pair31.layout',JSON.stringify({width:c.map.width,depth:c.map.depth,items}))
-  say('prompt30','Room dimensions and '+items.length+' fixed positions saved.')
- }catch{say('prompt30','Room could not be saved.')}
+  const text=$('border32').value.trim()
+  const boundary=text?text.split(/\s+/).map(p=>p.split(',').map(v=>v?Number(v):NaN)):[]
+  const saved=VP3Rooms32.save(store31(),{id:c.roomId,revision:c.savedRev,name:$('name32').value,
+   width:c.map.width,depth:c.map.depth,items,boundary})
+  c.savedRev=saved.revision;c.boundary=boundary;roomOptions(saved.id)
+  say('prompt30',saved.name+' saved · '+items.length+' fixed positions. Recheck each camera when it moves.')
+ }catch(e){say('prompt30',e.message||'Room could not be saved.')}
 }
 $('loadMap31').onclick=()=>{
  const c=current
  if(!c?.active||c.area==='lab'||c.file)return
  try{
-  const data=JSON.parse(store31().getItem('pair31.layout'))
-  if(!data)throw Error()
-  if(!c.map){
-   $('width30').value=data.width;$('depth30').value=data.depth
-   say('prompt30','Dimensions loaded. Mark this floor, then load again for fixed positions.');return
-  }
-  if(c.map.width!==data.width||c.map.depth!==data.depth){say('prompt30','Room dimensions differ. Positions not loaded.');return}
-  for(const [kind,id,xz] of data.items){
-   if(!['Chair','Frame','Mat'].includes(kind)||c.drills.items.some(i=>i.uid===id))continue
-   const item=c.drills.add(kind,null,id)
-   c.drills.anchor(item,xz,c.map);addRow(c,item)
-  }
-  say('prompt30','Room loaded. Confirm the current equipment users separately.')
- }catch{say('prompt30','No compatible saved layout.')}
+  const selected=$('rooms32').value,legacy=selected==='legacy'
+  const data=legacy?VP3Rooms32.validate({...JSON.parse(store31().getItem('pair31.layout')),id:uid(),name:'Previous layout',revision:1,boundary:[]}):
+   VP3Rooms32.list(store31()).find(r=>r.id===selected)
+  if(selected&&!data)throw Error('Room no longer available.')
+  // Never infer room identity from equal dimensions or carry a live camera or occupant across rooms.
+  if(c.drills.items.length&&!confirm('Clear the active inventory and verify this room again?'))return
+  cancel();stopAux();c.drills.interrupt();c.drills.items.splice(0);c.itemIds.clear()
+  $('items30').replaceChildren();c.map=c.secondary=c.lens=c.check=c.placement=null
+  c.pendingRoom=data;c.boundary=data?.boundary||[];c.roomId=data?.id||uid();c.savedRev=legacy?0:data?.revision||0
+  $('name32').value=data?.name||'';$('border32').value=c.boundary.map(p=>p.join(',')).join(' ')
+  if(legacy)$('rooms32').value=''
+  $('width30').value=data?.width||3;$('depth30').value=data?.depth||3
+  $('width30').disabled=$('depth30').disabled=!!data
+  hold('Room changed')
+  say('prompt30','Mark the main floor to restore fixed positions. Confirm current occupants separately.')
+ }catch(err){say('prompt30',err.message||'No compatible saved layout.')}
 }
-$('removeMap31').onclick=()=>{store31().removeItem('pair31.layout');say('prompt30','Saved layout removed.')}
+$('removeMap31').onclick=()=>{
+ const c=current,id=$('rooms32').value
+ if(!c?.active||c.area==='lab'||c.file||!id||!confirm('Remove this saved layout?'))return
+ try{
+  if(id==='legacy')store31().removeItem('pair31.layout')
+  else{
+   const r=VP3Rooms32.list(store31()).find(x=>x.id===id)
+   if(!r)throw Error('Select a saved room.')
+   VP3Rooms32.save(store31(),r,true)
+   if(c.roomId===id){c.roomId=uid();c.savedRev=0;c.pendingRoom=null;$('name32').value=''}
+  }
+  roomOptions(c.savedRev?c.roomId:'');say('prompt30','Saved layout removed.')
+ }catch(err){say('prompt30',err.message)}
+}
 $('scan30').onclick=async()=>{
  const c=current
  try{
@@ -596,7 +738,10 @@ function addRow(c,item){
  row.className='line30';label.textContent=item.kind+' #'+item.id+(item.lb?' · '+item.lb+' lb':' · '+item.load)
  sel.replaceChildren(...item.holders.map(k=>new Option(k,k)));sel.value=item.holder
  sel.onchange=()=>{
-  if(c.active&&c.confirmed)d.assign(item,sel.value,c.t)
+  if(c.active&&c.confirmed&&d.assign(item,sel.value,c.t)&&['Chair','Frame'].includes(item.kind)){
+   for(const [who,id] of c.itemIds)if(id===item.uid)c.itemIds.delete(who)
+   if(['A','B'].includes(item.holder))c.itemIds.set(item.holder,item.uid)
+  }
   sel.value=item.holder;list();syncItems(c)
  }
  row.append(label,sel)
@@ -604,12 +749,13 @@ function addRow(c,item){
   const b=document.createElement('button');b.textContent=name;b.onclick=fn;row.append(b)
  }
  if(item.fixed)btn('Set position',()=>{
-  const ok=c.map&&d.anchor(item,[$('x31').valueAsNumber,$('z31').valueAsNumber],c.map)
+  const ok=c.map&&VP3Rooms32.inside({...c.map,boundary:c.boundary},[$('x31').valueAsNumber,$('z31').valueAsNumber])&&d.anchor(item,[$('x31').valueAsNumber,$('z31').valueAsNumber],c.map)
   say('equipment31',ok?'Fixed position saved for this room.':'Mark the floor and enter valid Right and Toward distances.')
  })
  else if(item.kind!=='Simulated')for(const side of ['left','right'])btn('Mark '+side,()=>{
   if(!c.raw||!c.confirmed||!c.active){say('equipment31','Confirm both people in the main view first.');return}
-  d.mark(item,c.ctx,c.raw,side);say('equipment31',d.equipmentCue)
+  c.pendingMark={item,side,at:timeNow(),holder:item.holder}
+  say('equipment31','Hold the marker steady for the next camera frame.')
  })
  $('items30').append(row)
 }
@@ -636,7 +782,7 @@ function list(){
   if(c.keep&&!c.active&&c.seek)button('View',()=>{if(!c.seek(e.start))health('Replay unavailable at this time.')})
   if(c.area==='workout'&&e.person==='A'&&e.cue)text.textContent+=' · '+e.cue
   if(c.area==='workout'&&!c.file&&$('learn31').checked&&e.status==='accepted'&&e.person==='A'&&e.kind==='Rep'&&Number.isFinite(e.tempo+e.range)&&!examples31().some(x=>x.id===e.id)){
-   button('Learn this rep',()=>saveExamples31([...examples31(),{id:e.id,workout:c.log?.id,start:e.start,end:e.end,drill:e.drill,range:e.range,tempo:e.tempo}]))
+   button('Learn this rep',()=>saveExamples31([...examples31(),{id:e.id,workout:c.log?.id,start:e.start,end:e.end,drill:e.drill,range:e.range,tempo:e.tempo,side:e.side||'unspecified',station:e.station||'partner'}]))
   }
   if((e.status==='review'||e.status==='accepted')&&(c.active||c.area==='coach'||c.area==='lab')){
    for(const status of (e.status==='accepted'?['rejected']:['accepted','rejected']))button(status==='accepted'?'Accept':'Reject',()=>{c.drills.review(e,status)
@@ -664,11 +810,11 @@ $('csv30').onclick=async()=>{
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden){stopAux();hold('Page hidden')}})
 window.addEventListener('pagehide',()=>{paused=null;clear()})
-window.pair30={removeExamples,light(api,image){if(current?.api===api)current.light.observe(0,image)},
+window.pair30={openSolo:()=>lab.open(true),removeExamples,light(api,image){if(current?.api===api)current.light.observe(0,image)},
  get placement(){return current?.area==='workout'&&current.active?current.placement:null},
- station(i){
+ station(i,kind){
   const c=current,holder=i?'B':'A'
-  const item=c?.drills.items.find(o=>o.fixed&&o.holder===holder&&Array.isArray(o.anchor))
+  const item=c&&VP3Rooms32.station(c.drills.items,holder,kind,c.itemIds.get(holder))
   return item&&c.map?[item.anchor[0]-c.map.width/2,item.anchor[1]-c.map.depth/2]:null
  },closePause,mount,begin,frame,hold,finish,clear,confirmSides,exportOK,get running(){return !!current?.active},get locked(){return current?.active&&current?.started}}
 })()

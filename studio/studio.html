@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>VP3 Fitness R31 · Movement studio</title>
+<title>VP3 Fitness R32 · Movement studio</title>
 <meta name=referrer content=no-referrer><meta name=theme-color content="#090a09">
 <link rel=preload as=image href="vp3-splash-r12.png">
 <style>
@@ -1462,7 +1462,10 @@ body.randomActive #wdCoachBar #wdNext{font-size:13px;padding:7px 10px}
 #cal16 .c16Head{justify-content:space-between}
 #cal16 .c16Head small,#cal16Stats{font:600 11px/1.45 ui-monospace,monospace;color:#bee979;letter-spacing:.06em;text-transform:uppercase}
 #cal16 .c16Head h2{font-size:clamp(20px,2.5vw,26px);line-height:1.2;letter-spacing:-.04em;margin:5px 0 0}
-#cal16Track{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;font-size:13px;color:#9daaa7}
+#cal16Setup{display:grid;gap:9px;font-size:14px}
+#cal16Setup label{display:flex;align-items:center;gap:.5em;flex-wrap:wrap}
+#cal16Setup input[type=number],#cal16Target{padding:7px;border:1px solid #557169;border-radius:6px;background:#14221e;color:#eef5ef;max-width:100%}
+#cal16Track{display:grid;grid-template-columns:repeat(auto-fit,minmax(56px,1fr));gap:8px;font-size:13px;color:#9daaa7}
 #cal16Track i{display:block;height:4px;background:#35403f;border-radius:4px;margin-bottom:5px}
 #cal16Track .active{color:#bcf75d}#cal16Track .active i{background:#bcf75d}
 #cal16Track .done{color:#78e6db}#cal16Track .done i{background:#78e6db}
@@ -2026,6 +2029,9 @@ body[data-workspace=workout] :is(#phoneSettings,#p17Deck,#p17Chip){display:none!
 #pairCameraControls #listPrimary.discover{width:auto}
 #trackingPanel:has(#studio:not([hidden])) #mainSources{display:none}
 #trackingPanel #cameraMain:empty{display:none}
+#trackingPanel #sourceActions #viewTask32{min-width:0;width:100%;font-size:12px}
+#trackingPanel #sourceActions #wdLab32{color:#bdf478;min-height:38px}
+#wdView32{color:#ffd59e;line-height:1.4;font-size:13px}
 body.tracking #trackingPanel #cameraFeed #preview{display:block;max-height:min(36svh,350px);width:100%;object-fit:contain}
 #trackBar #p17Chip{color:var(--green);background:transparent}
 @media(max-width:400px){#mainSources #primaryCamera{font-size:12px;padding-inline:6px}#mainSources #listPrimary.discover{padding-inline:7px}}
@@ -2104,7 +2110,7 @@ const intro=(()=>{
 @media(max-width:650px){#kit{gap:6px}#kit .row{margin:0}#kit small{font-size:10px}#kit button,#kit select{font-size:12px;padding:9px 7px}#kit label{margin-left:auto}#kit .row{width:100%;justify-content:space-between}}
 </style>
 <div id=kit hidden aria-label="Studio menu">
-<div class=between><small>Studio &nbsp; / &nbsp; R31</small><button id=kitClose aria-label="Close menu">×</button></div>
+<div class=between><small>Studio &nbsp; / &nbsp; R32</small><button id=kitClose aria-label="Close menu">×</button></div>
 <button id=toDashboard>← &nbsp; Dashboard</button><button id=toAccount>My account</button>
 <div id=kitEquipment><label for=equipment>Preview model</label>
 <select id=equipment aria-label="Preview model"><option>Frame + ball</option><option>Incline chair</option></select></div>
@@ -2148,9 +2154,12 @@ const intro=(()=>{
 </div>
 <section id=p19Controls hidden aria-label="Virtual workout room">
  <div id=p19Dimensions>
-  <label>Room width (cm)<input id=p19Width type=number min=360 max=760 step=1 inputmode=numeric></label>
-  <label>Room depth (cm)<input id=p19Depth type=number min=240 max=650 step=1 inputmode=numeric></label>
+  <label>Room width (cm)<input id=p19Width type=number min=50 max=3000 step=1 inputmode=numeric></label>
+  <label>Room depth (cm)<input id=p19Depth type=number min=50 max=3000 step=1 inputmode=numeric></label>
  </div>
+ <div class=row><select id=p19Surveys aria-label="Saved measured floor"></select>
+ <button id=p19Import>Use measured floor</button></div>
+ <small id=p19SurveyState role=status></small>
  <div id=p19Choices>
   <button id=p19Frame>1 · Frame + ball</button>
   <button id=p19Seat>2 · Incline chair</button>
@@ -2516,13 +2525,15 @@ THE SOFTWARE.
  */
 @@THREE@@
 </script><script>intro.stage("Loading motion tools")</script>
-<link href="pair-studio30.css?v=310" rel="stylesheet">
-<script src="vp3-scene30.js?v=310"></script>
-<script src="interactions30.js?v=310"></script>
-<script src="pair-input31.js?v=310"></script>
-<script src="motion-lab31.js?v=310"></script>
-<script src="pair-studio30.js?v=310"></script>
-<script src="vp3-vision-r14.js?v=310"></script>
+<link href="pair-studio30.css?v=320" rel="stylesheet">
+<script src="calibration32.js?v=320"></script>
+<script src="rooms32.js?v=320"></script>
+<script src="vp3-scene30.js?v=320"></script>
+<script src="interactions30.js?v=320"></script>
+<script src="pair-input31.js?v=320"></script>
+<script src="motion-lab31.js?v=320"></script>
+<script src="pair-studio30.js?v=320"></script>
+<script src="vp3-vision-r14.js?v=320"></script>
 <script>intro.stage("Preparing your room")</script><script>const studioStorage=window.fitnessAccount.storage,studioDatabase=window.fitnessAccount.database;
     const skin=@@BODY@@;
 'use strict';
@@ -2929,7 +2940,7 @@ function motionQuality16(p){
  const error=aligned.length?aligned.reduce((sum,q)=>sum+q.residual,0)/aligned.length:12
  const depth=views===1?0:clamp((48-error)/32)*clamp((115-(f.skewMs||0))/70)*(.8+.1*(views-2))
  const base=p.shared31?null:window.fitnessCalibration?.baseline??(window.fitnessBodyLink?.active?window.fitnessBodyLink.profile?.calibration:null)
- const bias=base?.v===1&&Number.isFinite(base.noise)?clamp(base.quality||0):0
+ const bias=[1,2].includes(base?.v)&&Number.isFinite(base.noise)?clamp(base.quality||0):0
  const noise=mix(.013,clamp(base?.noise||0,.002,.08),bias)
  function score(i){
   const v=a?.[i],x=w?.[i]
@@ -2948,7 +2959,7 @@ function motionQuality16(p){
 }
 // One frame of participant-only pose stabilization. Image evidence, depth
 // reliability and observation history remain separate from recognition.
-function meshFilter20(a,w,aspect,side,turn,dt,state,out,q){
+function meshFilter20(a,w,aspect,side,turn,dt,state,out,q,bones){
  const previous=state?.filter20,tracks=[],recovered=[],held=[]
  const last=state?.output,noise=clamp(q.noise,.004,.048)
  let fastest=0,rejected=0
@@ -2969,7 +2980,7 @@ function meshFilter20(a,w,aspect,side,turn,dt,state,out,q){
  sizes.sort((x,y)=>x-y)
  const raw=sizes.length>2?sizes[sizes.length>>1]:null
  const scale=raw&&previous?.scale?mix(previous.scale,raw,1-Math.exp(-dt/.068)):raw
- const personal=personalScale21(a,w,aspect,good,raw)
+ const personal=personalScale21(a,w,aspect,good,raw,bones)
  // An arm briefly passing behind a rail must not resize room travel.
  // Hold the last camera-to-body scale briefly, then fade to generic scale.
  const ago=personal?0:(previous?.ago??1)+dt
@@ -3152,7 +3163,7 @@ function motionTracker(view=null){
   if(fused)output.fused=true
   if(q16)output.mesh16=q16
   const missing={},lastSeen=state?.missing||{}
-  const tracker20=q16?meshFilter20(a,w,aspect,side,turn,dt,state,output,q16):null
+  const tracker20=q16?meshFilter20(a,w,aspect,side,turn,dt,state,output,q16,view?.bones32||bones):null
   let deck
   if(q16&&!view&&!chair){
    const o=p.deckObservation
@@ -3598,7 +3609,7 @@ $('layer').onclick=()=>changeLayer((layer+1)%3)
 // Image units per metre of the fitted person. The camera's world estimate
 // can be uniformly too small or large. Use only visible, unforeshortened
 // links whose depths are usable. The original scale is still a fallback.
-function personalScale21(a,w,aspect,good,raw){
+function personalScale21(a,w,aspect,good,raw,bones){
  const model=fitBySkeleton.get(bones)
  if(!model||!(raw>.01))return null
  const ratios=[]
@@ -4161,7 +4172,7 @@ function createRoomBody(avatar,bones,main=false){
  const delta=(i,j)=>bindVector(bones,i,j)
  function bone(i,p,q){bones[i].position.copy(p);bones[i].quaternion.copy(q)}
  function child(i,j,q){bone(j,delta(i,j).applyQuaternion(bones[i].quaternion).add(bones[i].position),q)}
- const solve=motionTracker({room:true,yaw:0,pitch:0,side:1,main})
+ const solve=motionTracker({room:true,yaw:0,pitch:0,side:1,main,bones32:bones})
  let last=null,workspace=null,roomLayer=2,active=false
  let plant16=[null,null]
  function clear(){last=null;solve.reset();plant16=[null,null]}
@@ -4989,7 +5000,7 @@ function estimate(p,b,dt){
  // R17: neutral knee flexion is an angular offset. Lean and hip offsets
  // have tighter caps since camera position can vary between recordings.
  function movementFit(source){
-  if(!source||source.v!==1||!Number.isFinite(source.noise)||source.noise<0||
+  if(!source||![1,2].includes(source.v)||!Number.isFinite(source.noise)||source.noise<0||
      !Number.isFinite(source.quality)||source.quality<.55||source.quality>1)return null
   const cap=(v,r)=>max(-r,min(r,v))
   const valid=(k,a,b)=>Number.isFinite(source[k])&&source[k]>=a&&source[k]<=b
@@ -5729,12 +5740,34 @@ function previewSeat(view){
  p.seen=performance.now()
  return p
 }
+function framingTask32(){
+ const requested=$('viewTask32')?.value
+ if(requested&&requested!=='auto')return requested
+ return ['frame','chair'].includes($('stationMode')?.value)?'legs':'torso'
+}
 function presence(view){
  if(window.fitnessCalibration?.observe(view))return
  if(recognitionTest.active)recognitionTest.tick(view.t)
  if(workspaceMode==='workout'){workoutPace.observe(view.t);workoutCoach.observe(view)}
  $('setupFlag').textContent=setupWords[view.state]+(mode===2?' · '+clock(view.t)+' / '+(Number.isFinite(tracker.video?.duration)?clock(tracker.video.duration):'…'):'')
- if(waitUntil===Infinity)waitUntil=performance.now()+1000*Number($('delay').value)
+ // A selected source remains a preview until it can support the task.
+ if(mode===1&&workspaceMode==='workout'&&view.quality32){
+  const q=view.quality32
+  const issue=q.issue||(workoutCoach.paired?q.pairIssue:Calibration32.solo(view)||Calibration32.body(view.landmarks,framingTask32(),view.aspect))
+  const alert=$('wdView32')
+  if(alert){
+   const text=(view.phoneMotion?'Light unavailable · ':'')+(issue?'Preview only · '+issue:'')
+   alert.hidden=!text
+   if(alert.textContent!==text)alert.textContent=text
+  }
+  if(issue){
+   waitUntil=Infinity
+   $('setupFlag').textContent=issue
+   $('captureState').textContent='Preview · Counting paused'
+   message(issue)
+  }
+  else if(waitUntil===Infinity)waitUntil=performance.now()+1000*Number($('delay').value)
+ }else if(waitUntil===Infinity)waitUntil=performance.now()+1000*Number($('delay').value)
  if(live){
   sessionCamera.update(view)
   const mounted=stationDetector.locked&&activeStation!=='free'&&waitUntil<=performance.now()
@@ -5832,7 +5865,7 @@ window.fitnessAdaptive=(()=>{
   standing.push(row)
   while(standing.length>1&&t-standing[0].t>1.25)standing.shift()
   if(standing.length<5||t-standing[0].t<.34)return null
-  const fit=base?.v===1&&base.quality>=.55
+  const fit=[1,2].includes(base?.v)&&base.quality>=.55
   const high=fit&&base.armRaise>=95?Math.max(100,Math.min(138,base.armRaise*.8)):124
   const jitter=fit?Math.min(9,base.noise*100||0):0
   const range=k=>Math.max(...standing.map(q=>q[k]))-Math.min(...standing.map(q=>q[k]))
@@ -6090,8 +6123,8 @@ const tracker=window.createCoreTracker({
  },
  workoutReady:()=>workspaceMode==='workout',
  workoutPair:()=>workoutCoach.paired,workoutSolo:()=>workoutCoach.independent,
- onCoach:(right,t,uncertain)=>workoutCoach.person(right,t,uncertain),
- canvas:$('preview'),onPose:got,onStatus:trackStatus,onPresence:presence,onClassify:classifyStation,onFrame:(canvas,view,p)=>{cameraHealth.observe(canvas,view,p);mapFrame(canvas,view,p)}})
+ onCoach:(right,t,uncertain,previewLeft)=>workoutCoach.person(right,t,uncertain,previewLeft),
+ canvas:$('preview'),onPose:got,onStatus:trackStatus,onPresence:presence,onClassify:classifyStation,onFrame:(canvas,view,p)=>{cameraHealth.observe(canvas,view,p);if(canvas)mapFrame(canvas,view,p)}})
 function begin(file){
  if(live||cut||draft||workspaceMode==='coach')return
  if(!file&&workspaceMode==='workout'&&!window.session28?.canStart())return
@@ -6329,8 +6362,9 @@ function recalculate(n,finishing=false){
  if(logs[n].partner30){
   const events=logs[n].repTimeline31
   replacement.partner30=true;replacement.repTimeline31=events
-  replacement.reps30=events&&bounds?VP3Drills30.trimCount(events,bounds):logs[n].reps30||0
-  if(bounds&&events)pair30.removeExamples(id,bounds)
+  const excluded=segments.filter(s=>!s.name).map(s=>[s.start,s.stop])
+  replacement.reps30=events?VP3Drills30.trimCount(events,bounds,excluded):logs[n].reps30||0
+  if(events&&(bounds||excluded.length))pair30.removeExamples(id,bounds,excluded)
  }
  replacement.segments=segments;replacement.auto18=logs[n].auto18;replacement.strength19=logs[n].strength19
  replacement.station28=logs[n].station28;replacement.steps28=logs[n].steps28
@@ -6371,7 +6405,7 @@ function showReview(n,l){
   logs[n].bounds=bounds
   for(const s of l.segments){
    s.bounds=bounds
-   if(s.changed)personal.learn(s)
+   if(!l.partner30&&s.changed)personal.learn(s)
   }
   recalculate(n);lastReview=null;summary()
   if(bounds!==l.autoBounds)$('rangeNote').textContent=bounds?'Only the selected range counts toward your workout.':'All tracked time restored.'
@@ -6400,7 +6434,8 @@ function showReview(n,l){
   sel.value=span.name
   sel.onchange=()=>{
    span.name=sel.value;span.changed=span.name!==span.original
-   personal.learn(span);recalculate(n)
+   if(!l.partner30)personal.learn(span)
+   recalculate(n)
   }
   root.append(label)
  }
@@ -7296,28 +7331,21 @@ const personal=(()=>{
 // Passive checks on the main feed. Sampling, notices and speech never gate
 // pose tracking or add time to a session. All times here are media seconds.
 const cameraHealth=(()=>{
- const groups=[['shoulders',11,12],['hips',23,24],['knees',25,26],['feet',27,28],['hands',15,16],['elbows',13,14]]
+ const groups=[['shoulders',11,12],['hips',23,24],['knees',25,26],['ankles',27,28],['heels',29,30],['toes',31,32],['hands',15,16],['elbows',13,14]]
  const point=p=>Number.isFinite(p?.x)&&Number.isFinite(p?.y)
  const clarity=p=>point(p)?(p.visibility??1):0
  // A few bright pixels (a window, for instance) should not hide a dark room.
  // Relative video brightness is an estimate. No ambient light sensor is used.
- function brightness(pixels){
-  if(!pixels?.length)return null
-  let sum=0,lit=0,n=0
-  for(let i=0;i+3<pixels.length;i+=4){
-   if(!pixels[i+3])continue
-   const y=(54*pixels[i]+183*pixels[i+1]+19*pixels[i+2])/256
-   sum+=y;lit+=y>=70;n++
-  }
-  return n?{mean:sum/n,lit:lit/n}:null
- }
+ const brightness=Calibration32.brightness
  function body(view,pose){
   const a=view.landmarks
   if(!a||![0,11,12,23,24].some(i=>clarity(a[i])>=.35)){
    return {frame:'waiting',joints:'waiting',tip:'Step into view. The camera will keep checking.'}
   }
   let crop='',weak=''
+  const task=workspaceMode==='workout'?framingTask32():'full'
   for(const [name,left,right] of groups){
+   if(task==='arms'&&left>=25||task==='legs'&&[13,15].includes(left)||task!=='full'&&left>=29)continue
    for(const i of [left,right]){
     const p=a[i]
     if(point(p)&&(p.x<0||p.x>1||p.y<0||p.y>1))crop||=name
@@ -7360,14 +7388,15 @@ const cameraHealth=(()=>{
    const hz=elapsed>=1?(samples.length-1)/elapsed:null
    if(hz!=null)slow=hz<(slow?6.5:5.5)
    if(light)dim=light.mean<(dim?58:47)&&light.lit<(dim ? .28 : .18)
-   const exposure=illuminated(!light?'waiting':dim?'dim':'ok',t)
+   const exposure=view.phoneMotion?'unavailable':illuminated(!light?'waiting':dim?'dim':light.mean>238?'glare':'ok',t)
    const {frame,joints,tip}=stable(body(view,pose),t)
    const rate=hz==null?'waiting':slow?'slow':'ok'
-   const issue=exposure==='dim'?(video?'Low light may hide joints in this recording.':'Low light. Add a light in front of you.'):
+   const issue=view.quality32?.issue||view.quality32?.pairIssue||(view.people32>1&&!workoutCoach.paired?'Only one person should be in view.':
+    exposure==='glare'?'Reduce glare on the camera.':exposure==='dim'?(video?'Low light may hide joints in this recording.':'Low light. Add a light in front of you.'):
     frame==='cropped'||frame==='distant'?tip:
     slow?(video?'Few video samples. Try a smoother recording.':'Slow tracking. Close other camera apps or busy tabs.'):
-    video&&frame==='waiting'?'No person detected in this part of the video.':tip
-   const warn=exposure==='dim'||slow||frame==='cropped'||frame==='distant'||joints==='unclear'
+    video&&frame==='waiting'?'No person detected in this part of the video.':tip)
+   const warn=!!issue||exposure==='dim'||slow||frame==='cropped'||frame==='distant'||joints==='unclear'
    return {light:exposure,frame,joints,rate,hz,warn,issue}
   }
   return {read}
@@ -7389,6 +7418,7 @@ const cameraHealth=(()=>{
   const checks=['light','frame','joints','rate']
   for(let i=0;i<checks.length;i++){
    const el=indicators[i],state=s[checks[i]]
+   if(i===0)el.textContent=state==='unavailable'?'Light unavailable':'Light'
    if(el.dataset.state!==state)el.dataset.state=state
    if(i===3){
     const label=s.hz==null?'Rate':s.hz.toFixed(1).replace(/\.0$/,'')+' Hz'
@@ -7415,7 +7445,9 @@ const cameraHealth=(()=>{
  function observe(canvas,view,pose){
   if(!model||!Number.isFinite(view?.t))return
   const t=view.t
-  if(t<sampleAt||t-sampleAt>=.35){
+  if(view.quality32)light=view.quality32.light
+  else if(!canvas)light=null
+  else if(t<sampleAt||t-sampleAt>=.35){
    sampleAt=t
    try{
     if(!ctx){
@@ -9010,7 +9042,7 @@ function paintMap(){
 const plan19=(()=>{
  const crop=(n,a,b)=>Math.min(b,Math.max(a,n))
  const num=(v,d,a,b)=>Number.isFinite(v)?crop(v,a,b):d
- const bounds=r=>[num(r.floor19?.width,460,360,760),num(r.floor19?.depth,360,240,650)]
+ const bounds=r=>[num(r.floor19?.width,460,50,3000),num(r.floor19?.depth,360,50,3000)]
  const state=(r,i)=>r.floor19?.pins?.[i]
  const pinned=(r,i)=>{const p=state(r,i);return !!(Number.isFinite(p?.x)&&Number.isFinite(p?.z))}
  const facing=(r,i)=>num(state(r,i)?.direction,num(r.areas[i]?.facing,-22,-180,180),-180,180)
@@ -9091,6 +9123,11 @@ const planControls19=(()=>{
   for(let z=-h/2;z<=h/2;z+=50){g.moveTo(-w/2,z);g.lineTo(w/2,z)}
   g.stroke();g.strokeStyle='#607363';g.lineWidth=2/scale
   g.strokeRect(-w/2,-h/2,w,h)
+  if(floor().boundary?.length){
+   g.beginPath()
+   for(const [x,z] of floor().boundary)g.lineTo(x*100-w/2,z*100-h/2)
+   g.closePath();g.strokeStyle='#96ddb1';g.stroke()
+  }
   g.textAlign='center'
   for(const [i,p] of layout.rows.entries()){
    g.save();g.translate(p.cx,p.cz);g.rotate(-p.a)
@@ -9127,15 +9164,14 @@ const planControls19=(()=>{
   draw()
  }
  function save(){
-  const plan=floor()
+  // Collision offsets affect the preview only. Keep actual pins in measured units.
   cameraView28.bind()
-  const {rows}=plan19.layout(room(),room().areas.map(a=>a?.box),F,true)
-  rows.forEach((p,i)=>{if(p.fixed)Object.assign(plan.pins[i],{x:p.cx,z:p.cz})})
   try{studioStorage.setItem(roomKey,JSON.stringify(rooms))}catch{notifyStorage();$('roomMsg').textContent='Storage unavailable · This visit only'}
   syncFacing18()
  }
  function place(i,x,z){
-  pins()[i]={x,z,direction:plan19.facing(room(),i)}
+  const [w,h]=plan19.bounds(room())
+  pins()[i]={x:clamp(x,-w/2,w/2),z:clamp(z,-h/2,h/2),direction:plan19.facing(room(),i)}
   draw()
  }
  const point=e=>{
@@ -9169,7 +9205,10 @@ const planControls19=(()=>{
  lookup('Unpin').onclick=()=>{pins()[selected]=null;save()}
  for(const key of ['Width','Depth'])lookup(key).onchange=e=>{
   const input=e.target
-  if(input.value!=='')floor()[key.toLowerCase()]=clamp(round(input.valueAsNumber),+input.min,+input.max)
+  if(input.value!==''&&Number.isFinite(input.valueAsNumber)){
+   floor()[key.toLowerCase()]=clamp(round(input.valueAsNumber),+input.min,+input.max)
+   delete floor().boundary;delete floor().surveyId
+  }
   save()
  }
  lookup('Angle').oninput=e=>{
@@ -9177,12 +9216,29 @@ const planControls19=(()=>{
   if(a)a.facing=d
   if(!a||plan19.pinned(room(),selected)){
    const p=layout.rows[selected]
-   pins()[selected]={x:p.cx,z:p.cz,direction:d}
+   pins()[selected]={x:pins()[selected]?.x??p.cx,z:pins()[selected]?.z??p.cz,direction:d}
   }
   draw()
  }
  lookup('Angle').onchange=save
+ lookup('Import').onclick=()=>{
+  const status=lookup('SurveyState')
+  try{
+   const r=VP3Rooms32.list(studioStorage).find(x=>x.id===lookup('Surveys').value)
+   if(!r){status.textContent='Save a measured layout under Room and cameras first.';return}
+   if(room().floor19&&!confirm('Replace the drawing in this view with a copy of the measured floor?'))return
+   room().floor19=VP3Rooms32.plan(r);save();sync()
+   status.textContent=r.name+' · revision '+r.revision+' · Local copy. Match the equipment in this camera view separately.'
+  }catch{status.textContent='Could not read this floor.'}
+ }
  function tab(plan){
+  if(plan){
+   let saved=[]
+   try{saved=VP3Rooms32.list(studioStorage)}catch{}
+   lookup('Surveys').replaceChildren(new Option('Select saved room',''),...saved.map(r=>new Option(r.name,r.id)))
+   const r=saved.find(x=>x.id===room().floor19?.surveyId)
+   lookup('SurveyState').textContent=r?r.name+(r.revision!==floor().revision?' · Updated floor available':' · Local copy'):''
+  }
   lookup('Controls').hidden=!plan
   lookup('Image').hidden=plan
   lookup('Plan').setAttribute('aria-pressed',String(plan))
@@ -10769,9 +10825,14 @@ const workoutDesk=(()=>{
   <div class="wdOptions">
    <label><input type=checkbox id=wdRecord> Record video <span>· 5 min</span></label>
    <select id=wdDelay aria-label="Workout camera countdown"></select>
-   <button id=wdCamera class=wdLink>Camera</button><button id=m16Workout class=wdLink>Review</button>
+   <select id=viewTask32 aria-label="Solo framing check">
+    <option value=auto>Auto framing</option><option value=arms>Check arms</option>
+    <option value=legs>Check legs</option><option value=full>Check full body &amp; shoes</option>
+   </select>
+   <button id=wdCamera class=wdLink>Camera</button><button id=wdLab32 class=wdLink>Motion Lab</button><button id=m16Workout class=wdLink>Review</button>
   </div>
   <p id=wdHint></p>
+  <output id=wdView32 aria-live=polite hidden></output>
  </section>
  <section class="wdWeek" aria-label="Workout history over seven days">
   <div class="wdTop"><small>Last 7 days</small><select id=wdSource aria-label="Workout history source"><option value=1>Camera</option><option value=2>Video</option><option value=0>Both</option></select><button id=wdHistory class=wdLink>History</button></div>
@@ -10781,6 +10842,7 @@ const workoutDesk=(()=>{
  <section class="wdNext" aria-label="Workout suggestion">
   <small id=wdKicker></small><h3 id=wdNextTitle></h3><p id=wdAdvice></p><button id=wdAction class=wdLink></button>
  </section>`
+ $('wdLab32').onclick=()=>window.pair30.openSolo()
  const hud=nodeOf('section')
  hud.id='wdManual';hud.setAttribute('aria-label','Manual set counter')
  hud.innerHTML=`
@@ -10974,6 +11036,8 @@ const workoutDesk=(()=>{
   copyOptions('stationMode','wdStation')
   copyOptions('delay','wdDelay')
   $('wdDelay').disabled=busy
+  $('viewTask32').disabled=busy||$('wdCoachMode')?.value==='real'
+  if(!live)$('wdView32').hidden=true
   const options=$('wdRoutine')
   const choices=JSON.stringify([plans.map(p=>[p.id,p.name]),planId])
   if(options.dataset.choices!==choices){
@@ -11598,13 +11662,16 @@ function comparisonStudio(workout=false){
   const right=V(cos(azimuth),0,-sin(azimuth)),front=V(sin(azimuth),0,cos(azimuth))
   const eye=front.clone().multiplyScalar(c).addScaledVector(Y,s)
   const placed31=workout?window.pair30?.placement:null
-  const floor30=actors.every((a,i)=>a.visible&&a.p&&(workout?placed31?.[i]:a.p)?.room30)
+  const mapped=actors.map((a,i)=>a.visible&&a.p&&(workout?placed31?.[i]:a.p)?.room30)
+  const extent=Math.max(0,...mapped.map(v=>v?Math.abs(v[0])*100:0))
   const room=actors.some(a=>a.room),lane=actors.every(a=>a.room)?101:109
   const cy=(room?101:64)*c
   const tangent=Math.tan(camera.fov*deg/2)
   let distance=max(room?133:108,(lane*2+12)/aspect)/tangent
   actors.forEach(({p,joints,room,angle,visible,chair},k)=>{
-   const root=roots[k],side=k?1:-1,offset=lane*side
+   // Unmapped figures keep their own comparison lane outside the measured area.
+   const floor30=!!mapped[k],inset=!floor30&&!!mapped[1-k]
+   const root=roots[k],side=k?1:-1,offset=(inset?extent+lane*2:lane)*side
    const {station,shade,contacts}=stations[k]
    const ca=cos(angle),sa=sin(angle)
    root.rotation.y=azimuth-angle
@@ -11629,15 +11696,17 @@ function comparisonStudio(workout=false){
    const reach=max(lane-4,(high-low)*.5)
    const origin=points.length?clamp(origins[k]??0,high-reach,low+reach):0
    const ref31=workout?placed31?.[k]:p
-   const size=ref31?.scale30||1
+   const natural=workout&&k===0&&window.fitnessTwin?.profile?1:ref31?.scale30||1
+   const size=(inset?.65:1)*natural
    root.scale.setScalar(size)
    const dx=floor30?ref31.room30[0]*100-size*(ca*p.x-sa*p.z):offset-origin*size
    const dz=floor30?ref31.room30[1]*100-size*(sa*p.x+ca*p.z):0
    root.position.copy(right).multiplyScalar(dx).addScaledVector(front,dz)
-   if(floor30){
-    const anchor=window.pair30?.station(k)
-    const pos=anchor||ref31.room30
-    station.position.copy(right).multiplyScalar(pos[0]*100).addScaledVector(front,pos[1]*100)
+   const anchor=window.pair30?.station(k,chair?'Chair':'Frame')
+   station.visible=!inset&&(!floor30||!!anchor)
+   if(anchor&&mapped.some(Boolean)){
+    station.visible=true
+    station.position.copy(right).multiplyScalar(anchor[0]*100).addScaledVector(front,anchor[1]*100)
    }
    // Fit both actors to one symmetric perspective frustum, including
    // foreshortening in overhead and side views and any raised fingers.
@@ -11647,12 +11716,12 @@ function comparisonStudio(workout=false){
     const b=(abs((size*y-cy)*c-(size*z+dz)*s)+pad*size)/.84
     distance=max(distance,depth+max(a,b)/tangent)
    }
-   shade.visible=!!p&&(!room||visible)
+   shade.visible=!inset&&!!p&&(!room||visible)
    shade.material.opacity=room?.57:.94
    shade.position.set(room&&p?ca*p.x-sa*p.z-(floor30?0:origin):0,.02,room&&p?sa*p.x+ca*p.z:0)
    contacts.forEach((m,j)=>{
     const v=joints[[10,18,14,22][j]].position
-    m.visible=room&&visible&&v.y<21
+    m.visible=!inset&&room&&visible&&v.y<21
     if(m.visible){
      m.position.set(ca*v.x-sa*v.z-(floor30?0:origin),.05,sa*v.x+ca*v.z)
      m.material.opacity=.9*clamp((21-v.y)/15)
@@ -11933,7 +12002,7 @@ const pairCoach=(()=>{
  function state(name,text){
   root.dataset.state=name;flag.textContent=text
  }
- function observe(left,right,t){
+ function observe(left,right,t,previewOnly=false){
   if(!running)return
   if(external())right=coachConnection.read(t)
   const delay=session.delay
@@ -11946,6 +12015,14 @@ const pairCoach=(()=>{
   const seen=[!!a&&!!left&&a.t===left.t,!!b&&!!right&&b.t===right.t]
   seen.push(seen[0]&&seen[1])
   badges(seen)
+  if(previewOnly&&!solo()){
+   // Keep fresh visible limbs on screen. Break both ends of the interval,
+   // and never send an uncertain comparison to coaching, replay or export.
+   resetTiming();lastObserved=performance.now()
+   pairScene.draw(null);show([],'Preview only')
+   state('live',seen[0]||seen[1]?'Preview only':'Waiting for both people')
+   return
+  }
   lastObserved=performance.now()
   if(!active){
    pairScene.draw(null)
@@ -12256,6 +12333,7 @@ const workoutSequence=(()=>{
 // The caller supplies the clock and observations. This view never credits activity.
 const workoutFigure=(()=>{
  let actor=null,studio=null,current=null,seated=false,raw=false
+ let previewing=false,previewSkin=null,previewPose=null
  const mainRide=ride
  function exercise(avatar,bones,weights,ball,orb){
   // build.py inserts the very same arm, grip and body calculations that
@@ -12677,10 +12755,25 @@ function followPose(p,pelvis){
   }
   return {freeBody,pose,joints,dispose}
  }
- function update(view,chairFlag=false){
-  if(!actor&&view&&!view.gap)init()
+ function update(view,chairFlag=false,previewLeft){
+  // undefined is ordinary workout rendering. A null preview means A is
+  // obscured, and B may still be tracked. This separate skeleton never
+  // calls the owner's motion solver or updates the owner's body profile.
+  const preview=previewLeft!==undefined
+  if(!actor&&(previewLeft||view&&!view.gap))init()
+  if(previewLeft){
+   previewSkin??=comparisonSkin(studio.roots[0],0)
+   previewSkin.body.update(previewLeft)
+   const pose=previewSkin.body.preview
+   previewPose=pose?.t===previewLeft.t?pose:null
+   if(previewPose)previewSkin.body.renderPose(previewPose)
+  }else if(previewing){
+   previewSkin?.body.clear();previewPose=null
+  }
+  if(previewSkin)previewSkin.fill.visible=!!previewPose
   const camera=!!view&&!view.room&&!view.leg&&!view.gap
-  if(raw&&!camera)actor?.freeBody.clear()
+  if(raw&&(!camera||previewing!==preview))actor?.freeBody.clear()
+  previewing=preview
   raw=camera;seated=!!chairFlag
   if(!view||view.gap||view.state==='empty'){
    actor?.freeBody.clear()
@@ -12706,14 +12799,22 @@ function followPose(p,pelvis){
  function renderTogether(azimuth,elevation){
   init()
   actor.pose(current,seated)
-  const free=!!pose?.room,guideFree=!!current?.room
+  const free=previewing||!!pose?.room,guideFree=!!current?.room
   const sourceAngle=p=>p.drive[0]*2+(p.drive[2]<0?pi:0)
   const angle=free===guideFree?azimuth:guideFree?sourceAngle(current):yaw
-  const left={p:pose,room:free,joints:bones,visible:avatar.visible,angle:azimuth,chair}
+  const left=previewing?
+   {p:previewPose,room:true,joints:previewSkin?.joints||bones,visible:!!previewPose,angle:azimuth}:
+   {p:pose,room:free,joints:bones,visible:avatar.visible,angle:azimuth,chair}
   const right={p:current,room:guideFree,joints:actor.joints,visible:!!current,angle,chair:seated}
-  studio.draw(renderer,cam.aspect,[left,right],azimuth,elevation,zoom)
+  // The original scene provides the lights. Temporarily hide its stale
+  // owner mesh and equipment for this preview render only.
+  const hidden=previewing?scene.children.filter(o=>o.visible&&!o.isLight):[]
+  for(const o of hidden)o.visible=false
+  try{studio.draw(renderer,cam.aspect,[left,right],azimuth,elevation,zoom)}
+  finally{for(const o of hidden)o.visible=true}
  }
  function dispose(){
+  previewSkin?.dispose();previewSkin=previewPose=null;previewing=false
   actor?.dispose();actor=null
   studio?.dispose();studio=null
   current=null;seated=raw=false;dirty=true
@@ -12968,12 +13069,14 @@ const workoutCoach=(()=>{
    }
   }
  }
- function person(right,t,uncertain){
+ function person(right,t,uncertain,previewLeft){
   if(Number.isFinite(t))workoutPace.observe(t)
   if(!visible||!live||!real())return
   lastCoach=performance.now()
   coachView=uncertain?null:right
-  const drawn=workoutFigure.update(coachView)
+  const preview=paired&&uncertain
+  if(preview)clearFocus()
+  const drawn=preview?workoutFigure.update(right,false,previewLeft||null):workoutFigure.update(coachView)
   workoutFigure.draw()
   const following=!!right&&!!drawn&&!uncertain
   text('wdExercise',uncertain?'Step apart':following?'In view':'Looking for coach')
@@ -16385,15 +16488,23 @@ const dumbbells18=(()=>{
  function onMode(k){
   const mode=get('Mode'+k).value
   get('Field'+k).hidden=mode!=='manual'
-  const selected=library[+mode]
+  const selected=loadChoices[+mode]
   if(selected)get('Weight'+k).value=fmt(selected.lb)
  }
+ let loadChoices=[]
  function loadControls(){
+  loadChoices=library.slice()
+  try{
+   for(const p of JSON.parse(studioStorage.getItem('vp3.fitness.loads32')||'[]')){
+    if(validWeight(p.lb)&&cleanName(p.name)&&!loadChoices.some(q=>q.name===p.name&&q.lb===p.lb))
+     loadChoices.push({name:cleanName(p.name),lb:p.lb})
+   }
+  }catch{}
   hands.forEach((h,k)=>{
    const a=assignment[k],choice=get('Mode'+k)
    choice.replaceChildren(new Option('Auto ID','auto'),new Option('No weight','none'),new Option('Enter lb','manual'),
-    ...library.map((p,i)=>new Option(p.name+' · '+fmt(p.lb)+' lb',String(i))))
-   const savedIndex=library.findIndex(p=>p.name===a.name&&p.lb===a.lb)
+    ...loadChoices.map((p,i)=>new Option(p.name+' · '+fmt(p.lb)+' lb',String(i))))
+   const savedIndex=loadChoices.findIndex(p=>p.name===a.name&&p.lb===a.lb)
    choice.value=savedIndex<0?a.mode:String(savedIndex)
    get('Weight'+k).value=fmt(a.lb||5)
    choice.onchange=()=>onMode(k)
@@ -16416,9 +16527,9 @@ const dumbbells18=(()=>{
   const proposed=[]
   for(let k=0;k<2;k++){
    const mode=get('Mode'+k).value
-   const lb=mode==='manual'?+get('Weight'+k).value:library[+mode]?.lb
+   const lb=mode==='manual'?+get('Weight'+k).value:loadChoices[+mode]?.lb
    if(mode==='none'||mode==='auto')proposed.push({mode})
-   else if(validWeight(lb))proposed.push({mode:'manual',lb:Math.round(lb*10)/10,name:library[+mode]?.name||''})
+   else if(validWeight(lb))proposed.push({mode:'manual',lb:Math.round(lb*10)/10,name:loadChoices[+mode]?.name||''})
    else{get('Saved').textContent='Enter 0.1 to 500 lb for the '+hands[k].toLowerCase()+' hand.';return}
   }
   assignment.splice(0,2,...proposed)
@@ -18805,34 +18916,19 @@ window.fitnessTwin=(()=>{
  // units aren't a tape measure. Normalize both sides by the measured height.
  function bodySample(view,height){
   const {world:w,landmarks:a}=view
+  if(view.phoneMotion)throw Error('Choose a camera with video to check that only one person is in view.')
+  const issue=Calibration32.solo(view)
+  if(issue)throw Error(issue)
   if(['walking','ready','seated'].includes(view.state)||view.seated)throw Error('Stand still facing the camera.')
   const ids=[11,12,13,14,15,16,23,24,25,26,27,28]
   if(!ids.every(i=>a?.[i]&&w?.[i]&&(a[i].visibility??1)>=.68&&
       a[i].x>.015&&a[i].x<.985&&a[i].y>.015&&a[i].y<.985&&
       [w[i].x,w[i].y,w[i].z].every(Number.isFinite)))
    throw Error('Keep both shoulders, wrists, knees and ankles in view.')
-  const vector=i=>V(w[i].x,w[i].y,w[i].z)
-  const distance=(i,j)=>vector(i).distanceTo(vector(j))
-  const midpoint=i=>vector(i).lerp(vector(i+1),.5)
-  const width=distance(11,12),up=midpoint(23).sub(midpoint(11))
-  if(width<.17||abs(w[11].z-w[12].z)>.37*width||up.y<.93*up.length()||up.y<.2||
-      a[27].y-a[11].y<.28||a[28].y-a[12].y<.28)
+  if(a[27].y-a[11].y<.28||a[28].y-a[12].y<.28)
    throw Error('Stand upright facing the camera. Fill most of the frame.')
-  const lengths={shoulders:width,hipWidth:distance(23,24)}
-  for(const [name,i] of [['upper',11],['fore',13],['thigh',23],['shin',25]]){
-   const l=distance(i,i+2),r=distance(i+1,i+3)
-   if(min(l,r)<.09||abs(l-r)>.21*max(l,r))throw Error('Face forward with both sides visible and evenly lit.')
-   lengths[name]=(l+r)/2
-  }
-  for(let k=0;k<2;k++){
-   if(distance(23+k,27+k)<.94*(lengths.thigh+lengths.shin)||
-      distance(11+k,15+k)<.91*(lengths.upper+lengths.fore)||
-      abs(w[15+k].z-w[11+k].z)>.31*(lengths.upper+lengths.fore))
-    throw Error('Stand tall with straight legs and relaxed arms a little out to each side.')
-  }
-  const ratio=(47+stock.thigh+stock.shin)*height/stockHeight/(up.length()+lengths.thigh+lengths.shin)
-  for(const [k] of fields)lengths[k]*=ratio
-  const optical=opticalLengths21(view,lengths,(47+stock.thigh+stock.shin)*height/stockHeight)
+  const {values:lengths,reference}=Calibration32.lengths(w,height)
+  const optical=opticalLengths21(view,lengths,reference)
   try{dimensions({height,...optical});return optical}
   catch{dimensions({height,...lengths});return lengths}
  }
@@ -19139,7 +19235,7 @@ window.fitnessTwin=(()=>{
    frame=bodySample(view,height.valueAsNumber)
   }
   catch(e){
-   if(samples.length&&t-samples.at(-1).t>.32){samples=[];progress.value=0}
+   samples=[];progress.value=0
    hint.textContent=e.message
    return
   }
@@ -19149,8 +19245,7 @@ window.fitnessTwin=(()=>{
   progress.value=min(1,samples.length/16,(t-samples[0].t)/1.65)
   hint.textContent=(multi?multi.count+' angles · ':'')+'Hold still · '+Math.round(progress.value*100)+'%'
   if(progress.value<1)return
-  const estimates=fields.map(([k])=>[k,median(samples.map(x=>x[k]))])
-  const spread=max(...estimates.map(([k,v])=>median(samples.map(x=>abs(x[k]-v)/v))))
+  const {values,spread}=Calibration32.estimate(samples),estimates=Object.entries(values)
   if(spread>.045){
    samples=samples.slice(-8);progress.value=0
    hint.textContent='Measurements varied. Keep still and face the main camera.'
@@ -19176,7 +19271,7 @@ window.fitnessTwin=(()=>{
    if(scanning){stop();hint.textContent='No steady measurement yet. Check framing and light, then try again.'}
   },60000)
   if(!borrowed){
-   tracker??=window.createCoreTracker({canvas:preview,onPresence:observe,onStatus:(text,state)=>{
+   tracker??=window.createCoreTracker({canvas:preview,onPresence:observe,workoutReady:()=>true,workoutSolo:()=>true,onStatus:(text,state)=>{
     if(scanning&&state==='error'){stop();hint.textContent=text}
    }})
    tracker.start()
@@ -19262,7 +19357,7 @@ window.fitnessTwin=(()=>{
   if(dialog.open)draw()
   return {height:metrics.height,referenceHeight:ref}
  }
- return {previewSnapshot,open,observe,bodySample,dimensions,get profile(){return current},get scale(){return current?.scale??1},get torso(){return current?.torso}}
+ return {previewSnapshot,open,observe,bodySample,dimensions,accept32(data){apply({...source,...data,fromScan:true},!cloud)},get profile(){return current},get scale(){return current?.scale??1},get torso(){return current?.torso}}
 })()
 
 // Estimated gross energy for accepted camera time only. Activity codes from
@@ -20967,13 +21062,25 @@ const routine23=(()=>{
   ['Walk','Walk in place','Take four to six alternating steps in place. Keep your ankles in view.','Walk in place. Take four to six alternating steps.'],
   ['Arms','Raise both arms','Lift both arms out to the sides to a comfortable height. Hold them there.','Lift both arms out to the sides and hold.'],
   ['Bend','Lean forward','Bend forward a little at the hips and hold. Keep both knees in view.','Lean forward a little at the hips and hold.'],
-  ['Sit','Sit on a chair','Use a stationary chair with your feet on the floor. Keep your torso and legs visible and hold.','Sit on a chair with both feet on the floor. Hold still.']
+  ['Sit','Sit on a chair','Use a stationary chair with your feet on the floor. Keep your torso and legs visible and hold.','Sit on a chair with both feet on the floor. Hold still.'],
+  ['Side','Turn sideways','Turn to either side. Stand straight and keep both legs visible. Skip if the far knee is hidden.'],
+  ['Left','Left knee','Lift your left knee comfortably. Keep your right heel and toes visible. Use support or skip.'],
+  ['Right','Right knee','Lift your right knee comfortably. Keep your left heel and toes visible. Use support or skip.'],
+  ['Squat','Controlled squat','Start upright, bend both knees comfortably and return to standing. Use support or skip.'],
+  ['Rise','Sit to stand','Start seated on the same stationary chair. Rise to standing if comfortable or skip.'],
+  ['Depth','Check near and far','Face forward. If space allows, walk a short distance toward the camera and return to your starting spot.']
  ]
+ // Keep stage IDs stable across older calibrations. This order groups the
+ // two supported knee lifts and the seated tasks together.
+ const order=[0,2,5,6,7,1,3,8,4,9,10]
+ const profile=()=>cloud?link.profile:window.fitnessTwin?.profile||{}
+ const inches=()=>profile().unit==='us'
+ let fitHeight=null,queue=[]
  const dialog=document.createElement('dialog')
  dialog.id='cal16';dialog.setAttribute('aria-labelledby','cal16Title')
- dialog.innerHTML=`<div class="c16Head"><div><small>PERSONAL FIT &nbsp; / &nbsp; MOTION</small><h2 id=cal16Title>Movement calibration</h2></div>
+ dialog.innerHTML=`<div class="c16Head"><div><small>PERSONAL FIT &nbsp; / &nbsp; MOTION</small><h2 id=cal16Title>Guided fit &amp; movement</h2></div>
    <button id=cal16Close aria-label="Close calibration">Close</button></div>
-   <div id=cal16Track>${steps.map(([k],i)=>`<div id=cal16Tab${i}><i></i>${k}</div>`).join('')}</div>
+   <div id=cal16Track>${order.map(i=>`<div id=cal16Tab${i}><i></i>${steps[i][0]}</div>`).join('')}</div>
    <div class=c16Layout><div id=cal16Screen>
     <canvas id=cal16Video width=640 height=400 hidden aria-label="Camera and joint preview"></canvas>
     <div id=cal16Guide><svg viewBox="0 0 280 176" role="img" aria-label="Five poses for movement calibration">
@@ -20987,10 +21094,17 @@ const routine23=(()=>{
      <circle cx=203 cy=66 r="7"/><path d="M195 72L176 95L185 113L180 133H188M191 76L201 90L203 107" fill="none"/>
      <circle cx=235 cy=66 r="7"/><path d="M235 76V110H256V133H263M235 83L241 97L253 100" fill="none"/>
      <path stroke="#70b9ad" stroke-width=2 d="M227 87V134M227 114H248V134" fill="none"/></g>
-     <g fill="#90aea0" font-size=9 font-family=monospace text-anchor=middle>${steps.map(([k],i)=>`<text x="${[32,82,136,188,244][i]}" y=154>${k}</text>`).join('')}</g>
+     <g fill="#90aea0" font-size=9 font-family=monospace text-anchor=middle>${steps.slice(0,5).map(([k],i)=>`<text x="${[32,82,136,188,244][i]}" y=154>${k}</text>`).join('')}</g>
     </svg></div>
     <div id=cal16Count hidden></div></div>
     <div class=c16Copy><strong id=cal16Step></strong><p id=cal16Cue></p>
+    <div id=cal16Setup>
+     <label>Choose a step <select id=cal16Target><option value=all>Full setup</option>${order.map(i=>`<option value="${i}">${steps[i][1]}</option>`).join('')}</select></label>
+     <div id=cal16FitFields>
+      <label><input type=checkbox id=cal16Fit> Estimate my 3D fit while standing</label>
+      <label>Measured height <input id=cal16Height type=number step=any inputmode=decimal><span id=cal16Unit></span></label>
+     </div>
+    </div>
     <div id=cal16Meters hidden><progress id=cal16Progress max=1 value=0></progress><div id=cal16Stats></div></div>
     <div id=cal16Note role=status aria-live=polite></div><div id=cal16Values></div>
     <label class=c16Voice><input type=checkbox id=cal16Voice> Speak directions</label>
@@ -21001,12 +21115,24 @@ const routine23=(()=>{
     <p id=cal16Privacy></p>`
  document.body.append(dialog)
  const video=get('Video'),voice=get('Voice'),progress=get('Progress'),summary=get('Values')
- const valid=x=>x?.v===1&&Number.isFinite(x.standKnee)&&Number.isFinite(x.standLean)&&Number.isFinite(x.noise)
+ const valid=x=>[1,2].includes(x?.v)&&Number.isFinite(x.standKnee)&&Number.isFinite(x.standLean)&&Number.isFinite(x.noise)
  let saved=null
  try{
   const x=cloud?link.profile.calibration:offline?null:JSON.parse(studioStorage.getItem(guestKey))
   if(valid(x))saved=Object.freeze({...x})
  }catch{}
+ function setup(){
+  const unit=inches()?'in':'cm',h=profile().height
+  const input=get('Height')
+  input.min=130/(inches()?2.54:1);input.max=220/(inches()?2.54:1)
+  input.value=h?+(h/(inches()?2.54:1)).toFixed(3):''
+  label('Unit',unit)
+  get('Fit').checked=!!h&&!profile().shoulders
+  get('Target').value='all'
+  get('FitFields').hidden=false
+ }
+ get('Target').onchange=()=>{get('FitFields').hidden=!['all','0'].includes(get('Target').value)}
+ get('Height').oninput=()=>{get('Fit').checked=true}
  const ids=[11,12,13,14,15,16,23,24,25,26,27,28]
  const vec=(a,b)=>[b.x-a.x,b.y-a.y,b.z-a.z]
  const midpoint=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2,z:(a.z+b.z)/2})
@@ -21017,10 +21143,15 @@ const routine23=(()=>{
  const avg=(a,b)=>(a+b)/2
  function sample(view,step){
   const {landmarks:p,world:w,fusion:f,t}=view
+  const issue=Calibration32.solo(view)
+  if(issue)throw Error(issue)
+  if(view.phoneMotion)throw Error('Choose a camera with video to check that only one person is in view.')
   if(!p||!w||view.state==='empty')throw Error('Waiting for one person in the camera view.')
   if(f&&(!f.aligned||f.count<2||f.quality?.filter(x=>x.state==='Aligned').every(x=>x.residual>28)))
    throw Error('Waiting for camera alignment. Face the main camera with shoulders and hips visible.')
-  const check=step===4||step===3||step===1?ids.filter(i=>i<=12||i>=23):ids
+  const check=step===0||step===2?ids:ids.filter(i=>i<=12||i>=23)
+  if([6,7].includes(step))check.push(...(step===6?[30,32]:[29,31]))
+  if([8,9,10].includes(step))check.push(29,30,31,32)
   if(!check.every(i=>p[i]?.visibility>=.53&&p[i].x>.005&&p[i].x<.995&&p[i].y>.005&&p[i].y<.995&&w[i]&&[w[i].x,w[i].y,w[i].z].every(Number.isFinite)))
    throw Error('Move into better light or step back. Keep '+(step===0||step===2?'both arms and feet':'your shoulders, hips and feet')+' in view.')
   const quality=check.reduce((v,i)=>v+p[i].visibility,0)/check.length
@@ -21042,9 +21173,22 @@ const routine23=(()=>{
    throw Error('Stand facing the camera with both arms at your sides.')
   if(step===1&&(lean>40||Math.min(a.hip,b.hip)>53))throw Error('Walk in place with your torso upright.')
   if(step===2&&(Math.min(a.arm,b.arm)<50||lean>34||hip>46))throw Error('Raise both arms together or skip this step.')
-  if(step===3&&(lean<(samples[0]?.values.standLean||0)+10||lean>80||knee>60))throw Error('Lean your torso forward slightly and hold, or skip.')
+  if(step===3&&(lean<(samples[0]?.values.standLean??saved?.standLean??0)+10||lean>80||knee>60))throw Error('Lean your torso forward slightly and hold, or skip.')
   if(step===4&&(hip<48||knee<36||lean>62||Math.abs(p[25].y+p[26].y-p[23].y-p[24].y)>.57))throw Error('Sit on a chair and keep both knees and ankles in view.')
-  return {t,quality:Math.min(1,quality),views:Math.min(4,f?.count||1),size,lean,knee,hip,arm,
+  const turn=Math.abs(Calibration32.yaw(w))
+  const torso=(p[23].y+p[24].y-p[11].y-p[12].y)/2
+  if(step===5&&(turn<58||turn>120||lean>25||knee>35))throw Error('Turn sideways and stand tall, or skip.')
+  if(step===6||step===7){
+   const left=step===6,lift=left?a:b,other=left?b:a
+   if(turn>40||lean>32||lift.hip<25||lift.knee<24||other.knee>35||
+      p[left?26:25].y-p[left?25:26].y<.08*torso)throw Error('Lift only the '+(left?'left':'right')+' knee. Keep the other foot planted.')
+  }
+  if((step===8||step===9)&&(Math.abs(a.knee-b.knee)>25||lean>60))throw Error('Keep both knees visible and move evenly.')
+  if(step===10&&(turn>35||lean>24||torso<.1))throw Error('Face forward and keep both feet in view.')
+  const fit=step===0&&fitHeight?window.fitnessTwin.bodySample({...view,state:'person',seated:false},fitHeight):null
+  return {t,turn,torso,fit,source:view.source32||(f?'multi':'camera'),left:a.knee,right:b.knee,
+   footX:(p[27].x+p[28].x)/2,feet:(p[27].y+p[28].y)/2,
+   quality:Math.min(1,quality),views:Math.min(4,f?.count||1),size,lean,knee,hip,arm,
    positions:check.map(i=>w[i]),stride:(w[27].y-w[28].y)/size,
    kneeGap:a.knee-b.knee,peak:Math.max(a.knee,b.knee)}
  }
@@ -21069,13 +21213,15 @@ const routine23=(()=>{
   get('Count').hidden=true;summary.hidden=livePhase;summary.replaceChildren()
   for(const key of ['Start','Retry','Close','Reset','Next','Save','Skip'])get(key).disabled=persisting
   get('Start').hidden=livePhase||offline
-  get('Skip').hidden=!livePhase||!stage
+  get('Setup').hidden=livePhase||offline
+  get('Target').disabled=!saved&&!samples[0]
+  get('Skip').hidden=!livePhase||(!stage&&!saved&&!samples[0])
   get('Retry').hidden=!livePhase
-  get('Next').hidden=!livePhase||!samples[0]
-  get('Save').hidden=!review||!samples[0]||offline
+  get('Next').hidden=!livePhase||!samples.some(Boolean)
+  get('Save').hidden=!review||!samples.some(Boolean)||offline
   get('Reset').hidden=!saved||livePhase||offline
   dialog.scrollTop=0
-  get('Start').textContent=review?'Start over':live?'Use live camera':'Start camera'
+  get('Start').textContent=review?'Retake selection':live?'Use live camera':'Start camera'
   voice.parentNode.hidden=review||offline
   for(let i=0;i<steps.length;i++){
    get('Tab'+i).classList.toggle('active',livePhase&&i===stage)
@@ -21098,13 +21244,7 @@ const routine23=(()=>{
   release();phase='intro';samples=[]
   if(dialog.open)dialog.close()
  }
- function result(){
-  const records=samples.filter(Boolean)
-  const frames=records.reduce((n,r)=>n+r.n,0)
-  return {v:1,time:Date.now(),views:Math.min(...records.map(r=>r.views)),frames,
-    quality:+(records.reduce((n,r)=>n+r.quality*r.n,0)/frames).toFixed(3),
-    ...Object.assign({},...records.map(r=>r.values))}
- }
+ function result(){return Calibration32.merge(saved,samples.filter(Boolean))}
  function render(data){
   if(!data)return
   const item=(name,detail)=>{
@@ -21120,45 +21260,67 @@ const routine23=(()=>{
   if(data.bendLean!=null)item('Forward lean',data.bendLean+'°')
   if(data.seatKnee!=null)item('Seated knee / hip',data.seatKnee+'° / '+data.seatHip+'°')
   if(data.seatLean!=null)item('Seated lean',data.seatLean+'°')
+  for(const [k,name,u] of [['sideTurn','Side turn','°'],['leftKnee','Left knee','°'],['rightKnee','Right knee','°'],['squatKnee','Squat peak','°'],['riseSeconds','Sit to stand',' s'],['depthRatio','Near / far · relative only','×']])
+   if(data[k]!=null)item(name,data[k]+u)
+  const fit=samples[0]?.fit
+  if(fit){
+   const measure=v=>inches()?rounded(v/2.54)+' in':rounded(v)+' cm'
+   for(const [k,v] of Object.entries(fit)){
+    const old=profile()[k]
+    item(({height:'Height',shoulders:'Shoulder width',hipWidth:'Hip width',upper:'Upper arm',fore:'Forearm',thigh:'Thigh',shin:'Shin'})[k],
+      (old?measure(old)+' → ':'')+measure(v))
+   }
+  }
+  if(data.steps)for(const i of order){
+   const id=steps[i][0],r=data.steps[id]
+   const changed=samples[i]&&saved?Calibration32.groups[id].filter(k=>saved[k]!=null&&saved[k]!==data[k])
+    .map(k=>saved[k]+' → '+data[k]).join(' · '):''
+   item(id+(samples[i]?' · new':r?' · kept':''),r?(changed?changed+' · ':'')+
+    new Date(r.time).toLocaleDateString()+' · '+Math.round(r.quality*100)+'% · '+r.source:'Skipped')
+  }
  }
  function intro(hint){
-  showPhase('intro')
-  label('Step',saved?'Your saved baseline':'Five movements · about a minute')
-  label('Cue','Use a full-body view and leave room to lift your arms. Have a chair nearby. Standing is required. Skip any other movement you prefer.')
-  notify(offline?'Your saved profile is unavailable. Reopen Training when connected.':hint||(
-    live?'Use the active Training camera or aligned views. Recording and video playback must be off.':
-    'For several views, start tracking in Training cameras first. Leave recording off.'))
+  setup();showPhase('intro')
+  label('Step',saved?'Your saved baseline':'Your personal setup')
+  label('Cue','Check your height for an optional 3D fit. Use a full-body view and a stable chair if available. Only the first standing sample is required.')
+  notify(offline?'Your saved profile is unavailable. Reopen Workout when connected.':hint||(
+    live?'Use the active camera or aligned views. Recording and video playback must be off.':
+    'Choose the main camera in Workout first. Leave recording off.'))
   render(saved)
  }
  function review(){
   release(true)
-  if(!samples[0]){intro('No measurements were saved.');return}
+  if(!samples.some(Boolean)){intro('No measurements were saved.');return}
+  get('Target').value=String(samples.findLastIndex(Boolean));get('Target').onchange()
   showPhase('review')
   label('Step','Review your baseline')
-  label('Cue','These are motion estimates, including flexion from straight and lean from vertical. Saving replaces any previous baseline.')
+  label('Cue','Review your estimates. Choose a step to retake it. Saving updates the new steps only. A new camera still needs a floor check.')
   const n=samples.filter(Boolean).length
-  notify(n+' of 5 movements captured. '+(n===5?'All steps complete.':'Skipped steps use standard settings.'))
+  notify(n+' of '+steps.length+' steps captured. '+(n===steps.length?'All steps complete.':'Unchanged steps keep their previous measurements.'))
   render(result());say('Review your motion measurements, then choose Save calibration.')
  }
  function prompt(index,delay){
   if(index===steps.length){review();return}
   stage=index
   showPhase('capture')
-  const [name,title,cue,spoken]=steps[index]
-  label('Step',(index+1)+' / 5  ·  '+title);label('Cue',cue)
+  const [,title,cue]=steps[index]
+  label('Step',(order.indexOf(index)+1)+' / '+steps.length+'  ·  '+title);label('Cue',cue)
   clearRun();startAt=delay;lastNotice='';spokenAt=now()
   get('Count').hidden=false;label('Count',String(Math.ceil(delay)))
   label('Stats','Waiting for a clear view')
   notify(index?'Get ready to move.':'The countdown begins when the camera is ready.')
-  say(spoken)
+  say(cue)
  }
- function advance(){prompt(stage+1,stage===3?4:2)}
+ function advance(){prompt(queue.shift()??steps.length,stage===8?4:2)}
  function update(view){
   if(phase!=='capture'||!dialog.open||document.hidden)return
   const t=view.t
   if(!Number.isFinite(t)||t<=previous)return
   previous=t
+  const issue=Calibration32.solo(view)||Calibration32.body(view.landmarks,'torso',view.aspect)
+  if(issue){clearRun();startAt=2;get('Count').hidden=true;label('Stats','Preview only');notify(issue,true);return}
   if(startAt>0){
+   get('Count').hidden=false
    startedAt=t;startAt=-startAt
   }
   const left=-startAt-(t-startedAt)
@@ -21167,13 +21329,13 @@ const routine23=(()=>{
   let f
   try{f=sample(view,stage)}
   catch(e){
-   if(run.length&&t-run.at(-1).t>.32)clearRun()
+   clearRun()
    label('Stats','Reacquiring pose');notify(e.message,true);return
   }
   const last=run.at(-1)
-  if(last&&(t-last.t>.43||f.views!==last.views||Math.abs(f.size/last.size-1)>.16))clearRun()
+  if(last&&(t-last.t>.43||f.views!==last.views||f.source!==last.source||Math.abs(f.size/last.size-1)>.16))clearRun()
   if(run.length&&t-run.at(-1).t<.04)return
-  const test=stage===1
+  const test=stage===1||stage>=8
   if(!test&&run.length){
    const z=run.at(-1)
    if(jitter(f,z)>.078||Math.abs(f.knee-z.knee)>17||Math.abs(f.arm-z.arm)>18||Math.abs(f.lean-z.lean)>11){
@@ -21183,7 +21345,12 @@ const routine23=(()=>{
   run.push(f)
   if(run.length>225)run.shift()
   const dt=t-run[0].t
-  if(test){
+  let dynamic
+  if(stage>=8){
+   dynamic=Calibration32.transition(stage,run)
+   if(dynamic.reset){clearRun();notify(dynamic.tip,true);return}
+   progress.value=dynamic.progress;notify(dynamic.tip,true)
+  }else if(test){
    const dir=Math.abs(f.kneeGap)>12?Math.sign(f.kneeGap):Math.abs(f.stride)>.095?-Math.sign(f.stride):0
    const prior=strides.at(-1)
    if(dir&&(!prior||prior.dir!==dir&&t-prior.t>=.22)){
@@ -21195,7 +21362,7 @@ const routine23=(()=>{
    progress.value=Math.min(1,strides.length/4,run.length/10,dt/1.2)
    notify(strides.length+' of 4 alternating steps. Keep walking in place.',!strides.length)
   }else{
-   progress.value=Math.min(1,run.length/9,dt/1.4)
+   progress.value=Math.min(1,run.length/(f.fit?16:9),dt/(f.fit?1.65:1.4))
    notify('Hold still · '+Math.round(progress.value*100)+'%')
   }
   label('Stats',f.views+' view'+(f.views>1?'s':'')+' · '+Math.round(f.quality*100)+'% joint visibility')
@@ -21213,8 +21380,17 @@ const routine23=(()=>{
     cadence:Math.round(60/median(strides.slice(1).map((step,i)=>step.t-strides[i].t)))}:
    stage===2?{armRaise:rounded(arm)}:
    stage===3?{bendLean:rounded(lean)}:
-   {seatKnee:rounded(knee),seatHip:rounded(med('hip')),seatLean:rounded(lean)}
-  samples[stage]={values,n:run.length,quality:med('quality'),views:f.views}
+   stage===4?{seatKnee:rounded(knee),seatHip:rounded(med('hip')),seatLean:rounded(lean)}:
+   stage===5?{sideTurn:rounded(med('turn'))}:stage===6?{leftKnee:rounded(med('left'))}:
+   stage===7?{rightKnee:rounded(med('right'))}:dynamic.values
+  let fit
+  if(f.fit){
+   const estimate=Calibration32.estimate(run.map(x=>x.fit))
+   if(estimate.spread>.045){clearRun();notify('The measurements varied. Hold still and face forward.',true);return}
+   fit={height:fitHeight,...Object.fromEntries(Object.entries(estimate.values).map(([k,v])=>[k,rounded(v)]))}
+   try{window.fitnessTwin.dimensions(fit)}catch(e){clearRun();notify(e.message,true);return}
+  }
+  samples[stage]={name:steps[stage][0],values,n:run.length,quality:med('quality'),views:f.views,time:Date.now(),source:f.source,fit}
   advance()
  }
  function observe(view){
@@ -21229,18 +21405,27 @@ const routine23=(()=>{
   return true
  }
  function fail(text){
+  if(samples.some(Boolean)){review();notify(text);return}
   release();samples=[];intro(text)
  }
  function begin(){
   if(persisting||offline)return
   const recordingSession=sessionCamera.recording??(!document.getElementById('sessionTake').hidden&&document.getElementById('sessionDownload').hidden)
-  if(live&&(mode!==1||recordingSession||workspaceMode!=='training'||recording||freeMoves.recording||window.trainingRoutine?.active)){
-   notify('Finish playback or recording first. Use a Training camera to calibrate.');return
+  if(live&&(mode!==1||recordingSession||!['workout','training'].includes(workspaceMode)||workoutCoach.paired||recording||freeMoves.recording||window.trainingRoutine?.active)){
+   notify('Stop playback, paired tracking or recording first. Use a solo camera in Workout.');return
   }
-  release();samples=[];previous=-Infinity
+  const choice=get('Target').value
+  queue=choice==='all'?[...order]:[+choice]
+  fitHeight=null
+  if(queue.includes(0)&&get('Fit').checked){
+   const h=get('Height').valueAsNumber*(inches()?2.54:1)
+   fitHeight=+(h.toFixed(2))
+   if(!(fitHeight>=130&&fitHeight<=220)){notify('Enter your measured height or turn off the optional 3D fit.');return}
+  }
+  release();if(phase!=='review')samples=[];previous=-Infinity
   const ticket=session
   borrowed=live
-  prompt(0,5)
+  prompt(queue.shift(),5)
   if(borrowed){
    const monitor=()=>{
     if(!live||!tracker.running){fail('The active camera stopped. Restart calibration.');return}
@@ -21265,22 +21450,30 @@ const routine23=(()=>{
   if(persisting||offline)return
   persisting=true;dialog.inert=true
   try{
-   if(cloud)await link.saveCalibration(data)
+   const fit=data&&samples[0]?.fit
+   if(cloud)await link.saveCalibration(data,fit)
    else if(data)studioStorage.setItem(guestKey,JSON.stringify(data))
    else studioStorage.removeItem(guestKey)
+   if(fit)window.fitnessTwin.accept32(fit)
    saved=data?Object.freeze({...data}):null
    samples=[];intro(data?'Saved. The new calibration applies to subsequent tracking.':'Saved calibration cleared.')
    window.dispatchEvent(new CustomEvent('fitness-calibration',{detail:{active:!!data}}))
-  }catch(e){notify(e.message||'Unable to save. Reopen Training and retry.')}
+  }catch(e){notify(e.message||'Unable to save. Reopen Workout and retry.')}
   finally{persisting=false;dialog.inert=false;for(const id of ['Start','Retry','Close','Reset','Next','Save','Skip'])get(id).disabled=false}
  }
  function open(){
   if(dialog.open||persisting)return
+  // A manual twin edit can invalidate just the height-dependent fit while
+  // this studio is open. Retake against the latest local account snapshot.
+  if(cloud){
+   const current=link.profile.calibration
+   saved=valid(current)?Object.freeze({...current}):null
+  }
   samples=[];stage=0
   voice.checked=document.getElementById('speakMoves')?.checked||false
   voice.disabled=false
   voice.parentNode.lastChild.textContent=' Speak directions'
-  label('Privacy',cloud?'Only the motion summary syncs to your Fitness profile. No video or raw landmarks are saved by calibration.':
+  label('Privacy',cloud?'Only approved dimensions and movement summaries sync to your Fitness profile. No video or raw landmarks are saved by calibration.':
    offline?'Reconnect to edit your baseline.':'Guest calibration stays on this device. No photos or raw landmarks are saved.')
   intro();dialog.showModal();dialog.scrollTop=0
  }
@@ -21289,9 +21482,9 @@ const routine23=(()=>{
  get('Retry').onclick=()=>prompt(stage,3)
  get('Skip').onclick=advance
  get('Next').onclick=review
- get('Save').onclick=()=>{if(samples[0])apply(result())}
+ get('Save').onclick=()=>{if(samples.some(Boolean))apply(result())}
  get('Reset').onclick=()=>{if(confirm('Clear your saved movement calibration?'))apply(null)}
- voice.onchange=()=>{if(voice.checked)say(phase==='capture'?steps[stage][3]:'Spoken directions are on.');else{coach.hush();speaking=false}}
+ voice.onchange=()=>{if(voice.checked)say(phase==='capture'?steps[stage][2]:'Spoken directions are on.');else{coach.hush();speaking=false}}
  dialog.addEventListener('cancel',e=>{e.preventDefault();stop()})
  dialog.addEventListener('close',()=>{if(!dialog.open)stop()})
  document.addEventListener('visibilitychange',()=>{if(document.hidden&&phase==='capture')fail('Camera paused when this page was hidden. Restart to continue.')})
@@ -24209,7 +24402,7 @@ window.motionKey17=async function(id,hex){
    if(s!==epoch){signal('phone-close',{id:link.id}).catch(()=>{});return}
    closeLink=link.id
    const until=performance.now()+link.ttl*1000
-   const url=new URL(sideAngle?'phone.html?v=310&angle=side':'phone.html?v=310',location.href);url.hash=link.id+'.'+link.invite
+   const url=new URL(sideAngle?'phone.html?v=320&angle=side':'phone.html?v=320',location.href);url.hash=link.id+'.'+link.invite
    const key=motion?await motionKey17(link.id):null
    if(s!==epoch)return
    if(motion)url.hash+='.'+key.hex
@@ -24636,7 +24829,10 @@ window.motionKey17=async function(id,hex){
  const options=box('recordLine',record)
  // Delay is temporarily moved into the custom exercise editor while teaching.
  const sources=box('sourceActions',fileLabel)
- if(workspaceMode==='workout')sources.append($('delay'));else options.append($('delay'))
+ if(workspaceMode==='workout'){
+  sources.append($('delay'),$('viewTask32'),$('wdLab32'))
+  view.append($('wdView32'))
+ }else options.append($('delay'))
  $('listPrimary').setAttribute('title','Find camera inputs')
  $('listPrimary').setAttribute('aria-label','Find camera inputs')
  $('listPrimary').innerHTML=icon('M20 5v6h-6M4 19v-6h6M5 8a8 8 0 0 1 14.7 2M19 16a8 8 0 0 1-14.7-2')
@@ -25373,7 +25569,7 @@ window.workoutRecordings=(()=>{
  const phone=window.fitnessPhone17, PHONE=phone.id, MOTION='vp3-phone-pose-17', WINDOW='vp3-hdmi-window'
  const devices=navigator.mediaDevices, panel=document.createElement('section')
  panel.id='mainSources'
- panel.innerHTML=`<div class=mainHeading><label for=primaryCamera>Main camera<span class=buildTag aria-hidden=true>R31</span></label><button id=mainToggle type=button>Preview</button><span id=mainOn hidden>Live</span></div>
+ panel.innerHTML=`<div class=mainHeading><label for=primaryCamera>Main camera<span class=buildTag aria-hidden=true>R32</span></label><button id=mainToggle type=button>Preview</button><span id=mainOn hidden>Live</span></div>
   <div id=mainSelect></div><button type=button id=useMap28 hidden></button>
   <p id=mainScan role=status hidden></p>
   <p id=mainHint role=status hidden></p>
@@ -26004,7 +26200,7 @@ window.session28=(()=>{
  paint()
  return {interrupt,checkpoint,canStart,capture,paint,resumeLog,report,outcome,step,get interrupting(){return interrupting}}
 })()
-window.fitnessBuild=310
+window.fitnessBuild=320
 intro.finish()
 
 </script></body></html>

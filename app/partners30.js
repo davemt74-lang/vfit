@@ -99,6 +99,7 @@ window.partners30=(()=>{
   const enrolled=h.info.state==='joined'
   // Intentionally omit the team result, free text and other person's counts.
   const fields=enrolled?{id,reps:result.reps,seconds:result.activeSeconds}:{id}
+  if(enrolled&&h.info.learn32===true&&result.cues32?.length)fields.cues32=result.cues32
   if(h.retry)return deliver(h,h.retry.action,h.retry.fields)
   return deliver(h,enrolled?'finish':'revoke',fields)
  }
@@ -215,12 +216,15 @@ window.partners30=(()=>{
   consent.append(check,document.createTextNode('I am the second participant. Send my active time and reps to '+user.name+' on this account for review.'))
   const submit=element('button','Join as partner','primary')
   submit.type='submit'
-  form.append(label,consent,submit)
+  const review=element('label','','p30Check'),learn=element('input')
+  learn.type='checkbox'
+  review.append(learn,document.createTextNode('Optional. Send up to 12 of my rep ranges, times, exercises, sides and stations for private review. I choose what to learn later.'))
+  form.append(label,consent,review,submit)
   form.onsubmit=e=>{
    e.preventDefault()
    act(v,async()=>{
     const code=input.value.replace(/[\s-]/g,'').toUpperCase()
-    await request(v.member,'join',{code,consent:check.checked})
+    await request(v.member,'join',{code,consent:check.checked,...(learn.checked?{learn32:true}:{})})
     form.reset()
     await inbox(v)
    })
@@ -257,16 +261,40 @@ window.partners30=(()=>{
    if(seconds===0){
     choice.hidden=true
     activity.disabled=true
-    card.append(line('Reps only. No active time or calories will be added. Decline if no rep was completed.'))
+    card.append(line('Reps only. No active time or calories will be added. Decline if no rep was completed. VP3 Specialist requires at least one active second.'))
+   }
+   if(seconds>0&&seconds<1)card.append(line('VP3 Specialist requires at least one active second.'))
+   const options=[]
+   if(item.cues32?.length){
+    card.append(line('Optional private learning. Select only your own reps. They stay on this device unless you enabled Partner reps sync.'))
+    for(const cue of item.cues32){
+     const field=element('label','','p30Check'),check=element('input')
+     check.type='checkbox'
+     field.append(check,document.createTextNode([cue.drill,cue.side,cue.station,Math.round(cue.range)+'°',cue.tempo.toFixed(2)+' s'].join(' · ')))
+     card.append(field);options.push({check,cue})
+    }
    }
    const approve=button('Save to my history',async()=>{
     if(!count.reportValidity())return
     await account.pull()
     if(account.sync!=='synced')throw Error('Resolve your workout sync in My account and try again.')
-    await request(v.member,'approve',{id,consent:true,reps:count.valueAsNumber,activity:activity.value})
+    const selected=options.filter(x=>x.check.checked)
+    if(selected.length>count.valueAsNumber)throw Error('Choose no more examples than the completed reps.')
+    const storage=account.storage
+    const {workout32}=await request(v.member,'approve',{id,consent:true,reps:count.valueAsNumber,activity:activity.value})
+    let lesson=''
+    if(selected.length&&account.session===v.member){
+     try{
+      if(!workout32)throw Error()
+      const saved=JSON.parse(storage.getItem('pair31.examples')||'[]')
+      for(const {cue} of selected)saved.push({...cue,id:workout32+'-'+saved.length,workout:workout32,start:0,end:cue.tempo})
+      storage.setItem('pair31.examples',JSON.stringify(saved.slice(-72)))
+      lesson=' Saved your selected examples.'
+     }catch{lesson=' Your examples could not be saved on this device.'}
+    }
     await account.pull()
     await inbox(v)
-    show(v,account.sync==='synced'?'Saved to your workout history.':'Saved. Sync again in My account to refresh this device.')
+    show(v,(account.sync==='synced'?'Saved to your workout history.':'Saved. Sync again in My account to refresh this device.')+lesson)
    },true)
    card.append(label,choice,row(approve,decline))
   }else card.append(row(decline))
