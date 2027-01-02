@@ -32,7 +32,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'HEAD') exit;
 <link rel="stylesheet" href="business.css?v=280">
 <link rel="stylesheet" href="calendar.css?v=280">
 <link rel="stylesheet" href="booking.css?v=280">
-<link rel="stylesheet" href="food.css?v=290">
+<link rel="stylesheet" href="food.css?v=321">
 <link rel="stylesheet" href="nutrition29.css?v=290">
 <link rel="stylesheet" href="meal-plan29.css?v=290">
 <link rel="stylesheet" href="partners30.css?v=320">
@@ -167,11 +167,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'HEAD') exit;
 <script src="food-staples.js?v=281"></script>
 
 <script src="meal-storage29.js?v=290"></script>
-<script src="food-editor29.js?v=290"></script>
+<script src="food-editor29.js?v=321"></script>
 <script src="nutrition29.js?v=290"></script>
 <script src="nutrition-share29.js?v=290"></script>
 <script src="meal-plan29.js?v=290"></script>
-<script src="food.js?v=290"></script>
+<script src="food.js?v=321"></script>
 <script src="body15.js?v=320"></script>
 <script src="home/landing.js?v=281"></script>
 <script src="store.js?v=280"></script>
@@ -179,6 +179,6 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'HEAD') exit;
 <script src="booking.js?v=280"></script>
 <script src="calendar.js?v=280"></script>
 <script src="partners30.js?v=320"></script>
-<script src="dashboard.js?v=320"></script>
+<script src="dashboard.js?v=321"></script>
 </body>
 </html>

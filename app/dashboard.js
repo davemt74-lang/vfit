@@ -5,9 +5,12 @@
  // The fragment contains no photo, user ID, session or destination URL.
  const mealKey='vp3.fitness.meal-return'
  const mealPattern=/^[0-9]{10}\.[a-f0-9]{32}\.[a-f0-9]{64}$/
+ let quickMeal=false
  function takeMealLink(){
+  quickMeal=false
   if(!location.hash.startsWith('#upload-meal/'))return ''
   const proof=location.hash.slice('#upload-meal/'.length)
+  quickMeal=new URLSearchParams(location.search).get('camera')==='meal'
   history.replaceState({},'',location.pathname+'#upload-meal')
   return mealPattern.test(proof)?proof:''
  }
@@ -18,7 +21,11 @@
   const pending=sessionStorage.getItem(mealKey)
   sessionStorage.removeItem(mealKey)
   const status=new URLSearchParams(location.search).get('vp3')
-  if(['signed-in','activated','linked-review','linked-pending'].includes(status)&&mealPattern.test(pending))mealLink=pending
+  if(['signed-in','activated','linked-review','linked-pending'].includes(status)&&pending){
+   quickMeal=pending.startsWith('camera:')
+   const proof=quickMeal?pending.slice(7):pending
+   if(mealPattern.test(proof))mealLink=proof
+  }
  }catch{}
  const personal=window.fitnessBody,account=window.fitnessAccount,$=id=>document.getElementById(id)
  const guestPage=window.fitnessLanding,store=window.fitnessStore
@@ -779,7 +786,7 @@
   view.innerHTML=!user()?sign(name==='register'?'register':'login'):Object.hasOwn(calendarRoutes,name)?crumb(calendarRoutes[name])+'<div id="calendar27"></div>':personal.routes.includes(name)?crumb(personal.title(name))+'<div id=personal15></div>':name==='home'?home():Object.hasOwn(modes,name)?landing(name):name.startsWith('admin')?admin(name):
    name==='account'?profile():name==='ai'?crumb('AI review')+'<div id="assist"></div>':sign(name)
   document.title='VP3 Fitness · '+(view.querySelector('h1')?.textContent||'Dashboard')
-  if(personal.routes.includes(name))personal.mount($('personal15'),name,{request,toast,phoneProof})
+  if(personal.routes.includes(name))personal.mount($('personal15'),name,{request,toast,phoneProof,quickMeal:!!phoneProof&&quickMeal})
   if(name==='home'&&user()){
    personal.welcome()
    window.fitnessCalendar.reminders($('calendarNotice27'),account.api)
@@ -981,7 +988,7 @@
     const url=new URL(v.url)
     if(url.origin!=='https://vp3.me')throw Error('Unexpected VP3 destination.')
     try{
-     if(action==='vp3-login'&&mealLink)sessionStorage.setItem(mealKey,mealLink)
+     if(action==='vp3-login'&&mealLink)sessionStorage.setItem(mealKey,(quickMeal?'camera:':'')+mealLink)
      else sessionStorage.removeItem(mealKey)
      if(action==='vp3-login'&&planReferral())sessionStorage.setItem(referralKey,String(Date.now()+15*60000))
      else sessionStorage.removeItem(referralKey)

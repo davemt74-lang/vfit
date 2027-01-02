@@ -185,7 +185,7 @@ window.fitnessFoodEditor29=(()=>{
    const ticket=generation
    canvas.toBlob(file=>{if(live()&&ticket===generation)(file?accept(file,capturedAt):status('Try another photo.',true))},'image/jpeg',.92)
   }
-  return stop
+  return Object.assign(stop,{start})
  }
  function quantities({$,rows,live,apply}){
   const host=$('fdQuantities')
