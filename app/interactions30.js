@@ -1,4 +1,4 @@
-// R31. Local evidence only. Projected gestures and proximity are review cues.
+// R32. Local evidence only. Projected gestures and proximity are review cues.
 // Neither can verify touch, assistance, load, a participant or a safe lift.
 (function(root){
 'use strict'
@@ -17,18 +17,20 @@ function angle(v,[a,b,c]){
 }
 function triplet(view,matched,indices){
  // Never combine landmarks from different cameras to complete one angle.
- const p=angle(matched?.primary||view,indices),q=angle(matched?.secondary,indices)
+ const p=angle(matched?.primary||view,indices),q=matched?.body===false?undefined:angle(matched?.secondary,indices)
  if(finite(p)&&finite(q)&&Math.abs(p-q)>25)return
  return p??q
 }
-function trimCount(timeline,bounds){
+function trimCount(timeline,bounds,excluded=[]){
  const [lo,hi]=bounds||[-Infinity,Infinity]
- return (timeline||[]).filter(([a,b])=>finite(a)&&finite(b)&&a<b&&a>=lo&&b<=hi).length
+ return (timeline||[]).filter(([a,b])=>finite(a)&&finite(b)&&a<b&&a>=lo&&b<=hi&&!excluded.some(([start,end])=>a<end&&b>start)).length
 }
 function floorPosition(view,map,match){
  // A recovered side view has its own projection. Its image is never an
  // admissible input to the main camera's floor transform.
- return match?.position||view.xz||(map&&view.source31!=='side'?S.foot(view,map):null)
+ if(match)return match.position||null
+ if(view.support32)return view.support32.position
+ return view.xz||(map&&view.source31!=='side'?S.foot(view,map):null)
 }
 
 // Match a hand to one of four anatomical wrists, rejecting duplicate or
@@ -36,22 +38,9 @@ function floorPosition(view,map,match){
 function assignHands(out,result,aspect){
  if(out?.length!==2||!out.every(Boolean))return 0
  out.forEach(v=>v.hands31=[null,null])
- const found=result?.landmarks
- if(!found?.length||found.length>4)return 0
- const unique=new Map()
- for(const hand of found){
-  if(hand?.length!==21||hand.some(p=>!p||!xyz(p).every(finite)))continue
-  const [first,next]=out.flatMap((v,i)=>[0,1].map(j=>{
-   const w=v.landmarks[15+j]
-   return {i,j,d:measured(v,15+j,.6)?Math.hypot((hand[0].x-w.x)*aspect,hand[0].y-w.y):Infinity}
-  })).sort((a,b)=>a.d-b.d)
-  if(!(first.d<.09&&next.d-first.d>.045))continue
-  const key=first.i*2+first.j
-  unique.set(key,unique.has(key)?null:hand)
- }
- let count=0
- for(const [k,h] of unique)if(h){out[k>>1].hands31[k%2]=h;count++}
- return count
+ const rows=S.wrists32(out,result,aspect)
+ for(const {actor,j,hand} of rows)out[actor].hands31[j]=hand
+ return rows.length
 }
 async function openHands(signal){
  const dir=new URL('vision/',url)
@@ -86,6 +75,15 @@ function torso(v){
  const span=(a[23].y+a[24].y-a[11].y-a[12].y)/2
  if(span>.055)return span
 }
+// The two palms have opposite anatomical winding. A degenerate/edge-on
+// hand that cannot supply a normal is unresolved, never proof of facing.
+function palmNormal(hand,j,aspect){
+ const offset=i=>sub(xyz(hand[i]),xyz(hand[0])).map((x,k)=>k===1?x:x*aspect)
+ const [a,b,c]=offset(5),[x,y,z]=offset(17)
+ const normal=[b*z-c*y,c*x-a*z,a*y-b*x],area=norm(normal)
+ if(!(area>1e-6&&area>.18*norm([a,b,c])*norm([x,y,z])))return
+ return normal.map(v=>v*(j?1:-1)/area)
+}
 function palm(v,j){
  if(!measured(v,15+j,.7))return
  const hand=v.hands31?.[j]
@@ -94,7 +92,11 @@ function palm(v,j){
  if(points.some(p=>!p||!(p.x>=0&&p.y>=0&&p.x<=1&&p.y<=1)))return
  const avg=k=>points.reduce((s,p)=>s+p[k]/points.length,0)
  const tip=hand?hand[9]:points[2]
- return {x:avg('x'),y:avg('y'),dy:tip.y-points[0].y,up:measured(v,11+j)&&points[0].y<v.landmarks[11+j].y}
+ const normal=hand&&palmNormal(hand,j,v.aspect)
+ if(hand&&!normal)return
+ const span=torso(v)
+ const relative=span?(v.landmarks[11+j].y-avg('y'))/span:undefined
+ return {normal,relative,x:avg('x'),y:avg('y'),dy:tip.y-points[0].y,up:measured(v,11+j)&&points[0].y<v.landmarks[11+j].y}
 }
 function pairs(hands,is2D,errorOf){
  const options=[]
@@ -103,7 +105,9 @@ function pairs(hands,is2D,errorOf){
   const distance=norm(sub(a.p,b.p)),error=errorOf(a,b)
   if(!finite(distance+error)||error<0||error>.14)return
   options.push({distance,error,key:i+'-'+j,raised:a.up&&b.up,projected:is2D,
-   facing:a.dy<.004&&b.dy<.004,centres:[a.p,b.p]})
+   facing:(a.normal&&b.normal?dot(a.normal,b.normal)<-.32:a.dy<.004&&b.dy<.004)&&
+    (!a.secondary||!b.secondary||dot(a.secondary,b.secondary)<-.32),
+   relative:[a.relative,b.relative],centres:[a.p,b.p]})
  }))
  if(!options.length)return null
  options.sort((a,b)=>a.distance-b.distance)
@@ -123,7 +127,7 @@ function palms(views,aligned,primary,other,t){
   const prior=last?.hands[i][j],dt=t-last?.t
   // Use the measured travel of each palm to bound timing uncertainty.
   const speed=prior&&last.other===other&&dt>0&&dt<=.3?norm(sub(hit.p,prior.p))/dt:1
-  return {...hit,up:p.up&&q.up,dy:Math.max(p.dy,q.dy),speed}
+  return {...hit,normal:p.normal,secondary:q.normal,relative:p.relative,up:p.up&&q.up,dy:Math.max(p.dy,q.dy),speed}
  }))
  motionByLens.set(primary,{other,t,hands})
  return pairs(hands,false,(a,b)=>a.error+b.error+aligned.handError+aligned.timeError*(a.speed+b.speed))
@@ -170,7 +174,7 @@ function activity(actor,values,t){
 }
 
 function resetActor(a){
- Object.assign(a,{window:null,side:null,ready:[null,null],turn:null,queue:[],step:null,planted:null,steps:[]})
+ Object.assign(a,{window:null,side:null,ready:[null,null],turn:null,queue:[],hold32:null,step:null,planted:null,steps:[]})
 }
 function boxing(v,other,j){
  if(![11+j,15+j].every(k=>measured(v,k))||!measured(other,11)||!measured(other,12))return {}
@@ -190,7 +194,7 @@ function match(rep,peer){
  return {lag,phase,turn,rangeGap,tempoGap,same,alternate}
 }
 function coachCue(profile,drill,rep){
- const p=profile?.[drill]||profile
+ const p=profile?.[[drill,rep.side||'unspecified',rep.station||'partner'].join(':')]||profile?.[drill]||profile
  if(!p)return ''
  const cues=[]
  if(p.range>0&&Math.abs(rep.range-p.range)>Math.max(12,p.range*.2))cues.push(rep.range>p.range?'Larger range':'Smaller range')
@@ -200,9 +204,9 @@ function coachCue(profile,drill,rep){
 function session(id){
  const actors=[0,1].map(()=>({reps:0,active:0,visible:0,ledger:new Map()}))
  let sync=0,alternate=0,last=null,drill='',revision=0,serial=0,segment=0,events=[],eventsLost=0
- let proximity=new Map(),lastPair=-Infinity,spot=null,dance=null,profile31=null
+ let solo=false,proximity=new Map(),lastPair=-Infinity,spot=null,dance=null,profile31=null
  function emit(kind,t,extra={}){
-  const event={id:id+'-'+(++serial),rule:31,segment,drill,kind,start:t,end:t,revision:1,map:revision,status:'review',...extra}
+  const event={id:id+'-'+(++serial),rule:32,segment,drill,kind,start:t,end:t,revision:1,map:revision,status:'review',...extra}
   events.push(event)
   if(events.length>500){events.shift();eventsLost++}
   return event
@@ -224,12 +228,13 @@ function session(id){
  function rep(i,t,turn){
   const a=actors[i],other=actors[1-i],person='AB'[i]
   if(a.reps>=1200)return
-  const completed=emit('Rep',t,{person,start:turn.start,peak:turn.at,range:Math.round(Math.abs(turn.neutral-turn.extreme)),
+  const station=equipment.items.find(x=>x.holder===person&&['Chair','Frame'].includes(x.kind))?.kind.toLowerCase()||'partner'
+  const completed=emit('Rep',t,{person,station,start:turn.start,peak:turn.at,range:Math.round(Math.abs(turn.neutral-turn.extreme)),
    side:turn.side,tempo:t-turn.start})
   completed.cue=coachCue(profile31?.[person],drill,completed)
   a.ledger.set(completed.id,[turn.start,t])
   a.reps++
-  if(drill==='Spot')return
+  if(solo||drill==='Spot')return
   if(!other.queue.length){a.queue.push(completed);return}
   const partner=other.queue.shift(),comparison=match(completed,partner)
   const alternating=drill==='Alternate'&&comparison.alternate
@@ -289,10 +294,30 @@ function session(id){
   if(t-s.start>1.4){a.planted=feet;a.step=null;a.steps=[];return}
   if(Math.abs(feet[k][1]-feet[1-k][1])/span<.12&&
      norm(sub(feet[k],s.last))/span<.065&&t-s.start>=.10){
+   // Only this actor's observed displacement through replant earns time.
+   a.active=Math.min(a.visible,a.active+t-s.start)
    a.steps.push({t,j:k,yaw:s.yaw})
    if(a.steps.length>4)a.steps.shift()
    a.planted=feet;a.step=null
   }else s.last=feet[k]
+ }
+ // Count one sustained hold per person, independent of any partner cue.
+ // An extended arm must remain raised or reach out from the same shoulder.
+ function stretch(v,i,t){
+  const a=actors[i],span=torso(v),hold=a.hold32
+  for(const j of hold?[hold.j]:[0,1]){
+   if(!span||!(angle(v,[11+j,13+j,15+j])>=145))continue
+   const shoulder=v.landmarks[11+j],wrist=v.landmarks[15+j]
+   const reach=[(wrist.x-shoulder.x)*v.aspect/span,(shoulder.y-wrist.y)/span]
+   if(!(Math.abs(reach[0])>=.55||reach[1]>=.45))continue
+   if(!hold||norm(sub(hold.reach,reach))>.16)a.hold32={j,reach,start:t,credited:t}
+   else if(t-hold.start>=1.5){
+    a.active=Math.min(a.visible,a.active+t-hold.credited)
+    hold.credited=t
+   }
+   return
+  }
+  a.hold32=null
  }
  function compareDance(t){
   const [a,b]=actors.map(a=>a.steps)
@@ -350,14 +375,15 @@ function session(id){
     proximity.set(key,{key,approach:t})
     continue
    }
-   if(!n||t-n.approach>15)continue
+   if(!n||t-n.approach>15||n.missing&&t-n.missing>.16){proximity.delete(key);continue}
+   delete n.missing
    if(p.distance+p.error>(p.projected?.24:.23)){
     if(n.start!=null&&(!n.held||t-n.last>.4))proximity.delete(key)
     continue
    }
    if(n.start==null){
     if(t-n.approach>4)continue
-    n.start=t;n.centres=p.centres;n.stable=true
+    n.start=t;n.centres=p.centres;n.relative=p.relative;n.stable=true
    }
    n.last=t;n.count=(n.count||0)+1
    n.min=Math.min(n.min??Infinity,p.distance);n.error=Math.max(n.error||0,p.error)
@@ -366,7 +392,16 @@ function session(id){
    if(n.centres&&p.centres){
     const [a,b]=n.centres.map((v,i)=>sub(p.centres[i],v))
     const threshold=p.projected?.065:.025
-    n.sharedMotion||=Math.abs(a[1])>=threshold&&Math.abs(b[1])>=threshold&&a[1]*b[1]>0
+    // Require a synchronized reversal, not just a common vertical drift.
+    const movement=n.pivot?.map((v,i)=>p.centres[i][1]-v[1])||[a[1],b[1]]
+    const [u,v]=movement
+    // Require movement against both shoulders too. A squat, jump or
+    // camera bob with the hands held still is not a handshake.
+    const arms=!p.relative||p.relative.every((y,i)=>(y-n.relative?.[i])*Math.sign(u)>=.055)
+    if(arms&&u*v>0&&Math.min(Math.abs(u),Math.abs(v))>=threshold&&Math.abs(u-v)<2*threshold){
+     n.sharedMotion||=n.direction===-Math.sign(u)
+     n.direction=Math.sign(u);n.pivot=p.centres;n.relative=p.relative
+    }
     n.stable&&=Math.max(norm(a),norm(b))<(p.projected?.24:.12)
    }
    if(drill==='Stretch'){
@@ -377,17 +412,43 @@ function session(id){
    n.held=(n.count>=3&&t-n.start>=.12-1e-6)||
     (drill==='High five'&&n.count>=2&&t-n.start>=.055&&n.raised&&n.facing&&n.error<.08)
   }
-  for(const k of proximity.keys())if(!seen.has(k))proximity.delete(k)
+  // A brief dropout can preserve only the approach. Rebuild a fresh hold
+  // on the exact same pair and modality. Never credit through a gap.
+  for(const [k,n] of proximity)if(!seen.has(k)){
+   const missing=n.missing??t
+   if(t-missing>.16||drill==='Pass')proximity.delete(k)
+   else proximity.set(k,{approach:n.approach,missing})
+  }
+ }
+ function changeMode(mode,map){
+  const next=map?.revision||0
+  if(drill&&(drill!==mode||revision!==next))interrupt()
+  revision=next;drill=mode
+  return equipment.pass32
+ }
+ function resetPartner32(){
+  interrupt()
+  Object.assign(actors[1],{reps:0,visible:0,active:0,ledger:new Map()})
+  sync=alternate=0
+  if(profile31)profile31={A:profile31.A}
+  // Preserve A's own events and rep ledger, dropping all joint comparisons,
+  // partner records and assignments before the next B joins.
+  for(let j=events.length-1;j>=0;j--){
+   const e=events[j]
+   if(e.person!=='A'||e.kind!=='Rep')events.splice(j,1)
+  }
  }
  function frame(t,out,mode,map,aligned,p){
-  if(!finite(t)||out?.length!==2||out.some(v=>!v||v.uncertain||v.gap)||last!==null&&t<=last){interrupt();return}
-  if(last!==null&&(t-last>.4||drill!==mode||revision!==(map?.revision||0)))interrupt()
-  revision=map?.revision||0;drill=mode
+  const single=out?.length===1&&['Squat','Curls'].includes(mode)
+  if(!finite(t)||!single&&out?.length!==2||out.some(v=>!v||v.uncertain||v.gap||v.rescue32)||last!==null&&t<=last){interrupt();return}
+  if(last!==null&&(t-last>.4||solo!==single))interrupt()
+  solo=single;changeMode(mode,map)
   const dt=last===null?0:t-last
   last=t;expire(t)
   out.forEach((v,i)=>{
    actors[i].visible+=dt
    if(drill==='Dance')step(v,i,t)
+   if(drill==='Stretch')stretch(v,i,t)
    if(!['Squat','Alternate','Curls','Boxing','Spot'].includes(drill)||drill==='Spot'&&i===1)return
    const metric=drill==='Curls'||drill==='Boxing'?[11,13,15]:[23,25,27]
    const values=[0,1].map(j=>triplet(v,aligned?.[i],metric.map(k=>k+j)))
@@ -422,7 +483,8 @@ function session(id){
   }
  }
  interrupt()
- return {actors,interrupt,frame,review,events,trimCount,repTimeline(i){return Array.from(actors[i].ledger.values(),v=>v.slice())},
+ return {actors,interrupt,changeMode,resetPartner32,get pass32(){return equipment.pass32},
+  frame,review,events,trimCount,repTimeline(i){return Array.from(actors[i].ledger.values(),v=>v.slice())},
   flush(){if(last!==null)expire(last+2.21,last);interrupt()},
   get profile31(){return profile31},set profile31(value){
    profile31=value
@@ -460,7 +522,7 @@ function patches(ctx,out){
 const hueDistance=(a,b)=>Math.min(Math.abs(a-b),24-Math.abs(a-b))
 const hasColor=(p,h)=>p.hist[h]+p.hist[(h+23)%24]+p.hist[(h+1)%24]>=p.minimum
 function inventory(id,emit){
- let serial=0,cue='',nearby=''
+ let serial=0,cue='',nearby='',pending=null
  const items=[],signals=new Map(),claims=new Map(),bindings=new WeakMap()
  const movable=['Unknown','A','B','Shared','In transit','On floor']
  function add(kind,weight,uid){
@@ -477,10 +539,11 @@ function inventory(id,emit){
  }
  function label(item){return item.kind+' #'+item.id}
  function clear(item){
+  if(pending===item)pending=null
   item.holder='Unknown';claims.delete(item);signals.delete(item)
  }
  function reset(){
-  items.forEach(clear);cue=nearby=''
+  items.forEach(clear);pending=null;claims.clear();signals.clear();cue=nearby=''
  }
  function assign(item,holder,t){
   if(!items.includes(item)||!item.holders.includes(holder)||holder===item.holder||!finite(t))return false
@@ -490,7 +553,8 @@ function inventory(id,emit){
    cue='Release the previous station first.';return false
   }
   const previous=claims.get(item)
-  if(holder==='A'||holder==='B')signals.delete(item)
+  if(pending===item)pending=null
+  signals.delete(item)
   const original=from==='In transit'||from==='Shared'?previous?.original:from
   item.holder=holder
   const event=emit(label(item)+' · '+from+' → '+holder,t,{item:item.uid,from,holder,status:'manual'})
@@ -531,6 +595,7 @@ function inventory(id,emit){
       [...signals].some(([key,m])=>key!==item&&hueDistance(m.hue,h)<=2)){
    cue='Separate hands and show a distinct bright color on the item.';return false
   }
+  pending=null
   signals.set(item,{hue:h,owner,j:p.j,at:null,started:null})
   cue=label(item)+' · marker selected. Hold steady, then pass and release.'
   return true
@@ -550,21 +615,25 @@ function inventory(id,emit){
     expire(item,t,'Marker lost or duplicated');continue
    }
    if(source&&!target){
-    if(m.received!=null){expire(item,t,'Release unclear');continue}
+    if(m.met!=null){expire(item,t,'Release unclear');continue}
     m.started??=t
     m.held=t-m.started>=.25
     continue
    }
    if(!m.held||m.target!=null&&target.j!==m.target){expire(item,t,'Holder unclear');continue}
    m.target=target.j
-   if(together){m.met=t;m.received=null;continue}
+   if(together){
+    if(m.received!=null){expire(item,t,'Release unclear');continue}
+    m.met=t;continue
+   }
    if(m.met==null||t-m.met>2){expire(item,t,'Handoff unobserved');continue}
    m.received??=t
    if(t-m.received>=.4&&m.approach){
     const to='AB'[target.i]
     emit('Check '+label(item)+' transfer to '+to,t,{start:m.started,item:item.uid,from:'AB'[m.owner],to,
-      handPair:m.key,projected:m.projected,views:m.projected?1:2})
-    clear(item)
+      itemNumber:item.id,handPair:m.key,projected:m.projected,views:m.projected?1:2,
+      evidence:{overlap:m.met,released:m.received,receiverSeconds:t-m.received}})
+    clear(item);pending=item
     cue=label(item)+' · check release and confirm the new holder.'
    }
   }
@@ -607,7 +676,15 @@ function inventory(id,emit){
    }
   }
  }
- return {items,reset,add,assign,mark,observe,anchor,exchange,tick,get cue(){return cue}}
+ function pass32(){
+  if(pending)return {ready:false,id:pending.id,stage:'review'}
+  const entry=signals.entries().next().value
+  if(!entry)return {ready:false,id:null,stage:'setup'}
+  const [item,m]=entry
+  const stage=m.received!=null?'receiving':m.met!=null?'overlap':m.held?'ready':'holding'
+  return {ready:stage==='ready',id:item.id,stage}
+ }
+ return {items,reset,add,assign,mark,observe,anchor,exchange,tick,get pass32(){return pass32()},get cue(){return cue}}
 }
 root.VP3Drills30={session,lens:S.lens,triangulate:S.triangulate,palms,angle,assignHands,openHands,trimCount}
 })(globalThis)

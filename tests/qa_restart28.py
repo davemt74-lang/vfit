@@ -22,7 +22,7 @@ def main(site):
         auth(p,True)
         studio(p)
         f=p.locator('#room iframe').element_handle().content_frame()
-        assert f.evaluate("fitnessBuild===310")
+        assert f.evaluate("fitnessBuild===320")
         assert f.evaluate('''()=>{
             const steps=['Arm sweep','Side reach'].map(move=>({station:'free',move,kind:'move',seconds:30}))
             const plan={total:30,rules:steps,sequence:steps}
@@ -119,6 +119,16 @@ def main(site):
         # The virtual camera is blank. Keep its actual video track and
         # MediaRecorder but supply one visible torso, then a bystander.
         f.evaluate("""()=>{
+          // Synthetic observations represent a 10 Hz camera. The renderer
+          // may be much slower than that in software. Keep the real video,
+          // light, occupancy and MediaRecorder clocks. calibration32.cjs
+          // checks the independent low-rate warning with slow samples.
+          const monitor=Calibration32.monitor
+          Calibration32.monitor=()=>{
+            const sample=monitor()
+            let at=0
+            return (canvas,t,motion)=>sample(canvas,at+=.1,motion)
+          }
           window.present30=0
           const person=x=>Array.from({length:33},(_,i)=>({x:x+(i%2?.05:-.05),y:i<13?.25:i<23?.44:i<25?.55:i<27?.72:.93,z:0,visibility:.99}))
           window.createSceneDetector30=async()=>({close(){},detectForVideo(){
@@ -129,7 +139,8 @@ def main(site):
         f.locator('#workRecord').click()
         f.locator('#wdStart').click()
         wait_live()
-        f.wait_for_function('()=>waitUntil<=performance.now()',timeout=40000)
+        f.wait_for_function('()=>tracker.video.currentTime>.5',timeout=40000)
+        assert f.evaluate('waitUntil===Infinity')
         assert f.evaluate('sessionCamera.clipStart===null&&sessionCamera.recording')
         f.evaluate('window.present30=1')
         f.wait_for_function('sessionCamera.clipStart!==null')

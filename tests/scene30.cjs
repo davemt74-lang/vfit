@@ -4,7 +4,7 @@ const site=path.resolve(process.argv[2]||'dist/site'),cloud=path.resolve(process
 const S=require(site+'/vp3-scene30.js')
 require(site+'/interactions30.js')
 const D=global.VP3Drills30
-for(const file of ['vp3-scene30.js','vision_bundle.js','pose_landmarker_lite.task','vision_wasm_internal.js','vision_wasm_internal.wasm']){
+for(const file of ['vp3-scene30.js','vision_bundle.js','pose_landmarker_lite.task','hand_landmarker.task','vision_wasm_internal.js','vision_wasm_internal.wasm']){
  const runtime=file!=='vp3-scene30.js'
  const other=runtime?'assets/mediapipe/'+(file.startsWith('vision_wasm')?'wasm/':'')+file.replace('bundle.js','bundle.mjs'):file
  assert(fs.readFileSync(site+'/'+(runtime?'vision/':'')+file).equals(fs.readFileSync(cloud+'/'+other)),file)

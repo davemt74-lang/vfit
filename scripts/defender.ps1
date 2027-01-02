@@ -77,7 +77,7 @@ try {
     }
     if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $Digest) { throw 'Archive changed during scan' }
     $files = @(Get-ChildItem -LiteralPath $out -Force -Recurse -File)
-    $manifest = Get-Content -LiteralPath tests/r31.sha256
+    $manifest = Get-Content -LiteralPath tests/r32.sha256
     if ($files.Count -ne $manifest.Count) { throw 'Wrong number of extracted files' }
     foreach ($line in $manifest) {
         $hash, $name = $line -split '\s+',2

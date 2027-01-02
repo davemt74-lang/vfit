@@ -1,0 +1,67 @@
+'use strict'
+const assert=require('node:assert/strict')
+const path=require('node:path')
+const C=require(path.resolve(process.argv[2]||'app','calibration32.js'))
+const p=Array.from({length:33},(_,i)=>({x:.5+(i%2?.1:-.1),y:i<13?.26:i<25?.51:i<27?.68:.9,visibility:.96}))
+assert.equal(C.body(p,'floor'),'')
+const b=structuredClone(p)
+b[31].y=1.03
+assert.match(C.body(b,'floor'),/toes/)
+assert.equal(C.body(b,'arms'),'')
+assert.equal(C.body(p,'floor'),'')
+b[27].y=1
+assert.match(C.body(b,'legs'),/ankles/)
+assert.match(C.solo({people32:2}),/Only one/)
+assert.match(C.solo({people32:1,ambiguous32:true}),/Only one/)
+assert.equal(C.solo({people32:1}),'')
+const main=C.monitor()
+const frame={width:640,height:360}
+assert.equal(main(frame,0,true).state,'unavailable')
+assert.match(main(frame,1.2,true).issue,/Slow/)
+assert.match(main({width:360,height:640},1.3,true).issue,/rotated/)
+assert.equal(C.exposure(C.brightness([5,5,5,255,255,255,255,0]).mean),'dim')
+assert.equal(C.exposure(C.brightness([250,250,250,255]).mean),'glare')
+for(let run=0;run<10;run++)assert.equal(C.monitor()(frame,0,true).issue,'')
+const w=structuredClone(p)
+for(let i=0;i<2;i++){
+ for(const [id,x,y] of [[11,.187,-.47],[13,.187,-.16],[15,.187,.094],[23,.0885,0],[25,.0885,.446],[27,.0885,.882]])
+  Object.assign(w[id+i],{x:x*(i?-1:1),y,z:0})
+}
+assert.equal(C.yaw(w),0)
+const fit=C.lengths(w,178).values
+assert.deepEqual(fit,C.lengths(w,178,true).values)
+assert.ok(Math.abs(fit.shoulders-37.4)<.1)
+assert.equal(C.estimate(Array(16).fill(fit)).spread,0)
+w[15].x=.75
+assert.throws(()=>C.lengths(w,178))
+const saved={v:1,time:1670000000000,quality:.9,frames:80,views:1,standKnee:4,standLean:6,noise:.01,armRaise:65,seatHip:82}
+const sample=(name,values)=>({name,values,n:21,views:1,source:'camera',quality:.8})
+const partial=C.merge(saved,[sample('Arms',{armRaise:85})],1680000000000)
+assert.equal(partial.armRaise,85)
+assert.equal(partial.seatHip,82)
+assert.equal(partial.steps.Sit.time,saved.time)
+assert.equal(partial.steps.Arms.time,1680000000000)
+assert.equal(partial.leftKnee,undefined)
+assert.equal(saved.armRaise,65)
+const stand=sample('Stand',{standKnee:3,standLean:7,noise:.009})
+stand.fit={height:178}
+const calibration=C.merge(partial,[stand])
+const profile={...fit,height:188,calibration}
+C.reconcile(profile,{height:178})
+assert.equal(profile.calibration.steps.Stand.height,undefined)
+assert.equal(profile.thigh,undefined)
+assert.equal(profile.calibration.armRaise,85)
+assert.equal(calibration.steps.Stand.height,178)
+const run=Array.from({length:16},(_,i)=>({t:i/10,knee:5,hip:4,lean:3,torso:.25,feet:.87,footX:.5,kneeGap:0,stride:0}))
+const bent={hip:52,knee:58}
+const squat=run.map((v,i)=>i>4&&i<10?{...v,...bent}:v)
+assert.equal(C.transition(8,squat).progress,1)
+assert.ok(C.transition(8,run).progress<1)
+assert.ok(C.transition(8,squat.slice(0,10)).progress<1)
+const rise=run.map((v,i)=>i<5?{...v,...bent}:i<8?{...v,knee:34}:v)
+assert.equal(C.transition(9,rise).progress,1)
+const depth=run.map((v,i)=>i>=3&&i<13?{...v,torso:.3,feet:.91,kneeGap:Math.floor(i/2)%2?20:-20}:v)
+assert.equal(C.transition(10,depth).values.depthRatio,1.2)
+assert.equal(C.transition(10,depth).progress,1)
+assert.ok(C.transition(10,depth.map(v=>({...v,kneeGap:0}))).progress<1)
+console.log('PASS R32 camera eligibility, geometry, partial retakes, height dependencies and movement return checks')

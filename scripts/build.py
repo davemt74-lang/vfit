@@ -1,4 +1,4 @@
-"""Assemble the member-gated studio, local pose runtime and R31 installer."""
+"""Assemble the member-gated studio, local pose runtime and R32 installer."""
 import base64
 import hashlib
 from pathlib import Path
@@ -8,10 +8,10 @@ from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
 SITE = DIST / "site"
-ARCHIVE = DIST / "VP3-Fitness-R31-Full-Install.zip"
+ARCHIVE = DIST / "VP3-Fitness-R32-Full-Install.zip"
 # Keep release file order and time stable. Compression can differ between zlib versions.
 STAMP = (2027, 1, 1, 15, 0, 0)
-FILES = """index.php index.html studio.html dashboard.css dashboard.js fitness-account.js ai-panel.css ai-panel.js
+FILES = """index.php index.html studio.html dashboard.css dashboard.js fitness-account.js fitness-learning32.php calibration32.js rooms32.js ai-panel.css ai-panel.js
 fitness-api.php fitness-auth.php fitness-vp3.php fitness-cloud.php fitness-journal.php fitness-partners30.php partners30.js partners30.css vp3-scene30.js interactions30.js motion-lab31.js pair-input31.js pair-studio30.js pair-studio30.css fitness-admin.php
 fitness-ai.php fitness-reports.php vp3-bridge.php .htaccess coach.html vp3-splash-r12.png vp3-motion.php
 vp3-vision-r14.js fitness-body.php body15.css body15.js progress15.js capture15.js capture15.css fitness-phone.php
@@ -81,11 +81,11 @@ def build():
         **{target: read("vendor/vision/" + src) for target, src in VISION.items()},
     }
     expected = {}
-    for line in read("tests/r31.sha256").decode().splitlines():
+    for line in read("tests/r32.sha256").decode().splitlines():
         digest, name = line.split()
         expected[name] = digest
     if set(expected) != set(FILES) or len(set(FILES)) != len(FILES):
-        raise ValueError("Invalid R31 deployment manifest")
+        raise ValueError("Invalid R32 deployment manifest")
     for name in FILES:
         data = generated[name] if name in generated else read("app/" + name)
         (SITE / name).parent.mkdir(parents=True, exist_ok=True)
@@ -107,9 +107,9 @@ def build():
         if z.testzip() or z.namelist() != FILES:
             raise ValueError("Invalid deployment archive")
         different = [name for name in FILES if hashlib.sha256(z.read(name)).hexdigest() != expected[name]]
-        if different and "--verify-r31" in sys.argv:
-            raise ValueError("Changes from the tested R31 release: " + ", ".join(different))
-    print(f"Built {ARCHIVE.name} with {len(FILES)} files. Differences from R31: {len(different)}")
+        if different and "--verify-r32" in sys.argv:
+            raise ValueError("Changes from the tested R32 release: " + ", ".join(different))
+    print(f"Built {ARCHIVE.name} with {len(FILES)} files. Differences from R32: {len(different)}")
     print(hashlib.sha256(ARCHIVE.read_bytes()).hexdigest(), ARCHIVE.name)
 
 

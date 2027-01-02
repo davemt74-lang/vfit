@@ -17,6 +17,15 @@ const prompts=[
  [266,'Squat','Step out, return and exchange sides. Reconfirm if needed.'],
  [286,'Squat','Finish on your starting marks.']
 ]
+const soloPrompts=[
+ [0,'Squat','Stand alone on your mark. Keep both shoes visible.'],
+ [15,'Squat','Raise the left knee, lower it and repeat with the right knee. Keep the supporting foot still.'],
+ [30,'Squat','Do three comfortable squats, returning to standing each time.'],
+ [50,'Squat','Turn sideways. Sit down and stand up, then face the camera.'],
+ [70,'Curls','Bend and straighten each elbow twice, one at a time.'],
+ [90,'Squat','Take one step forward and back. Lift one foot and return it to its mark.'],
+ [105,'Squat','Step briefly out of view and return to your mark. Confirm again if prompted.']
+]
 const clock=t=>Math.floor(t/60)+'m '+String(Math.floor(t%60)).padStart(2,'0')+'s'
 const round=x=>Math.round(x*1000)/1000
 const edges=[[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[27,31],[24,26],[26,28],[28,32]]
@@ -47,14 +56,17 @@ function create({panel,begin,end,confirmSides}){
  const dialog=document.createElement('dialog')
  dialog.id='motionLab31'
  dialog.innerHTML=`<div class="row"><h2>Motion Lab</h2><button id="exitLab31">Close and clear</button></div>
- <div id="setupLab31"><p>Five-minute partner test · One camera is enough. Choose the main camera before opening the Lab. Both phone video links close after the test. No workout, appointment or personal example is created.</p>
+ <div id="setupLab31"><label>Trial <select id="type32"><option value="pair">Two people · 5 minutes</option><option value="solo">Solo · 2 minutes</option></select></label>
+ <p>One camera is enough. Choose the main camera before opening the Lab. Both phone video links close after the test. No workout, appointment or personal example is created.</p>
  <label><input type="checkbox" id="agreeA31"> A agrees to local tracking</label>
  <label><input type="checkbox" id="agreeB31"> B agrees to local tracking</label>
- <label><input type="checkbox" id="keepLab31"> Both agree to temporary wireframe replay</label>
+ <label><input type="checkbox" id="keepLab31"> Allow temporary wireframe replay with everyone’s consent</label>
  <button id="previewLab31">Preview camera</button></div>
  <output id="labState31" role="status"></output>
  <div id="runLab31" hidden><div class="row"><button id="startLab31">Start partner test</button>
  <button id="finishLab31">Stop and review</button><label><input type="checkbox" id="voice31" checked> Spoken prompts</label></div>
+ <div id="prep32" hidden><p>Timer paused. Add a movable item under Body scale &amp; room equipment. Assign its current holder, mark the correct wrist and hold the colored marker steady.</p>
+ <button id="passReady32">Continue with marker</button> <button id="passSkip32">Skip pass trial</button></div>
  <progress id="timer31" max="300" value="0"></progress><strong id="cue31"></strong>
  <canvas id="labFeed31" aria-label="Live camera with joint tracking"></canvas><output id="accuracy31"></output></div>
  <div id="review31" hidden><canvas id="skeleton31" width="640" height="360"></canvas>
@@ -73,7 +85,20 @@ function create({panel,begin,end,confirmSides}){
  $('action31').replaceChildren(...[...panel.querySelector('#pattern30').options].map(o=>new Option(o.text,o.value)),new Option('Crossing'),new Option('Re-entry'))
  const host=$('labHost31'),camera=$('labFeed31')
  let primaryPhone, before,controller,startAt=null,closed=false,record,frames=[],latest,trackedAt,last,previous,nextCue,interval,kept,storage,priorMode
- const at=()=>Math.min(300,(performance.now()-startAt)/1000)
+ let solo=false,priorHidden=false,protocol,limit,pausedAt,resumedAt
+ // Frame, cue and event clocks share a monotonic origin. Remove preparation time from all three.
+ const elapsed=ms=>startAt===null?0:Math.max(0,Math.min(limit,(ms-startAt-(pausedAt==null?0:Math.max(0,Math.min(resumedAt??ms,ms)-pausedAt)))/1000))
+ const at=()=>elapsed(performance.now())
+ const preparing=()=>pausedAt!==null&&resumedAt===null
+ function mode(){
+  solo=$('type32').value==='solo'
+  $('agreeB31').parentNode.hidden=$('exportB31').parentNode.hidden=solo
+  $('startLab31').textContent=solo?'Start solo test':'Start partner test'
+  $('actor31').value='A';$('actor31').disabled=solo
+  protocol=solo?soloPrompts:prompts;limit=solo?120:300
+  $('timer31').max=limit
+ }
+ $('type32').onchange=()=>{mode();for(const id of ['agreeA31','agreeB31','keepLab31'])$(id).checked=false}
  function history(){
   try{return JSON.parse(storage.getItem(key)||'[]').slice(-20)}catch{return []}
  }
@@ -86,11 +111,13 @@ function create({panel,begin,end,confirmSides}){
   }
   if(!list.length)$('trials31').textContent='No saved trials.'
  }
- function open(){
+ function open(preferSolo=false){
   if(dialog.open||root.pair30?.running||root.mainCamera173?.locked)return
   storage=root.fitnessAccount.storage;renderHistory()
   primaryPhone=null;previous=before=null;closed=false;frames=[];startAt=null;latest=null
-  record={version:31,checks:[],prompts:[],gaps:[],labels:[],samples:[],events:[],tracked:0,matched:0}
+  $('type32').value=preferSolo?'solo':'pair';mode()
+  pausedAt=resumedAt=null;$('prep32').hidden=true
+  record={version:32,clock:'elapsed-seconds',invalid:[],checks:[],prompts:[],gaps:[],labels:[],samples:[],events:[],tracked:0,matched:0}
   for(const id of ['agreeA31','agreeB31','keepLab31','exportA31','exportB31'])$(id).checked=false
   for(const id of ['accuracy31','notes31','cue31'])$(id).textContent=''
   $('timer31').value=0;$('setupLab31').hidden=false;$('review31').hidden=$('runLab31').hidden=true
@@ -109,7 +136,7 @@ function create({panel,begin,end,confirmSides}){
   if(closed||!dialog.open)return
   closed=true;clearInterval(interval);cancelSpeech()
   stopLab();controller=null
-  if(before){end();before.replaceWith(panel);panel.hidden=false;before=null;$('pattern30').value=priorMode}
+  if(before){end();before.replaceWith(panel);panel.hidden=priorHidden;before=null;$('pattern30').value=priorMode}
   frames=[];latest=record=null;camera.width=1;$('skeleton31').width=640
   dialog.close()
  }
@@ -120,39 +147,64 @@ function create({panel,begin,end,confirmSides}){
  window.addEventListener('pagehide',close)
  $('voice31').onchange=()=>{if(!$('voice31').checked)cancelSpeech()}
  $('previewLab31').onclick=async()=>{
-  if(!$('agreeA31').checked||!$('agreeB31').checked)return say('Both people need to agree first.')
+  if(!$('agreeA31').checked||!solo&&!$('agreeB31').checked)return say(solo?'Please agree to local tracking first.':'Both people need to agree first.')
   if(root.fitnessPhone17?.poseSelected()||root.mainCamera173?.id==='vp3-hdmi-window')return say('Choose a physical camera or direct phone video first.')
   if(!root.mainCamera173?.canStart())return say('Finish connecting the main camera first.')
   if(root.fitnessPhone17?.selected())primaryPhone=root.fitnessPhone17.camera
   kept=$('keepLab31').checked;priorMode=$('pattern30').value
-  before=document.createComment('partner controls');panel.before(before)
+  priorHidden=panel.hidden;before=document.createComment('partner controls');panel.before(before)
+  record.mode=solo?'solo':'pair';record.target=limit;record.pass=solo?'none':'pending'
   controller=root.createPairTracker({canvas:camera,onStatus:(msg,k)=>{
    if(!closed&&k==='error'){finish(msg);if(startAt===null){stopLab();end();panel.hidden=true}say(msg+' Close the Lab and reconnect.')}
   }})
-  begin('lab',controller,{keep:kept,ready:()=>startAt!==null&&!record.duration})
+  begin('lab',controller,{keep:kept,solo32:solo,ready:()=>startAt!==null&&!preparing()&&!record.duration&&at()<limit&&!(record.pass==='skipped'&&$('pattern30').value==='Pass')})
   $('setupLab31').hidden=true;$('runLab31').hidden=false
-  say('Check both figures and confirm sides. You can add a second camera before starting.')
+  say(solo?'Stand alone and check the camera preview.':'Check both figures and confirm sides. You can add a second camera before starting.')
   await controller.start()
  }
  function tick(){
   if(!record||startAt===null)return
   const t=at()
   $('timer31').value=t
-  if(t>=300){finish();return}
-  const cue=prompts.findLastIndex(r=>r[0]<=t)
+  if(preparing())return
+  if(t>=limit){finish();return}
+  const cue=protocol.findLastIndex(r=>r[0]<=t)
   if(cue===nextCue)return
   nextCue=cue
-  const [time,mode,text]=prompts[cue]
+  const [time,mode,text]=protocol[cue]
+  if(mode==='Pass'&&record.pass==='pending'){
+   pausedAt=performance.now()
+   $('pattern30').value='Pass';latest.drills.changeMode('Pass',latest.map)
+   $('prep32').hidden=false;$('cue31').textContent='Prepare the handoff'
+   cancelSpeech();last=null
+   return
+  }
+  if(mode==='Pass'&&record.pass==='skipped')return
   $('pattern30').value=mode;$('cue31').textContent=clock(time)+' · '+text
   record.prompts.push({time,mode,text})
   if($('voice31').checked&&root.speechSynthesis&&root.SpeechSynthesisUtterance){
    cancelSpeech();root.speechSynthesis.speak(new SpeechSynthesisUtterance(text))
   }
  }
+ function resumePass(skip){
+  if(!preparing()||!record||record.duration)return
+  if(!skip&&(!latest?.confirmed||!latest.drills.pass32.ready||performance.now()-trackedAt>400)){
+   say('Check both roles, holder and marker in a fresh frame first.');return
+  }
+  record.pass=skip?'skipped':'prepared'
+  if(skip)record.invalid.push('Pass setup skipped')
+  resumedAt=performance.now()
+  $('prep32').hidden=true;nextCue=-1;last=null
+  if(skip)$('cue31').textContent='Pass skipped. Rest until the next movement.'
+  say('Trial resumed.');tick()
+ }
+ $('passReady32').onclick=()=>resumePass(false)
+ $('passSkip32').onclick=()=>resumePass(true)
  $('startLab31').onclick=()=>{
-  if(!latest?.confirmed||performance.now()-trackedAt>500)return say('Confirm both people and wait for two visible figures.')
-  startAt=performance.now();last=0;nextCue=-1;latest.drills.events.splice(0);latest.drills.interrupt()
-  record.origin=latest.t;record.activity='guided';record.duration=0;record.entries=0
+  if(startAt!==null)return
+  if(!latest?.confirmed||latest.partial||performance.now()-trackedAt>400)return say(solo?'Wait for a clear solo view.':'Confirm both people and wait for two visible figures.')
+  startAt=performance.now();last=null;nextCue=-1;latest.drills.events.splice(0);latest.drills.interrupt()
+  record.origin=0;record.activity='guided';record.duration=0;record.entries=0
   $('startLab31').disabled=true;say('Test running. You can stop at any time.');tick();interval=setInterval(tick,175)
  }
  function gap(reason){
@@ -167,17 +219,26 @@ function create({panel,begin,end,confirmSides}){
  function sample(c,obs,two,palms){
   if(c.area!=='lab'||!record)return
   latest=c;trackedAt=performance.now()
+  if(preparing()){
+   if(c.raw)c.drills.observe(c.ctx,c.raw,c.t)
+   return
+  }
   if(startAt===null||record.duration)return
-  const t=at(),dt=last==null?0:t-last
+  if(record.pass==='prepared'&&$('pattern30').value==='Pass'&&c.drills.pass32.stage==='setup'&&
+     !c.drills.events.some(e=>e.to&&e.itemNumber)){
+   record.pass='lost';record.invalid.push('Handoff marker lost')
+   say('Marker lost before transfer. Review this setup and repeat the trial.')
+  }
+  const t=elapsed(c.t*1000),dt=last==null?0:t-last
   if(dt>.4)record.gaps.push({at:round(last),end:round(t),reason:'Dropped frames'})
   if(dt>0&&dt<=.4){record.tracked+=dt;if(obs.aligned)record.matched+=dt}
   const g=record.gaps.at(-1);if(g&&g.end==null)g.end=round(t)
   last=t
   if(t-(record.samples.at(-1)?.at??-1)<.1)return
   const joints=obs.out.map(v=>v.joint31?.slice(11).filter(x=>['main','side','both'].includes(x.source)).length||0)
-  record.samples.push({at:round(t),joints,two,aligned:!!obs.aligned,source:obs.out[0].source31,handGap:palms?round(palms.distance):null})
+  record.samples.push({at:round(t),joints,two,support:obs.support32?.map(q=>q?.state||'unknown'),aligned:!!obs.aligned,source:obs.out[0].source31,handGap:palms?round(palms.distance):null})
   if(kept)frames.push([t,sketch(obs.out)])
-  $('accuracy31').textContent=clock(t)+' · '+round(record.tracked)+' s assigned · '+record.gaps.length+' interruptions · visible joints A '+joints[0]+'/22, B '+joints[1]+'/22'
+  $('accuracy31').textContent=clock(t)+' · '+round(record.tracked)+' s assigned · '+record.gaps.length+' interruptions · visible joints A '+joints[0]+'/22'+(solo?'':', B '+joints[1]+'/22')
  }
  function seek(){
   const t=+$('seek31').value
@@ -194,13 +255,24 @@ function create({panel,begin,end,confirmSides}){
   record.duration=Math.max(.001,round(at()));record.tracked=round(record.tracked);record.matched=round(record.matched)
   latest.drills.flush()
   record.lost=latest.drills.eventsLost
-  record.complete=record.duration>=300&&!record.lost&&!reason
-  record.events=latest.drills.events.map(e=>({id:e.id.split('-').at(-1),start:round(e.start-record.origin),end:round(e.end-record.origin),kind:e.item?'Equipment':e.kind,
+  const pending=record.gaps.at(-1)
+  if(pending&&pending.end==null)pending.end=record.duration
+  if(reason)record.invalid.push('Camera stopped')
+  if(record.duration<limit)record.invalid.push('Trial stopped early')
+  if(record.lost)record.invalid.push('Events dropped')
+  if(!record.samples.length||record.tracked<.75*record.duration)record.invalid.push('Insufficient observed time')
+  if(record.gaps.some(g=>g.end-g.at>15))record.invalid.push('Long tracking interruption')
+  if(!solo&&record.pass==='pending')record.invalid.push('Pass not prepared')
+  record.complete=!record.invalid.length
+  record.requiresObserver=true
+  record.events=latest.drills.events.map(e=>({id:e.id.split('-').at(-1),start:round(elapsed(e.start*1000)),end:round(elapsed(e.end*1000)),kind:e.item?'Equipment':e.kind.replace(/ · 2D review$/,''),
+   evidence:e.evidence?{overlap:round(elapsed(e.evidence.overlap*1000)),release:round(elapsed(e.evidence.released*1000)),receiverSeconds:round(e.evidence.receiverSeconds)}:undefined,
+   itemNumber:e.itemNumber,from:e.from,to:e.to||e.holder,handPair:e.handPair,views:e.views,projected:e.projected,
    drill:e.drill,person:e.person,side:e.side,status:e.status,source:e.source?.map(x=>x.split('-').at(-1))}))
   stopLab();end();panel.hidden=true
   $('runLab31').hidden=true;$('review31').hidden=false
   $('seek31').max=record.duration;$('seek31').value=0;seek()
-  say((record.complete?'Complete':'Incomplete trial')+' · '+record.tracked+' of '+record.duration+' s tracked · '+record.gaps.length+' interruptions · '+record.lost+' events dropped. Review before sharing.')
+  say((record.complete?'Complete · Independent labels required':'Incomplete trial · '+record.invalid.join(' / '))+' · '+record.tracked+' of '+record.duration+' s tracked · '+record.gaps.length+' interruptions · '+record.lost+' events dropped. Review before sharing.')
  }
  $('finishLab31').onclick=()=>finish()
  $('seek31').oninput=seek
@@ -212,8 +284,8 @@ function create({panel,begin,end,confirmSides}){
  }
  $('undoNote31').onclick=()=>{record.labels.pop();notes()}
  function consent(){
-  if(record?.duration&&$('exportA31').checked&&$('exportB31').checked)return true
-  say('Both people need to approve saving or exporting this trial.');return false
+  if(record?.duration&&$('exportA31').checked&&(solo||$('exportB31').checked))return true
+  say(solo?'Please approve saving or exporting this trial.':'Both people need to approve saving or exporting this trial.');return false
  }
  $('saveTrial31').onclick=()=>{
   if(!consent())return
@@ -226,11 +298,11 @@ function create({panel,begin,end,confirmSides}){
  $('exportTrial31').onclick=()=>{
   if(!consent())return
   const a=document.createElement('a')
-  a.href=URL.createObjectURL(new Blob([JSON.stringify(record)],{type:'application/json'}));a.download='Partner-test-R31.json';a.click()
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(record)],{type:'application/json'}));a.download=(solo?'Solo':'Partner')+'-test-R32.json';a.click()
   setTimeout(()=>URL.revokeObjectURL(a.href),1500)
  }
  $('clearTrials31').onclick=()=>{storage.removeItem(key);renderHistory()}
- return {host,open,close,gap,sample,measure}
+ return {host,open,close,gap,sample,measure,time:()=>performance.now()/1000}
 }
 root.MotionLab31={create}
 })(globalThis)

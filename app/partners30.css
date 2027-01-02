@@ -12,3 +12,9 @@
 #partnerDialog30 input[type=checkbox]{flex:0 0 19px;height:19px;margin:0;accent-color:var(--accent)}
 #partnerDialog30 .p30Code{border:1px dashed #54624e;border-radius:10px;text-align:center;padding:16px 0;display:block;color:var(--accent);background:#121910;font:700 clamp(18px,5vw,25px) monospace;letter-spacing:.06em;user-select:all}
 #partnerDialog30 .p30Notice{margin-top:14px;color:var(--accent)}
+#learning32{width:min(520px,94vw);max-height:90dvh;overflow:auto;overscroll-behavior:contain;background:var(--panel);color:#f4f6f4;border:1px solid #373f3b;border-radius:18px;padding:clamp(18px,4vw,28px);margin:auto}
+#learning32::backdrop{background:#030705c9}
+#learning32 :is(details,p){overflow-wrap:anywhere}
+#learning32 summary{cursor:pointer}
+#learning32 label{display:grid;gap:8px}
+#learning32 button{white-space:normal}

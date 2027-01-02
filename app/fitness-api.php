@@ -22,7 +22,7 @@ try {
         $action==='schedule-save' => 358400,
         $chunk => 524288,
         in_array($action,['body-add','food-save','food-stage','ai-food'],true) => 2228224,
-        str_starts_with($action,'journal-') => 2097152,
+        str_starts_with($action,'journal-')||str_starts_with($action,'learning32-') => 2097152,
         default => 98304
     };
     if ((int)($_SERVER['CONTENT_LENGTH']??0)>$max) fit_fail(413,'Request exceeds the size limit.');
@@ -55,7 +55,7 @@ try {
         require __DIR__.'/fitness-phone.php';
         fitness_phone($action,$data);
     }
-    foreach (['ai','body','food','cloud','journal','admin','reports','partners30'] as $prefix) {
+    foreach (['ai','body','food','cloud','journal','admin','reports','partners30','learning32'] as $prefix) {
         if (!str_starts_with($action,$prefix.'-')) continue;
         if ($prefix==='admin') fit_admin(); else fit_user();
         session_write_close();

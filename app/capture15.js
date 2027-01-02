@@ -14,28 +14,19 @@ window.fitnessCapture=(()=>{
  const gap=(a,b)=>Math.abs((a-b+540)%360-180)
  function estimate(p,w,h){
   if(!(h>=130&&h<=220)||!w?.length||![...anchors,13,14,15,16].every(i=>visible(p,i,.66)&&w[i]&&inFrame(p,i)))return
-  const out={shoulders:dist(w,11,12),hipWidth:dist(w,23,24)}
-  if(Math.abs(w[11].z-w[12].z)>.33*out.shoulders)return
-  for(const [key,i] of [['upper',11],['fore',13],['thigh',23],['shin',25]]){
-   const a=dist(w,i,i+2),b=dist(w,i+1,i+3)
-   if(Math.abs(a-b)>.2*Math.max(a,b))return
-   out[key]=(a+b)*.5
-  }
-  for(const k of [0,1]){
-   if(dist(w,11+k,15+k)<.94*(out.upper+out.fore)||dist(w,23+k,27+k)<.96*(out.thigh+out.shin))return
-  }
-  const trunk=Math.hypot(...['x','y','z'].map(a=>center(w,23,a)-center(w,11,a)))
-  const scale=h/178,ratio=scale*(47+44.596665+43.597964)/(out.thigh+out.shin+trunk)
+  let out
+  try{out=Calibration32.lengths(w,h,true).values}catch{return}
+  const scale=h/178
   for(const [k,v] of Object.entries({shoulders:37.4,hipWidth:17.7,upper:31,fore:25.4,thigh:44.596665,shin:43.597964})){
-   out[k]=Math.round(out[k]*ratio*10)/10
+   out[k]=Math.round(out[k]*10)/10
    if(!Number.isFinite(out[k])||Math.abs(out[k]/(v*scale)-1)>(k==='hipWidth'?.4:k==='shoulders'?.28:.215))return
   }
   if(Math.abs((h-43*scale-44.5*out.thigh/44.596665-43.5*out.shin/43.597964)/(47*scale)-1)>.2)return
   return out
  }
  function check(result,light,index){
-  if(light<42)return 'Too dark. Add light in front of you.'
-  if(light>238)return 'Too bright. Reduce glare on the camera.'
+  if(Calibration32.exposure(light)==='dim')return 'Too dark. Add light in front of you.'
+  if(Calibration32.exposure(light)==='glare')return 'Too bright. Reduce glare on the camera.'
   if(result.landmarks.length>1)return 'Only one person should be in view.'
   const p=result.landmarks[0],w=result.worldLandmarks?.[0]
   if(!p||![11,23,25,27].every(i=>visible(p,i)||visible(p,i+1)))return 'Step into view. Show your whole body.'
@@ -48,7 +39,7 @@ window.fitnessCapture=(()=>{
   if(!w?.[12]||dist(w,11,12)<.12)return 'Face the selected direction or use timed capture.'
   // The unmirrored camera sees anatomical right on the left in front view.
   // Positive yaw brings the right shoulder toward the lens.
-  const yaw=Math.atan2(w[12].z-w[11].z,w[11].x-w[12].x)*180/Math.PI
+  const yaw=Calibration32.yaw(w)
   if(!Number.isFinite(yaw)||gap(yaw,(360-index*45)%360)>24)return cues[index]+' Use timed capture if needed.'
   return ''
  }

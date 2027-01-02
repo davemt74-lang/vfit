@@ -86,15 +86,18 @@ window.fitnessBody=(()=>{
     data()
     return response.data
    },
-   async saveCalibration(v){
+   async saveCalibration(v,fit){
     const next={...data().profile}
     if(v)next.calibration={...v}
     else delete next.calibration
-    await update(next,v?[]:null)
+    if(v&&fit)for(const k of ['height',...joints])if(Number.isFinite(fit[k]))next[k]=fit[k]
+    // A calibration is a profile update. Dated check-ins are opt-in in My Body.
+    await update(next)
    },
    async saveTwin(v){
     const p={...data().profile}
     for(const k of ['height',...joints]){delete p[k];if(Number.isFinite(v?.[k]))p[k]=v[k]}
+    Calibration32.reconcile(p,data().profile,joints)
     await update(p)
    },
    async saveMass(kg,unit){
@@ -172,9 +175,9 @@ window.fitnessBody=(()=>{
    <text fill="#bbd7c9" font-family="monospace" font-size="10" text-anchor="end" x="68" y="90" id=b15Scale></text></svg>
    <h3>Calibrate your 3D model</h3><p>Save measurements first. Rotate the standing twin and refine its proportions with a camera sample.</p>
    <button class=outline data-launch="workout:twin">Open 3D calibration</button>
-   <div class=b15Import><div class="mono b15Tag">Movement calibration</div>
-    <p>${p.calibration?'Last saved '+esc(dayTitle(localDay(new Date(p.calibration.time))))+' · '+Math.round(p.calibration.quality*100)+'% visibility':'Set your usual standing position, walking pace and comfortable movement range.'}</p>
-    <button class=outline data-launch="workout:calibrate">${p.calibration?'Review calibration':'Calibrate movement'}</button></div>
+   <div class=b15Import><div class="mono b15Tag">Guided body setup</div>
+    <p>${p.calibration?'Last saved '+esc(dayTitle(localDay(new Date(p.calibration.time))))+' · '+Math.round(p.calibration.quality*100)+'% visibility':'Confirm your height in Workout. Estimate joint lengths and record your movement range. Skip any optional step.'}</p>
+    <button class=outline data-launch="workout:calibrate">${p.calibration?'Review or retake a step':'Guided fit & movement'}</button></div>
     <button class=inline data-launch="workout:changes">Compare past check-ins →</button></section>
    <section class=b15Card><h3>Photo array</h3><p>Capture up to eight views. Use a prior image for positioning, then review the set before saving.</p>
    <button class=primary id=b15StartCapture>Start guided capture</button><button class=inline data-route=diary>View diary · ${s.entries.length} saved →</button></section>
@@ -250,6 +253,7 @@ window.fitnessBody=(()=>{
    for(const k of ['frequency','minutes','age'])if(field(k).value)profile[k]=+field(k).value
    for(const k of ['experience','equipment','goal','reminder','mobility'])if(field(k).value.trim())profile[k]=field(k).value.trim()
    const history=historyOnly()
+   if(!history)Calibration32.reconcile(profile,p,[...entered,...estimated])
    if(!history)try{validate(profile)}catch(e){message(e.message,true);return}
    const ids=Object.keys(photos)
    if(ids.length&&!$('b15Consent')?.checked){message('Confirm that you want to save the selected photos.',true);return}

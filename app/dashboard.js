@@ -55,7 +55,7 @@
    ['teach','book','Teach Me','Record freely. Review unfamiliar moves and approve examples.'],
    ['phone','phone','Phone camera','Scan a QR code and use your phone as your only camera or another angle.'],
    ['sync17','cloud','Personal training data','Sync approved examples or back up a recording.'],
-   ['calibrate','pulse','Calibrate movement','Build a personal baseline with five guided movements.'],
+   ['calibrate','pulse','Guided fit & movement','Review body fit and retake any movement in Workout.'],
    ['motion','film','Motion review','Scrub video, mesh and muscle timing. Correct uncertain intervals.'],
    ['changes','user','Compare check-ins','Rotate past body models and compare movement ranges.'],
    ['routine','film','Record routine','Capture a full sequence or review an existing video.'],
@@ -102,6 +102,7 @@
  function sync(){
   $('syncSummary').textContent=syncText()
   if($('syncState'))$('syncState').textContent=syncText()
+  if($('learningWarning32'))$('learningWarning32').textContent=account.learningWarning||''
   studiowin?.studioBridge?.status(user()&&account.sync!=='synced'?syncText():'')
  }
  window.addEventListener('fitness-sync',sync)
@@ -635,6 +636,7 @@
   const u=user()
   return `${crumb('Account')}<div class="spread pageTitle"><h1>My account</h1><button class="outline" data-action="logout">Sign out</button></div>
    <button id=joinPartner30 class=outline data-action=partner30>Join or review a partner workout</button>
+   <button class=outline data-action=learning32>Personal learning and room sync</button><output id=learningWarning32>${esc(account.learningWarning||'')}</output>
    ${reportCard()}
    <div class="columns"><div class="stack"><section class="panel"><div class="spread"><h2>Profile</h2><span class="badge">${esc(roles[u.role])}</span></div><p>${esc(u.email)}</p>
     <form data-form="preference"><label>Display name<input name="name" value="${esc(u.name)}" maxlength=64 required></label>${selectMode(u.mode)}${buttons('preference','Save profile')}</form></section>
@@ -819,9 +821,9 @@
   return true
  }
  function studioReady(win){
-  return win?.fitnessBuild===310&&!!win.studioBridge&&!!win.mainCamera173
+  return win?.fitnessBuild===320&&!!win.studioBridge&&!!win.mainCamera173
  }
- const updateError='The studio did not finish loading R31. Reopen Fitness and check that all update files were extracted.'
+ const updateError='The studio did not finish loading R32. Reopen Fitness and check that all update files were extracted.'
  async function loadStudio(mode,action){
   if(!user())return request('login',true)
   if(!personal.canExit()||frame||!Object.hasOwn(modes,mode)||!allowed(mode))return
@@ -963,6 +965,7 @@
   try{
    if(action?.startsWith('reports-'))await reports(action)
    else if(action==='partner30')await window.partners30.open()
+   else if(action==='learning32')await account.learning32()
    else if(action==='logout'){
     await account.flush()
     await account.auth('logout',{})
