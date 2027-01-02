@@ -21,7 +21,7 @@ try {
     $max=match(true) {
         $action==='schedule-save' => 358400,
         $chunk => 524288,
-        in_array($action,['body-add','food-save','food-stage','ai-food'],true) => 2228224,
+        in_array($action,['body-add','food-save','food-stage','ai-food','admin-pwa-save'],true) => 2228224,
         str_starts_with($action,'journal-')||str_starts_with($action,'learning32-') => 2097152,
         default => 98304
     };
@@ -35,6 +35,17 @@ try {
         if ($body===false || strlen($body)>$max) fit_fail(413,'Request exceeds the size limit.');
         $data=json_decode($body,true,48);
         if (!is_array($data) || !str_starts_with(ltrim($body),'{')) fit_fail(400,'Expected a JSON object.');
+    }
+    if (in_array($action,['admin-pwa','admin-pwa-save'],true)) {
+        fit_admin();
+        require_once __DIR__.'/fitness-pwa.php';
+        fitness_pwa($action,$data);
+    }
+    if (str_starts_with($action,'push-')) {
+        fit_user();
+        require_once __DIR__.'/fitness-pwa.php';
+        require_once __DIR__.'/fitness-push.php';
+        fitness_push($action,$data);
     }
     if (str_starts_with($action,'schedule-') || str_starts_with($action,'clients-')) {
         require_once __DIR__.'/fitness-schedule.php';

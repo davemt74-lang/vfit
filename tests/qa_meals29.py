@@ -90,8 +90,14 @@ def run(site):
         p.locator('canvas').wait_for()
         p.locator('form button').click()
         expect(p.locator('[role=status]')).to_contain_text('Pending')
-        assert p.evaluate("""async()=>{const c=await caches.open('vfit-meal-shell-v29.1');
-            return (await c.keys()).every(r=>r.url.includes('meal-')&&!r.url.includes('?'))}""")
+        cached=p.evaluate("""async()=>{
+            const keys=await caches.keys()
+            const urls=[]
+            for(const key of keys)for(const r of await (await caches.open(key)).keys())urls.push(r.url)
+            return urls.sort()
+        }""")
+        assert cached==sorted(url+name for name in
+            ('meal-offline29.html','meal-storage29.js','meal-offline29.js','meal-plan29.css')), cached
         ctx.set_offline(False)
         p.wait_for_url(url+'#food')
         p.get_by_text('Private pending meal',exact=True).wait_for()

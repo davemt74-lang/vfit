@@ -8,6 +8,7 @@ window.fitnessFood=(()=>{
   fat:['Fat','g',100],fiber:['Fiber','g',100],sugar:['Sugars','g',100],sodium:['Sodium','mg',100000]
  }
  const keys=Object.keys(nutrition)
+ const mealKind=h=>h<5?'snack':h<11?'breakfast':h<15?'lunch':h<17?'snack':h<22?'dinner':'snack'
  const kinds={breakfast:'Breakfast',lunch:'Lunch',dinner:'Dinner',snack:'Snack'}
  const symbols={
   camera:'M4 6h4l2-3h4l2 3h4q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V8q0-2 2-2ZM12 9a4 4 0 1 0 .01 0',
@@ -58,7 +59,7 @@ window.fitnessFood=(()=>{
   }
   throw Error('This image is too large to save. Try a smaller photo.')
  }
- function mount({root,valid,account,esc,localDay,dayTitle,toast,phoneProof}){
+ function mount({root,valid,account,esc,localDay,dayTitle,toast,phoneProof,quickMeal,quick,afterLoad}){
   const owner=account.user.id
   const $=id=>root.querySelector('#'+id)
   const api=(name,fields={})=>account.api(name,{...fields,account:owner})
@@ -72,6 +73,24 @@ window.fitnessFood=(()=>{
   root.classList.add('fd')
   const returnLink='<a class="inline" href="https://vp3.me/phone-location.php">Return to VP3 Phone</a>'
   let fromPhone=false
+  function newEntry(){
+   editor()
+   const placed=epoch
+   if(!fromPhone)afterLoad(()=>{
+    if(!active(placed))return
+    const heading=$('fdForm').querySelector('h2')
+    heading.tabIndex=-1
+    heading.focus({preventScroll:true})
+    root.scrollIntoView({block:'start'})
+   })
+   api('food-list',{day}).then(result=>{
+    if(active(placed)){
+     library.splice(0,library.length,...(result.library||[]))
+     recent=result.entries||[]
+     $('fdLibrary')?.dispatchEvent(new Event('librarychange'))
+    }
+   }).catch(()=>{/* Direct capture and manual entry work without library lookup. */})
+  }
   async function phoneEditor(proof){
    const token=start()
    root.innerHTML='<p role="status">Checking your phone and Fitness connection…</p>'
@@ -81,19 +100,146 @@ window.fitnessFood=(()=>{
     if(!active(token))return
     if(reply.ready!==true)throw Error('Unable to verify this phone. Open Upload Meal again.')
     fromPhone=true
-    editor()
-    const placed=epoch
-    api('food-list',{day}).then(result=>{
-     if(active(placed)){
-      library.splice(0,library.length,...(result.library||[]))
-      recent=result.entries||[]
-      $('fdLibrary')?.dispatchEvent(new Event('librarychange'))
-     }
-    }).catch(()=>{/* Direct capture and manual entry work without library lookup. */})
+    if(quickMeal){
+     afterLoad(()=>{if(active(token)&&account.user?.id===owner)mealCamera(proof)})
+    }else newEntry()
    }catch(e){
     if(!active(token))return
     root.innerHTML=`<section class="panel fdCard"><h2>Upload Meal</h2><p role="alert">${esc(e.message)}</p>${returnLink}</section>`
    }
+  }
+  // The phone opens an empty camera, never a saved meal. Reuse the diary's camera,
+  // image encoder, private storage and retry receipts. No library or model requests.
+  function mealCamera(proof){
+   const token=start(),live=()=>active(token)&&account.user?.id===owner
+   const dialog=document.createElement('dialog')
+   dialog.className='mealLens'
+   dialog.setAttribute('aria-labelledby','mealLensTitle')
+   dialog.innerHTML=`
+    <header><button type="button" id="fdStop" aria-label="Close Meal Photo">${icon('prev')}</button>
+     <h1 id="mealLensTitle">Meal Photo</h1><span aria-hidden="true"></span></header>
+    <div class="lensStage">
+     <div id="fdLivePanel" hidden><video id="fdFeed" playsinline muted autoplay></video></div>
+     <img id="lensPhoto" alt="Your meal" hidden>
+     <div id="lensFallback" hidden>
+      ${icon('camera')}<button type="button" id="fdLive">Start camera</button>
+      <button type="button" id="lensNative">Take photo</button>
+     </div>
+     <div id="lensDone" hidden><span aria-hidden="true">✓</span><h2></h2><p></p></div>
+    </div>
+    <p id="lensStatus" role="status" aria-live="polite"></p>
+    <div id="lensControls">
+     <button type="button" id="lensAlbum" aria-label="Choose a photo">
+      <svg aria-hidden="true" width="25" height="25" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="2"/><path d="m4 18 4-4 3 3 5-6 5 6"/></svg>
+     </button>
+     <button type="button" id="fdShutter" aria-label="Capture meal" disabled></button>
+     <button type="button" id="fdFlip" aria-label="Switch camera">
+      <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 15-6l2 2M20 3v5h-5M21 12a9 9 0 0 1-15 6l-2-2M4 21v-5h5"/></svg>
+     </button>
+    </div>
+    <div id="lensReview" hidden><button type="button" id="lensRetake">Retake</button>
+     <button type="button" id="lensSubmit">Submit</button></div>
+    <div id="lensExit" hidden><button type="button" id="lensDiary">View diary</button>
+     <a href="https://vp3.me/phone-location.php">Done</a></div>
+    <input type="file" id="fdCapture" capture="environment" accept="image/*" hidden>
+    <input type="file" id="fdFile" accept="image/*" hidden>`
+   root.append(dialog)
+   let draft=null,attempt=0
+   const preview=$('lensPhoto'),status=$('lensStatus')
+   function state(mode,text){
+    dialog.dataset.mode=mode
+    $('lensFallback').hidden=mode!=='fallback'
+    $('lensDone').hidden=$('lensExit').hidden=mode!=='done'
+    preview.hidden=$('lensReview').hidden=mode!=='review'
+    $('lensControls').hidden=mode!=='live'&&mode!=='fallback'
+    $('fdShutter').hidden=$('fdFlip').hidden=mode!=='live'
+    status.textContent=text
+   }
+   function cameraStatus(text,error=false){
+    if(!live()||draft||busy)return
+    if(error){stop();state('fallback',text)}
+    else state('live',$('fdShutter').disabled?'Starting camera…':'Frame your meal')
+   }
+   function block(value){
+    busy=value
+    for(const id of ['fdStop','lensRetake','lensSubmit','lensAlbum','fdFlip'])$(id).disabled=value
+   }
+   async function accept(file,capturedAt=null){
+    if(!file||!live()||busy||draft)return
+    const ticket=++attempt
+    block(true)
+    state('preparing','Preparing photo…')
+    try{
+     const photo=await jpeg(file)
+     if(!live()||ticket!==attempt)return
+     const when=new Date(capturedAt||Date.now())
+     draft={id:uid(),requestId:uid(),version:0,day:localDay(when),time:when.toTimeString().slice(0,5),
+      zone:zone(),meal:mealKind(when.getHours()),title:'',notes:'',ingredients:[],photo,photoRole:'before',capturedAt}
+     preview.src=photo
+     dirty=true
+     state('review','Save to your private Fitness diary')
+    }catch(e){if(live())state('fallback',e.message)}
+    finally{if(live())block(false)}
+   }
+   const stop=tools.camera({$,live,accept,status:cameraStatus})
+   function begin(){
+    if(!live()||busy)return
+    draft=null;dirty=false;preview.removeAttribute('src')
+    if(document.hidden){state('fallback','Tap Start camera when ready.');return}
+    stop.start()
+   }
+   function pause(){
+    if(!live())return
+    stop()
+    if(!draft&&!busy&&dialog.dataset.mode==='live')state('fallback','Camera paused')
+   }
+   function leave(){
+    if(!live()||!close.canExit())return
+    close()
+    location.replace('https://vp3.me/phone-location.php')
+   }
+   const visibility=()=>{if(document.hidden)pause()}
+   document.addEventListener('visibilitychange',visibility)
+   window.addEventListener('pagehide',pause)
+   cleanup=()=>{
+    attempt++;stop();draft=null;preview.removeAttribute('src')
+    document.removeEventListener('visibilitychange',visibility)
+    window.removeEventListener('pagehide',pause)
+    if(dialog.open)dialog.close()
+   }
+   dialog.oncancel=e=>{e.preventDefault();leave()}
+   $('fdStop').onclick=leave
+   $('lensRetake').onclick=begin
+   for(const [trigger,id] of [['lensAlbum','fdFile'],['lensNative','fdCapture']]){
+    const input=$(id)
+    $(trigger).onclick=()=>{pause();input.click()}
+    input.onchange=()=>{const file=input.files[0];input.value='';void accept(file)}
+   }
+   $('lensSubmit').onclick=async()=>{
+    if(!live()||busy||!draft)return
+    block(true)
+    status.textContent='Saving…'
+    try{
+     // Recheck the device and link before sending any image bytes.
+     const verify=await api('food-phone',{proof})
+     if(!live())return
+     if(verify.ready!==true)throw Error('Reopen Meal Photo on your connected phone.')
+     const result=await window.mealStore29.save(api,draft,[],owner)
+     if(!live())return
+     const date=draft.day
+     dirty=false;draft=null;preview.removeAttribute('src')
+     $('lensDone').querySelector('h2').textContent=result.pending?'Pending sync':'Meal saved'
+     $('lensDone').querySelector('p').textContent=result.pending?'Saved on this device. Reconnect to finish syncing.':'Your photo is in Food & Diet.'
+     $('lensDiary').onclick=()=>list(date)
+     state('done','')
+    }catch(e){if(live())status.textContent=e.message||'Unable to save. Try again.'}
+    finally{if(live())block(false)}
+   }
+   // Some older webviews cannot open a modal dialog. Keep the regular
+   // editor's native capture and file picker available on those devices.
+   if(typeof dialog.showModal!=='function'){newEntry();return}
+   dialog.showModal()
+   begin()
   }
   const photoOf=(e,view)=>api('food-photo',{id:e.id,version:e.version,...(view?{view}:{})}).then(r=>r.data)
   function timeline(e){
@@ -186,7 +332,7 @@ window.fitnessFood=(()=>{
    const token=start(),live=()=>active(token)
    const now=new Date(),h=now.getHours()
    const entry=saved||{id:uid(),version:0,day,time:now.toTimeString().slice(0,5),zone:zone(),
-    meal:h<5?'snack':h<11?'breakfast':h<15?'lunch':h<17?'snack':h<22?'dinner':'snack',
+    meal:mealKind(h),
     title:'',notes:'',ingredients:[],hasPhoto:false}
    if(template){
     entry.day=template.day||day
@@ -708,8 +854,9 @@ window.fitnessFood=(()=>{
    }
    root.scrollIntoView({block:'start'})
   }
-  if(phoneProof===undefined)list(day)
-  else phoneEditor(phoneProof)
+  if(phoneProof!==undefined)phoneEditor(phoneProof)
+  else if(quick==='quick-meal')newEntry()
+  else list(day)
   return close
  }
  return {mount}

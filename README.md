@@ -1,6 +1,14 @@
-# VP3 Fitness · R32
+# VP3 Fitness · R33.1
 
 VP3 Fitness uses a camera or an invited phone to animate a 3D character, follow workouts and review movement. Training, Workout and Coach require a signed-in Fitness member. The dashboard shows recent workouts over 7 or 30 days. Muscle activity, effort and calorie values are estimates.
+
+## R33.1 meal photos and R33 installed app
+
+Use **Meal Photo** on an approved personal VP3 Phone linked to Fitness. Sign in to the matching Fitness account if prompted. Take a picture or choose one from the phone, then use **Retake** or **Submit**. Submit saves a private Food & Diet entry without starting image analysis or sharing a report. The connected phone needs a network connection to verify access at launch and before submission.
+
+The R33 footer still opens the regular food editor with **+ → Meal** and a private body check-in with **+ → Photo**. The regular Camera → Upload Meal route also retains the full editor. App settings, installation, offline meal opt-in and notification preferences stay in their current locations.
+
+On an existing R33 installation, update the application files in place and reopen the installed app. Keep private data and configuration intact. R33.1 requires no database migration from R33. The integration tests use the Cloud phone handoff from `davemt74-lang/software` at `7d37f984fb58`.
 
 ## R32 camera checks and member data
 
@@ -101,10 +109,10 @@ Members see their own coached workouts and session summaries in **My appointment
 Use Python 3.10 or newer in the repository root.
 
 ```sh
-python3 scripts/build.py --verify-r32
+python3 scripts/build.py --verify-r33-1
 ```
 
-The script writes the 114 deployment files to `dist/site/` and one installer to `dist/VP3-Fitness-R32-Full-Install.zip`. Verification compares every file against the tested release in `tests/r32.sha256`. ZIP compression may differ between systems. Run the build without the verification flag to inspect a modified version. Retain the older manifests as references when preparing a new release.
+The script writes the 126 deployment files to `dist/site/` and one installer to `dist/VP3-Fitness-R33.1-Full-Install.zip`. Verification compares every file against the tested release in `tests/r33.1.sha256`. ZIP compression may differ between systems. Run the build without the verification flag to inspect a modified version. Retain the older manifests as references when preparing a new release.
 
 ## Test locally
 

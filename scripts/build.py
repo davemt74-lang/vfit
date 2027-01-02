@@ -1,4 +1,4 @@
-"""Assemble the member-gated studio, local pose runtime and R32 installer."""
+"""Assemble the member-gated studio, local pose runtime and R33.1 installer."""
 import base64
 import hashlib
 from pathlib import Path
@@ -8,9 +8,9 @@ from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
 SITE = DIST / "site"
-ARCHIVE = DIST / "VP3-Fitness-R32-Full-Install.zip"
+ARCHIVE = DIST / "VP3-Fitness-R33.1-Full-Install.zip"
 # Keep release file order and time stable. Compression can differ between zlib versions.
-STAMP = (2027, 1, 1, 15, 0, 0)
+STAMP = (2027, 1, 2, 7, 0, 0)
 FILES = """index.php index.html studio.html dashboard.css dashboard.js fitness-account.js fitness-learning32.php calibration32.js rooms32.js ai-panel.css ai-panel.js
 fitness-api.php fitness-auth.php fitness-vp3.php fitness-cloud.php fitness-journal.php fitness-partners30.php partners30.js partners30.css vp3-scene30.js interactions30.js motion-lab31.js pair-input31.js pair-studio30.js pair-studio30.css fitness-admin.php
 fitness-ai.php fitness-reports.php vp3-bridge.php .htaccess coach.html vp3-splash-r12.png vp3-motion.php
@@ -19,6 +19,7 @@ phone.html peer17.js phone17.js phone-motion.js fitness-storage.php fitness-inst
 install.php install.css install.js studio.php fitness-shop.php store.css store.js business.css business.js
 fitness-schedule.php fitness-clients.php booking.js booking.css calendar.js calendar.css
 food-staples.js food.js food.css fitness-food.php fitness-food-ai.php fitness-diary29.php fitness-nutrition29.php meal-storage29.js food-editor29.js meal-plan29.js meal-plan29.css nutrition29.js nutrition29.css nutrition-share29.js meal-worker29.js meal-offline29.html meal-offline29.js home/media/food.webp
+manifest.php app-icon.php fitness-pwa.php fitness-push.php fitness-reminders.php pwa.js pwa.css quick-add.js quick-add.css home/pwa/icon-180.png home/pwa/icon-192.png home/pwa/icon-512.png
 home/landing.js home/landing.css home/media/motion.webp home/media/workouts.webp""".split()
 for clip in ("bicycle", "chair", "free"):
     FILES.extend(f"home/media/{clip}{suffix}" for suffix in (".jpg", ".mp4", "-mobile.mp4", ".webm"))
@@ -81,11 +82,11 @@ def build():
         **{target: read("vendor/vision/" + src) for target, src in VISION.items()},
     }
     expected = {}
-    for line in read("tests/r32.sha256").decode().splitlines():
+    for line in read("tests/r33.1.sha256").decode().splitlines():
         digest, name = line.split()
         expected[name] = digest
     if set(expected) != set(FILES) or len(set(FILES)) != len(FILES):
-        raise ValueError("Invalid R32 deployment manifest")
+        raise ValueError("Invalid R33.1 deployment manifest")
     for name in FILES:
         data = generated[name] if name in generated else read("app/" + name)
         (SITE / name).parent.mkdir(parents=True, exist_ok=True)
@@ -107,9 +108,9 @@ def build():
         if z.testzip() or z.namelist() != FILES:
             raise ValueError("Invalid deployment archive")
         different = [name for name in FILES if hashlib.sha256(z.read(name)).hexdigest() != expected[name]]
-        if different and "--verify-r32" in sys.argv:
-            raise ValueError("Changes from the tested R32 release: " + ", ".join(different))
-    print(f"Built {ARCHIVE.name} with {len(FILES)} files. Differences from R32: {len(different)}")
+        if different and "--verify-r33-1" in sys.argv:
+            raise ValueError("Changes from the tested R33.1 release: " + ", ".join(different))
+    print(f"Built {ARCHIVE.name} with {len(FILES)} files. Differences from R33.1: {len(different)}")
     print(hashlib.sha256(ARCHIVE.read_bytes()).hexdigest(), ARCHIVE.name)
 
 
