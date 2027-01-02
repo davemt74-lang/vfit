@@ -184,7 +184,6 @@ def check(src):
             js("document.querySelector('#wdAddCoach').click()")
             frame.select_option('#wdCoachMode', 'real')
             # The lab uses a separate camera session before any workout begins.
-            history = page.evaluate('fitnessAccount.completedWorkouts().length')
             frame.locator('#lab31').click()
             frame.locator('#previewLab31').click()
             assert 'agree' in frame.locator('#labState31').inner_text()
@@ -194,15 +193,17 @@ def check(src):
             frame.check('#keepLab31')
             frame.locator('#previewLab31').click()
             wait("()=>document.getElementById('labFeed31').width>320")
-            wait("""()=>{
-             const text=document.querySelector('#health30').textContent
-             if(text.includes('Video off'))return true
-             if(!text.includes('Confirming two'))document.querySelector('#confirm30').click()
-             return false
-            }""")
             frame.uncheck('#voice31')
-            frame.click('#startLab31')
-            wait("()=>document.getElementById('timer31').value>.5")
+            # Assignment and Start both expire between two Playwright calls
+            # on a busy software renderer. Click only on a fresh preview and
+            # explicitly reconfirm if the camera went stale before starting.
+            wait("""()=>{
+             const text=document.getElementById('health30').textContent
+             const start=document.getElementById('startLab31')
+             if(text.includes('Video off')&&!start.disabled)start.click()
+             else if(!text.includes('Confirming two')&&!text.includes('Video off'))document.getElementById('confirm30').click()
+             return start.disabled&&document.getElementById('timer31').value>.5&&!!document.getElementById('accuracy31').textContent
+            }""")
             assert js("!tracker.running&&pair30.running")
             frame.click('#finishLab31')
             frame.locator('#review31').wait_for()
