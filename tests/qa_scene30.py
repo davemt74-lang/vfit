@@ -56,7 +56,10 @@ def check(src):
                   let at=0
                   return (canvas,t,motion)=>{
                    const q=sample(canvas,at+=.1,motion)
-                   if(window.rotation32)q.issue='Camera rotated. Check the view again.'
+                   if(window.rotation32){
+                    q.issue='Camera rotated. Check the view again.'
+                    window.rotationFrames32=(window.rotationFrames32||0)+1
+                   }
                    return q
                   }
                  }
@@ -306,7 +309,10 @@ def check(src):
             wait("()=>pairCoach.running && document.querySelector('#pairFlag').textContent==='Waiting for both people'")
             assign()
             wait("""()=>{
-              if(document.querySelector('#health30').textContent.includes('Paused'))document.querySelector('#confirm30').click()
+              const health=document.getElementById('health30').textContent
+              // A confirmation pressed while stale needs another explicit
+              // confirmation after live pictures arrive.
+              if(/Paused|Waiting for a fresh camera/.test(health))document.getElementById('confirm30').click()
               return document.querySelector('#pairFlag').textContent==='Comparing'
                 && parseFloat(document.querySelector('#pairBoth').textContent)>0
             }""")
@@ -314,14 +320,25 @@ def check(src):
             # An untrusted source still supplies visible joints. Coach must
             # keep rendering without advancing either personal or shared time.
             js('window.rotation32=true')
-            wait("()=>document.getElementById('pairFlag').textContent==='Preview only'")
-            counters="['pairTimeA','pairTimeB','pairBoth'].map(id=>document.getElementById(id).textContent)"
-            frozen=js(counters)
+            # Snapshot label and timers in the same frame. A long wait
+            # between remote reads may independently interrupt the camera.
+            preview='''minimum=>{
+              const el=id=>document.getElementById(id)
+              if(/Paused|Waiting for a fresh camera/.test(el('health30').textContent))el('confirm30').click()
+              if(!(window.rotationFrames32>=minimum)||el('pairFlag').textContent!=='Preview only')return false
+              return {seen:window.rotationFrames32,flag:el('pairFlag').textContent,
+                      times:['pairTimeA','pairTimeB','pairBoth'].map(id=>el(id).textContent)}
+            }'''
+            frozen=wait(preview,arg=1).json_value()
             page.wait_for_timeout(800)
-            assert js(counters)==frozen and frame.inner_text('#pairFlag')=='Preview only'
+            still=wait(preview,arg=frozen['seen']+1).json_value()
+            assert still['seen']>=2 and still['flag']=='Preview only' and still['times']==frozen['times'],(frozen,still)
             js('window.rotation32=false')
-            wait("()=>document.getElementById('pairFlag').textContent==='Comparing'")
-            wait("t=>document.getElementById('pairBoth').textContent!==t",arg=frozen[2])
+            wait('''t=>{
+              if(/Paused|Waiting for a fresh camera/.test(document.getElementById('health30').textContent))
+                document.getElementById('confirm30').click()
+              return document.getElementById('pairFlag').textContent==='Comparing'&&document.getElementById('pairBoth').textContent!==t
+            }''',arg=frozen['times'][2])
             frame.click('#pairStop')
             wait("()=>!pairCoach.running&&!document.querySelector('#pairTimeline').hidden")
             frame.click('#pairClear')
