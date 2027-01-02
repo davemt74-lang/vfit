@@ -3,10 +3,10 @@
 <meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">
 <title>Offline meal · VP3 Fitness</title><link rel="stylesheet" href="meal-plan29.css"></head>
 <body class="mealOffline29"><main><small>VP3 FITNESS / FOOD &amp; DIET</small><h1>Offline meal</h1>
-<p>Save a private photo on this device. Reconnect with the same Fitness account to sync and add nutrition. No automatic photo analysis.</p>
+<p id="mealHint">Save a private photo on this device. Reconnect with the same Fitness account to sync and add nutrition. No automatic photo analysis.</p>
 <form hidden><label>Meal<input id="name" maxlength="90" placeholder="Optional title"></label>
 <label>Time eaten<input type="datetime-local" required id="when"></label>
 <label>Meal type<select id="slot"><option>breakfast</option><option>lunch</option><option>dinner</option><option>snack</option></select></label>
 <label>Take a photo<input id="photo" type="file" accept="image/*" capture="environment" required></label>
-<canvas hidden></canvas><button>Save on device</button></form><p role="status"></p><a href="./?mealreturn=1#food">Return to Fitness</a>
+<canvas hidden></canvas><button>Save on device</button></form><p role="status"></p><a id="retry" href="./?mealreturn=1#food">Return to Fitness</a>
 </main><script src="meal-storage29.js"></script><script src="meal-offline29.js"></script></body></html>

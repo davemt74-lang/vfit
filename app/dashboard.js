@@ -21,7 +21,7 @@
   if(['signed-in','activated','linked-review','linked-pending'].includes(status)&&mealPattern.test(pending))mealLink=pending
  }catch{}
  const personal=window.fitnessBody,account=window.fitnessAccount,$=id=>document.getElementById(id)
- const guestPage=window.fitnessLanding,store=window.fitnessStore
+ const guestPage=window.fitnessLanding,store=window.fitnessStore,quickAdd=window.fitnessQuickAdd
  const shopRoutes={shop:'Equipment shop',appointment:'Book a coach',consultation:'Admin consultation',contact:'Contact Fitness',requests:'My requests'}
  const calendarRoutes={appointments:'My appointments',schedule:'Coach calendar',clients:'Clients',availability:'Availability','admin-calendar':'All appointments'}
  const coachLinks=()=>'<nav class="coachLinks27" aria-label="Coaching"><button data-route="schedule">Coach calendar</button><button data-route="clients">My clients</button><button data-route="availability">Availability</button></nav>'
@@ -32,6 +32,7 @@
  const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
  const paths={
   camera:'M3 6h12v12H3zM15 10l6-3v10l-6-3',
+  photo:'M4 6h4l2-3h4l2 3h4q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V8q0-2 2-2ZM12 9a4 4 0 1 0 .01 0',
   right:'M4 12h16m-7-7 7 7-7 7',up:'M5 19 19 5M6 5h13v13',back:'M20 12H4m7-7-7 7 7 7',
   phone:'M6 5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2zM10 6h4m-3 12h2',
   food:'M3 3v6q0 3 3 3t3-3V3M6 3v18M20 21V3q-6 3-6 11h6',
@@ -137,6 +138,7 @@
      if(loading!==block)return
      loader.hidden=true;loading=null;shell.inert=room.inert=$('fitnessStore').inert=$('publicHome').inert=false
      if(mode)frame?.contentWindow?.focus()
+     block.afterLoad?.()
     },220)
    }else requestAnimationFrame(tick)
   }
@@ -313,7 +315,7 @@
   const heading=create?'Create account':'Sign in'
   const auth=s.error?`<h1>Can’t reach Fitness</h1><p role="alert">${esc(s.error)}</p><button class="primary" data-action="reload">Try again ${icon('right')}</button>`:
   `<div><h1>${heading}</h1>
-   ${mealLink?'<p class="connectIntro">Sign in to the Fitness account linked to your phone to upload a meal.</p>':planReferral()?'<p class="connectIntro">Sign in to review an editable routine in Fitness.</p>':connecting()?'<p class="connectIntro">Connect your Fitness account to VP3.</p>':create?'<p>Save your workouts and routines across devices.</p>':''}</div>
+   ${mealLink?'<p class="connectIntro">Sign in to the Fitness account linked to your phone to upload a meal.</p>':planReferral()?'<p class="connectIntro">Sign in to review an editable routine in Fitness.</p>':connecting()?'<p class="connectIntro">Connect your Fitness account to VP3.</p>':quickAdd.intent()?'<p class="connectIntro">'+heading+' to '+quickAdd.intent()+'.</p>':create?'<p>Save your workouts and routines across devices.</p>':''}</div>
    <form data-form="${kind}">
     ${create?'<label>Display name<input name="name" autocomplete="name" maxlength="64" required></label>':''}
     <label>Email<input name="email" type="email" inputmode="email" autocapitalize="none" spellcheck="false" required maxlength="254" autocomplete="username" placeholder="you@example.com"></label>
@@ -635,6 +637,7 @@
  function profile(){
   const u=user()
   return `${crumb('Account')}<div class="spread pageTitle"><h1>My account</h1><button class="outline" data-action="logout">Sign out</button></div>
+   <button class=outline data-route="app-settings">${icon('phone')} App settings</button>
    <button id=joinPartner30 class=outline data-action=partner30>Join or review a partner workout</button>
    <button class=outline data-action=learning32>Personal learning and room sync</button><output id=learningWarning32>${esc(account.learningWarning||'')}</output>
    ${reportCard()}
@@ -652,6 +655,7 @@
  function admin(part){
   const s=account.session
   let content=`<div id="providers"></div>`
+  if(part==='admin-pwa')content='<div id="pwaSettings"></div>'
   if(['admin-crm','admin-shop'].includes(part))content='<div id=business26></div>'
   if(part==='admin-users')content=`<section class="panel"><h2>Members</h2><p>Every member can work out. Coaches can host sessions. System trainers can open Training. Admins have full access. Changing a role signs the member out.</p><div id="members" class="stack"></div></section>`
   if(part==='admin-vp3')content=`<div class="columns">
@@ -672,7 +676,7 @@
    <section class="panel"><h3>Redirect address</h3><code>${esc(s.vp3Callback)}</code><p>Use My account → Connections → Connect with VP3 to verify the live connection.</p><details><summary>Troubleshooting</summary><p>Both domains need HTTPS. Shared hosting requires both sites to read the same private folder. If the folder paths differ, set FITNESS_DATA_DIR on both sites. A VP3_FITNESS_CLIENT_SECRET environment variable takes priority on VP3. If approval succeeds but sign-in fails, check that VP3 forwards the Authorization header to <code>api/connected-site-me.php</code>.</p></details></section></div>
    </div>`
   return `${crumb('Administration')}<h1 class="pageTitle">Administration</h1><div class="tabs">
-   ${[['admin','AI providers'],['admin-users','Members'],['admin-crm','Inquiries'],['admin-calendar','Coach calendar'],['admin-shop','Shop'],['admin-vp3','Connections'],['training','Training']].map(([r,n])=>`<button data-route="${r}" aria-pressed="${r===part}">${n}</button>`).join('')}</div>${content}`
+   ${[['admin','AI providers'],['admin-users','Members'],['admin-crm','Inquiries'],['admin-calendar','Coach calendar'],['admin-shop','Shop'],['admin-vp3','Connections'],['admin-pwa','PWA'],['training','Training']].map(([r,n])=>`<button data-route="${r}" aria-pressed="${r===part}">${n}</button>`).join('')}</div>${content}`
  }
  async function members(page=0){
   const list=$('members')
@@ -720,6 +724,15 @@
    host.append(el)
   }
  }
+ function pageActions(){
+  quickAdd.render(route,!!user(),icon)
+  window.fitnessPwa?.render(route,{request,toast})
+ }
+ function afterLoad(fn){
+  if(loading)loading.afterLoad=fn
+  else queueMicrotask(fn)
+ }
+ const compactRoutes=['account','ai','app-settings','admin','admin-users','admin-vp3','admin-crm','admin-shop','admin-pwa']
  function render(name){
   if(name!=='clients')window.fitnessCalendar.clear()
   closePreview23()
@@ -735,6 +748,15 @@
   }else if(!['login','register'].includes(name))mealLink=''
   if(name==='connect-vp3')name=user()?'account':location.hash==='#connect-vp3/register'?'register':'login'
   if(name==='plan-review')name=user()?'specialist':location.hash==='#plan-review/register'?'register':'login'
+  let quick
+  if(!user()&&quickAdd.referral())name=location.hash.endsWith('/register')?'register':'login'
+  if(user()&&(name==='quick-meal'||name==='quick-photo')){
+   // Consume the shortcut once. Back, Forward and refresh open the ordinary
+   // destination without recreating a draft or reopening the camera chooser.
+   quick=name
+   name=quick==='quick-meal'?'food':'body'
+   history.replaceState({},'',location.pathname+'#'+name)
+  }
   const storefront=Object.hasOwn(shopRoutes,name)&&!account.session.error&&(name!=='requests'||user())
   if(storefront){
    guestPage.hide()
@@ -745,6 +767,7 @@
    document.title='VP3 Fitness · '+shopRoutes[name]
    $('fitnessStore').hidden=false
    store.show(name,{user:user(),api:account.api,request,toast})
+   pageActions()
    window.scrollTo(0,0)
    return
   }
@@ -757,6 +780,7 @@
    $('mastRight').replaceChildren()
    document.title='VP3 Fitness · See how you move'
    guestPage.show(name)
+   pageActions()
    return
   }
   guestPage.hide()
@@ -771,15 +795,16 @@
   }
   if(user()&&['setup','login','register'].includes(name))name='home'
   if(name==='setup')name='login'
-  if(!Object.hasOwn(calendarRoutes,name)&&!personal.routes.includes(name)&&!Object.hasOwn(modes,name)&&!['home','login','setup','register','account','ai','admin','admin-users','admin-vp3','admin-crm','admin-shop'].includes(name))name='home'
+  if(!Object.hasOwn(calendarRoutes,name)&&!personal.routes.includes(name)&&!Object.hasOwn(modes,name)&&!['home','login','setup','register',...compactRoutes].includes(name))name='home'
   route=name
   view.dataset.mode=Object.hasOwn(modes,name)?name:''
-  view.className=!user()?'accessView24':name==='home'?'dashboard24':['account','ai','admin','admin-users','admin-vp3','admin-crm','admin-shop'].includes(name)?'compact':''
+  view.className=!user()?'accessView24':name==='home'?'dashboard24':compactRoutes.includes(name)?'compact':''
   mast()
   view.innerHTML=!user()?sign(name==='register'?'register':'login'):Object.hasOwn(calendarRoutes,name)?crumb(calendarRoutes[name])+'<div id="calendar27"></div>':personal.routes.includes(name)?crumb(personal.title(name))+'<div id=personal15></div>':name==='home'?home():Object.hasOwn(modes,name)?landing(name):name.startsWith('admin')?admin(name):
-   name==='account'?profile():name==='ai'?crumb('AI review')+'<div id="assist"></div>':sign(name)
+   name==='account'?profile():name==='app-settings'?crumb('App settings','account','My account')+'<h1 class="pageTitle">App settings</h1><div id="pwaSettings"></div>':name==='ai'?crumb('AI review')+'<div id="assist"></div>':sign(name)
   document.title='VP3 Fitness · '+(view.querySelector('h1')?.textContent||'Dashboard')
-  if(personal.routes.includes(name))personal.mount($('personal15'),name,{request,toast,phoneProof})
+  if(personal.routes.includes(name))personal.mount($('personal15'),name,{request,toast,phoneProof,quick,afterLoad})
+  if($('pwaSettings'))window.fitnessPwa?.mount($('pwaSettings'),{admin:name==='admin-pwa',request,toast})
   if(name==='home'&&user()){
    personal.welcome()
    window.fitnessCalendar.reminders($('calendarNotice27'),account.api)
@@ -795,12 +820,21 @@
   if(user()){showConflicts().catch(e=>toast(e.message));storageInfo()}
   if(name==='account')refreshConnection()
   shell.hidden=false
+  pageActions()
   window.scrollTo(0,0)
  }
  function request(name,replace=false){
+  // Reuse any measurements and staged photos already on this check-in.
+  const capture=name==='quick-photo'&&route==='body'&&user()&&!frame&&$('b15Capture')
+  if(capture){
+   if(capture.closest('[inert]'))return toast('Wait for this check-in to finish saving.')
+   if(capture.disabled)return toast('Retry the remaining photos before starting a new check-in.')
+   capture.click()
+   return
+  }
   if(!personal.canExit())return
   if(frame&&!leave())return
-  const referral=connecting()?'connect-vp3':planReferral()?'plan-review':''
+  const referral=connecting()?'connect-vp3':planReferral()?'plan-review':quickAdd.referral()
   const destination=referral&&!user()&&['login','register'].includes(name)?referral+(name==='register'?'/register':''):name
   const path=location.pathname+(name==='home'?'':'#'+destination)
   history[replace?'replaceState':'pushState']({},'',path)
@@ -941,7 +975,7 @@
    const v=await account.auth(kind,fields)
    if(kind==='vp3-config')request('admin-vp3',true)
    else if(['preference','password','vp3-detach'].includes(kind))request('account',true)
-   else request(mealLink?'upload-meal':planReferral()?'plan-review':connecting()?'connect-vp3':'home',true)
+   else request(mealLink?'upload-meal':planReferral()?'plan-review':connecting()?'connect-vp3':quickAdd.referral()||'home',true)
    toast(v.nutritionWarning||(kind==='register'?'Account created':kind==='login'?'Signed in':'Changes saved'))
   }catch(ex){
    err.textContent=ex.message;err.hidden=false
@@ -980,6 +1014,7 @@
     const v=await account.api('vp3-start',{intent:action.slice(4)})
     const url=new URL(v.url)
     if(url.origin!=='https://vp3.me')throw Error('Unexpected VP3 destination.')
+    quickAdd.remember(action==='vp3-login'&&!mealLink?quickAdd.referral():'')
     try{
      if(action==='vp3-login'&&mealLink)sessionStorage.setItem(mealKey,mealLink)
      else sessionStorage.removeItem(mealKey)
@@ -1005,7 +1040,8 @@
  })
  Promise.all([art,sessionReady,document.fonts.ready]).then(async()=>{
   if(expired24||account.session.installer)return
-  const target=mealLink?'upload-meal':referralReturn(params.get('vp3'))?'plan-review':params.get('vp3')==='signed-in'?'home':params.has('vp3')?'connect-vp3':params.get('session')==='changed'&&!user()?'login':hashRoute()
+  const shortcut=quickAdd.resume(params.get('vp3'))
+  const target=mealLink?'upload-meal':referralReturn(params.get('vp3'))?'plan-review':shortcut&&user()?shortcut:params.get('vp3')==='signed-in'?'home':params.has('vp3')?'connect-vp3':params.get('session')==='changed'&&!user()?'login':hashRoute()
   if(location.search||target==='setup')history.replaceState({},'',location.pathname+(target==='home'?'':'#'+(target==='setup'?'login':target)))
   render(target);booted=true;block.ready=true
   const response=params.get('vp3')

@@ -12,13 +12,26 @@ if (!in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', ['GET', 'HEAD'], true)) {
     exit;
 }
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'HEAD') exit;
+define('FITNESS_API',true);
+require_once __DIR__.'/fitness-pwa.php';
+$pwa=fit_pwa_public();
+function fit_brand_attr(string $value): string {
+    return htmlspecialchars($value, ENT_QUOTES|ENT_SUBSTITUTE, 'UTF-8');
+}
 ?>
 <!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#090b09">
+<meta name="theme-color" content="<?=fit_brand_attr($pwa['theme'])?>">
+<link rel="manifest" href="manifest.php">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="<?=fit_brand_attr($pwa['shortName'])?>">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="app-icon.php?size=180&amp;v=<?=rawurlencode($pwa['iconVersion'])?>">
+<link rel="icon" type="image/png" sizes="192x192" href="app-icon.php?size=192&amp;v=<?=rawurlencode($pwa['iconVersion'])?>">
 <meta name="referrer" content="no-referrer">
 <title>VP3 Fitness · See how you move</title>
 <meta name="description" content="Explore 3D workout tracking with your phone or webcam. Preview VP3 exercises and sample routines, then sign in to track your workouts.">
@@ -36,8 +49,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'HEAD') exit;
 <link rel="stylesheet" href="nutrition29.css?v=290">
 <link rel="stylesheet" href="meal-plan29.css?v=290">
 <link rel="stylesheet" href="partners30.css?v=320">
+<link rel="stylesheet" href="pwa.css?v=330">
+<link rel="stylesheet" href="quick-add.css?v=330">
 </head>
-<body>
+<body data-promote-install="<?=$pwa['install']?'1':'0'?>" data-app-name="<?=fit_brand_attr($pwa['name'])?>" data-icon-version="<?=fit_brand_attr($pwa['iconVersion'])?>">
 <section id="loader" role="status" aria-live="polite">
  <div id="poster"><i></i><i></i><i></i><i></i></div>
  <div id="mainArt"><div class="laser"></div><div id="startupTrack"><i></i></div></div>
@@ -154,31 +169,33 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'HEAD') exit;
   </div>
  </header>
  <main id="view"></main>
- <footer><span class="mono">VP3 Fitness &nbsp; / &nbsp; R32</span><button data-route="account" id="syncSummary">Device storage</button></footer>
+ <footer><span class="mono">VP3 Fitness &nbsp; / &nbsp; R33</span><button data-route="account" id="syncSummary">Device storage</button></footer>
 </div>
 <div id="room" hidden></div>
 <div id="notice" hidden role="status"></div>
 <noscript>VP3 Fitness needs JavaScript to run the studio.</noscript>
-<script src="fitness-account.js?v=320"></script>
+<script src="fitness-account.js?v=330"></script>
 <script src="ai-panel.js?v=290"></script>
 <script src="calibration32.js?v=320"></script>
 <script src="capture15.js?v=320"></script>
 <script src="progress15.js?v=320"></script>
 <script src="food-staples.js?v=281"></script>
 
-<script src="meal-storage29.js?v=290"></script>
-<script src="food-editor29.js?v=290"></script>
+<script src="meal-storage29.js?v=330"></script>
+<script src="food-editor29.js?v=330"></script>
 <script src="nutrition29.js?v=290"></script>
 <script src="nutrition-share29.js?v=290"></script>
 <script src="meal-plan29.js?v=290"></script>
-<script src="food.js?v=290"></script>
-<script src="body15.js?v=320"></script>
+<script src="food.js?v=330"></script>
+<script src="body15.js?v=330"></script>
 <script src="home/landing.js?v=281"></script>
 <script src="store.js?v=280"></script>
 <script src="business.js?v=280"></script>
 <script src="booking.js?v=280"></script>
 <script src="calendar.js?v=280"></script>
 <script src="partners30.js?v=320"></script>
-<script src="dashboard.js?v=320"></script>
+<script src="pwa.js?v=330"></script>
+<script src="quick-add.js?v=330"></script>
+<script src="dashboard.js?v=330"></script>
 </body>
 </html>

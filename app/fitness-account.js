@@ -214,11 +214,20 @@ window.fitnessAccount=(()=>{
   mark(value.user?'loading':'guest')
  }
  async function auth(action,fields){
-  const origin=session,result=await api(action,fields)
+  const origin=session
+  if(action==='logout'&&origin.user&&window.fitnessPwa){
+   const pushEndpoint=await window.fitnessPwa.logoutEndpoint()
+   if(pushEndpoint)fields={...fields,pushEndpoint}
+   if(origin!==session)throw Error('Account changed. Reload to sign out.')
+  }
+  const result=await api(action,fields)
   if(origin!==session)throw Error('The active account changed. Reload to continue.')
   if(result.csrf){
    const change=session.user?.id!==result.user?.id||result.csrf!==session.csrf
-   if(action==='logout'&&origin.user?.id)await window.mealStore29?.disable(origin.user.id).catch(()=>{})
+   if(action==='logout'&&origin.user?.id){
+    window.fitnessPwa?.clearDevice().catch(()=>{})
+    await window.mealStore29?.disable(origin.user.id).catch(()=>{})
+   }
    apply(result)
    if(result.user)window.mealStore29?.setup().catch(()=>{})
    if(change)notifyChange(action==='logout'?'signed-out':'changed')

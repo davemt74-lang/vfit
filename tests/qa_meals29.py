@@ -90,8 +90,11 @@ def run(site):
         p.locator('canvas').wait_for()
         p.locator('form button').click()
         expect(p.locator('[role=status]')).to_contain_text('Pending')
-        assert p.evaluate("""async()=>{const c=await caches.open('vfit-meal-shell-v29.1');
-            return (await c.keys()).every(r=>r.url.includes('meal-')&&!r.url.includes('?'))}""")
+        # Keep the pending meal if the interface comes up before Fitness responds.
+        p.evaluate("window.dispatchEvent(new Event('online'))")
+        expect(p.locator('[role=status]')).to_contain_text('Pending')
+        assert p.evaluate("""async()=>{const c=await caches.open('vfit-meal-shell-v33.0');
+            const keys=await c.keys();return keys.length===4&&keys.every(r=>r.url.includes('meal-')&&!r.url.includes('?'))}""")
         ctx.set_offline(False)
         p.wait_for_url(url+'#food')
         p.get_by_text('Private pending meal',exact=True).wait_for()

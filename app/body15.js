@@ -245,6 +245,15 @@ window.fitnessBody=(()=>{
     }})
   }
   for(const k of ['b15Capture','b15CaptureTop','b15StartCapture'])$(k).onclick=()=>camera()
+  // A photo shortcut starts a private diary entry. Only start the camera or
+  // import a file after the member explicitly chooses one in the dialog.
+  if(c.quick==='quick-photo')c.afterLoad(()=>{
+   if(!valid())return
+   $('b15History').checked=true
+   record.onchange()
+   $('b15Capture').focus({preventScroll:true})
+   camera()
+  })
   form.onsubmit=async e=>{
    e.preventDefault()
    if(busy||save.disabled)return
